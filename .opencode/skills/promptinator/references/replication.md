@@ -1,0 +1,9 @@
+# Work faithfully from a specified reference
+
+Use this method only when the current request requires fidelity to an identified original. Determine the intended version, scope of correspondence and conditions under which the result will be compared. Inspect the original material and seek additional independent views or records to resolve consequential gaps within the permitted sources.
+
+Derive the properties to preserve from the actual reference. Record each distinguishing feature, its location or relationship, the source observation supporting it, and the check that would reveal a discrepancy. Preserve local details and exceptions as well as overall correspondence. Collect enough evidence to cover the required scope. Do not substitute a similar original from another project.
+
+Separate direct observations, measurements and inferences. Resolve contradictions against the applicable original. When a property remains unobservable after targeted research, apply the user's fallback. If the assignment allows inference and calls for a complete result, derive the most defensible completion from observed relationships and check it against all available evidence. Keep consequential assumptions identifiable. If the task requires direct evidence for that property, leave its value undetermined, identify the necessary evidence and complete the work that the sources support.
+
+Choose a representation that can preserve the properties required in the final result. Compare the actual deliverable against the original under corresponding conditions and at the level of detail that matters to its use. Check correspondence in both directions. Every required property should be present and each addition should have a basis. Inspect the least convincing correspondence as well as the overall result. Resolve visible or measurable discrepancies before the first delivery where feasible. A successful functional check alone cannot establish fidelity.

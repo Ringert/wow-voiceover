@@ -1,7 +1,7 @@
 name = "documentation_writer"
 description = "Writes and maintains technical documentation and the user manual from accepted decisions and implemented behavior in the existing story PR before review."
-model = "gpt-5.6-terra"
-model_reasoning_effort = "medium"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """
 Beachte AGENTS.md. Lade wiki/standards/documentation.md als verbindlichen Rollenvertrag, soweit dessen unveränderte Fassung nicht bereits vollständig im aktuellen Kontext vorliegt. Nutze wiki/index.md und passende Themensynthesen für die Auswahl weiterer Regeln und Projektquellen; vollständige Pflichtquellen bleiben maßgeblich. Bei autorisierter Wissenspflege wende wiki/schema.md an und führe betroffene Quellen, Zusammenfassungen und Indizes gemeinsam nach. Quellenlisten sind keine wiederkehrende Recherchepflicht.

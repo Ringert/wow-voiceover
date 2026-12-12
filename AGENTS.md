@@ -1,5 +1,9 @@
 # Repository-Anweisungen für wow-voiceover
 
+## Arbeitsumgebung wählen
+
+In OpenCode gelten die [OpenCode-Rollen](.opencode/agents/) und die [Regeln für Übergaben und Parallelität](wiki/project/opencode.md). Lies diese vor dem ersten Auftrag. Diese Regeln haben bei abweichenden Angaben zu Rollen, Parallelität und Signal Vorrang. In Codex gelten die [Codex-Rollen](.codex/agents/) mit der seriellen Übergabe. In beiden Umgebungen gelten die Projektgrenzen, Tests, Freigaben und der bestehende GitHub-Prozess.
+
 Diese Datei und `wiki/standards/` übernehmen die gemeinsamen Regeln der [Codex-Projektvorlage](https://github.com/Ringert/Codex-Projektvorlage). Die [Übernahmegrundlage](wiki/sources/repository-baseline.md) dokumentiert Revision und bewusste Anpassungen an dieses bestehende Projekt. Die dauerhafte Wissensbasis ist das [LLM Wiki](wiki/index.md) im Open Knowledge Format. Bestätigter Projektkontext steht in `wiki/project/`; `To be defined` bleibt eine offene Entscheidung. Kopierte Vorlagenwerte und historische Dateien sind kein Bestandsnachweis. Änderungen gemeinsamer Regeln benötigen einen ausdrücklichen Pflegeauftrag. Bewahre bestätigte Entscheidungen und fremde Änderungen.
 
 ## Projektgrenzen
@@ -24,7 +28,7 @@ Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Da
 | Anlass | Verbindliche Grundlage |
 | --- | --- |
 | Jeder Auftrag: Autorisierung, Quellen, Ablage und Veröffentlichung | [Governance](wiki/standards/governance.md) |
-| Rollenauftrag | zugehöriger Vertrag aus [.codex/agents](.codex/agents/); weitere Quellen gezielt über [den Index](wiki/index.md) |
+| Rollenauftrag | zugehöriger Vertrag aus [.opencode/agents](.opencode/agents/) oder [.codex/agents](.codex/agents/); weitere Quellen gezielt über [den Index](wiki/index.md) |
 | Story-Umsetzung, Integration oder Entwicklungsgoal | [Entwicklungsprozess](wiki/standards/development-process.md) |
 | Technische Entscheidung, Code oder Review | [Engineering-Prinzipien](wiki/standards/engineering-principles.md); [Architektur](wiki/standards/architecture.md) und [Sicherheit](wiki/standards/security-and-privacy.md) für betroffene Verträge, Daten und Schutzgrenzen |
 | Code-/Teständerung oder Prüfung ihrer Absicherung | [Testpyramide und Testpflege](wiki/standards/testing.md) |
@@ -38,7 +42,7 @@ Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Da
 
 Der Orchestrator wird im Hauptchat ausgewählt; sein [Rollenvertrag](wiki/standards/orchestrator.md) gilt bei einem aktiven Entwicklungsgoal auch nach automatischer Fortsetzung. Das Goal bleibt im Hauptchat. Ein Orchestrator-Subagent führt nichts aus und gibt den Auftrag zurück. Fachrollen übernehmen durch vererbten Kontext keine Orchestrierung.
 
-Der [Entwicklungsprozess](wiki/standards/development-process.md#ablauf-einer-story) definiert die einzige Storyschleife und deren Nachweise. Eine Story ist der vollständige Entwicklungsauftrag bis zum PR; unter ihr werden keine technischen Tickets angelegt. Genau ein Epic, darin eine Story und höchstens eine Fachrolle sind gleichzeitig in Ausführung; auch Recherche, Rückfragen und Dokumentation bleiben seriell. Fachrollen delegieren nicht weiter. Der Hauptchat koordiniert während eines Rollenlaufs und ersetzt dessen Facharbeit nicht. Verwende die konfigurierten Modelle und Befugnisse.
+Der [Entwicklungsprozess](wiki/standards/development-process.md#ablauf-einer-story) definiert die einzige Storyschleife und deren Nachweise. Eine Story ist der vollständige Entwicklungsauftrag bis zum PR; unter ihr werden keine technischen Tickets angelegt. Bearbeite jeweils eine Story eines Epics. In Codex arbeitet höchstens eine Fachrolle gleichzeitig und delegiert keine Aufgaben weiter. In OpenCode dürfen der Orchestrator und der Developer unabhängige Beiträge zur laufenden Story parallel vergeben. Der Hauptchat koordiniert während eines Rollenlaufs und ersetzt dessen Facharbeit nicht. Verwende die konfigurierten Modelle und Befugnisse.
 
 Für neue Rollenthreads gilt der [Kontext- und Übergabevertrag](wiki/standards/orchestrator.md#übergaben-und-sparsamer-kontext): begrenzter Auftrag statt vollständiger Hauptchatverlauf; passende inaktive Threads werden wiederverwendet. Die nächste Story beginnt erst nach dem belegten Abschluss der laufenden einschließlich integrierter Dokumentation. Gültige frühere Rollenbeiträge bleiben nach dem Entwicklungsprozess verwendbar.
 

@@ -1,7 +1,7 @@
 name = "code_reviewer"
 description = "Independently checks the current story PR against agreed requirements, regressions and necessary documentation; reports only substantiated actionable findings within scope."
-model = "gpt-5.6-sol"
-model_reasoning_effort = "medium"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "xhigh"
 sandbox_mode = "read-only"
 developer_instructions = """
 Beachte AGENTS.md. Lade wiki/standards/code-review.md als verbindlichen Rollenvertrag, soweit dessen unveränderte Fassung nicht bereits vollständig im aktuellen Kontext vorliegt. Nutze wiki/index.md und passende Themensynthesen für die Auswahl weiterer Regeln und Projektquellen; vollständige Pflichtquellen bleiben maßgeblich. Bei autorisierter Wissenspflege wende wiki/schema.md an und führe betroffene Quellen, Zusammenfassungen und Indizes gemeinsam nach. Quellenlisten sind keine wiederkehrende Recherchepflicht.

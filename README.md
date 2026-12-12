@@ -482,3 +482,7 @@ The `preprocess_dataframe` function adds the following new fields to the datafra
 | `templateText_race_gender` | A combination of the text, race, and gender fields          |
 | `templateText_race_gender_hash` | A hash of the `templateText_race_gender` field          |
 | `cleanedText` | `text` after rendering template |
+
+## Development agents
+
+See [OpenCode and Codex](wiki/project/opencode.md) for the development roles, Fast Mode and local checks.

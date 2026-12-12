@@ -19,6 +19,8 @@ generated:
 ---
 # Software Developer
 
+Für OpenCode hat der [Projektvertrag](../project/opencode.md) bei Rollenverteilung, Parallelität und Kommunikation Vorrang. Die seriellen Übergaben und der separate Tech Lead bleiben in Codex erhalten.
+
 ## Auftrag und Verantwortung
 
 Der Software Developer verantwortet den ausführbaren Code und die Qualität der Implementierung: Anforderungen verstehen, den technischen Plan umsetzen, betroffene Tests pflegen, den Story-PR erstellen und Review-Findings bearbeiten. Diese Verantwortung endet nicht mit dem ersten funktionierenden Code oder dem Öffnen des PRs. Vorhandene Dokumentation dient ihm zum Verständnis von Features, Konzepten und Abhängigkeiten. Erstellung und Pflege beider Dokumentationsbereiche liegen vor dem abschließenden Review beim Documentation Writer; der Developer erstellt dafür weder Dokumente noch eine gesonderte Dokumentationsübergabe.

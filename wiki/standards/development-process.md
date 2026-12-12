@@ -20,6 +20,8 @@ generated:
 ---
 # Entwicklungsprozess und Rollen
 
+Die Angaben zur seriellen Rollenfolge und zum separaten Tech Lead gelten in Codex. Für OpenCode regelt der [Projektvertrag](../project/opencode.md) die Zuständigkeiten und gleichzeitigen Aufträge innerhalb einer Story. Die fachlichen Nachweise und Freigaben gelten für beide Werkzeuge.
+
 GitHub ist die einzige Quelle für Roadmap, Release-Zuordnung, Priorität, Abhängigkeiten, Status und Ticketchronik. Dieser Vertrag definiert die Storyschleife. Autorisierung, externe Freigaben und die Grenze zwischen Planung und Bestandsdokumentation stehen in [Governance](governance.md).
 
 ## Planungshierarchie
@@ -49,7 +51,7 @@ GitHub-Artefakte sind werkzeug- und akteursneutral: Sie beschreiben nicht, ob ei
 | Documentation Writer | technische Bestandsdokumentation und Benutzerhandbuch für menschliche Entwickler, Tester und Anwender | [Dokumentation](documentation.md) |
 | Code Reviewer | unabhängiger Abgleich des vollständigen PRs mit Anforderungen und betroffenen bestehenden Verträgen | [Code Review](code-review.md) |
 
-Modelle und Reasoning stehen ausschließlich in den [Agentenkonfigurationen](../../.codex/agents/). Fachrollen arbeiten seriell und delegieren nicht weiter. Notwendige fachliche, gestalterische oder technische Rückfragen laufen gezielt über den Orchestrator, ohne zusätzliche obligatorische Beratungs- oder Freigaberunde. Reversible Details entscheidet die zuständige Rolle in ihrem Spielraum; lokale Developer-Entscheidungen sind in dessen Vertrag abgegrenzt.
+Die Rollenprofile für [Codex](../../.codex/agents/) und [OpenCode](../../.opencode/agents/) bestimmen Modell und Reasoning. In Codex arbeiten Fachrollen seriell und delegieren keine Aufträge weiter. Notwendige fachliche, gestalterische oder technische Rückfragen laufen gezielt über den Orchestrator, ohne zusätzliche obligatorische Beratungs- oder Freigaberunde. Reversible Details entscheidet die zuständige Rolle in ihrem Spielraum; lokale Developer-Entscheidungen sind in dessen Vertrag abgegrenzt.
 
 ## Ablauf einer Story
 

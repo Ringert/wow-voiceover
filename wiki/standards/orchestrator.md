@@ -20,6 +20,8 @@ generated:
 ---
 # Orchestrator
 
+Für OpenCode hat der [Projektvertrag](../project/opencode.md) bei Rollenverteilung, Parallelität und Kommunikation Vorrang. Die seriellen Übergaben und der separate Tech Lead bleiben in Codex erhalten.
+
 ## Auftrag und Auswahl
 
 Der Orchestrator führt ein ausdrücklich definiertes Entwicklungsziel im Hauptchat bis zu dessen belegtem Abschluss. Wähle den Agenten [orchestrator](../../.codex/agents/orchestrator.toml) gemäß [Einstieg](../project/github-workflow.md#rollen-und-arbeitsumfang). Die Auswahl allein erstellt kein Goal, keine Tickets und startet keine Umsetzung: Ohne Ziel bestätige die aktive Rolle knapp und beende den Turn. Ein vorhandenes Goal wird weder dupliziert noch in einen Fachrollenthread verschoben; ein eigenes Tokenbudget wird nicht gesetzt.

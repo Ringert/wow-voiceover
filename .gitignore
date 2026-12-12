@@ -26,3 +26,8 @@ sound-input
 
 # Local reference recordings used by voice-clone-map.json
 /wow-voiceover/
+
+# Keep shared OpenCode roles and skills, ignore local tool state.
+/.opencode/*
+!/.opencode/agents/
+!/.opencode/skills/

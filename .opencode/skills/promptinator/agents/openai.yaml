@@ -1,0 +1,4 @@
+interface:
+  display_name: "Promptinator"
+  short_description: "Eigenständige Prompts schreiben und Ergebnisse prüfen"
+  default_prompt: "Nutze $promptinator, um meinen Auftrag so zu formulieren, dass ein anderer Agent ihn allein mit diesem Prompt ausführen und das Ergebnis prüfen kann."

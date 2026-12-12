@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-12
+
+- [OpenCode und Codex](project/opencode.md) verwenden die aktualisierten Rollen mit GPT-6.3 Astra und Fast Mode. Die zusätzlichen OpenCode-Rollen arbeiten innerhalb einer Story.
+
 ## 2026-09-20
 
 - [Lokale WAV-Referenzen](project/user-manual.md#lokale-referenzstimmen-verwalten): NPC-Zuordnungen verwenden vollständige WAV-Pfade. Synthese sendet die Datei direkt als Multipart ohne Voice-ID; Generatoren, Stimmenwechsel und Regenerierung verwenden denselben Pfadvertrag. Die bisherigen Zuordnungen bleiben erhalten, Dateien sind noch bereitzustellen.

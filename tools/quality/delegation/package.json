@@ -1,0 +1,6 @@
+{
+  "name": "opencode-project-delegation",
+  "private": true,
+  "type": "module",
+  "exports": "./index.mjs"
+}

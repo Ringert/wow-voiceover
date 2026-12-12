@@ -1,5 +1,7 @@
 # Projektspezifischer Kontext
 
+Der [Leitfaden für OpenCode und Codex](opencode.md) beschreibt Fast Mode und die Aufgabenverteilung im Projekt.
+
 Diese Seiten dokumentieren den untersuchten Bestand von **wow-voiceover**. Grundlage sind Quellcode, Konfiguration und der dokumentierte lokale Devcontainer. **To be defined** steht ausschließlich bei ungeklärten Verantwortungs- oder Betriebsentscheidungen; Codelektüre belegt keine Ingame- oder Ende-zu-Ende-Prüfung. Nicht zutreffende Bereiche werden mit kurzer Begründung geklärt. Roadmap, Release-Scope, Prioritäten, Reihenfolge, Abhängigkeiten, Status und Ticketchronik bleiben ausschließlich in GitHub.
 
 Beginne mit der [Synthese zum Projektwissen](../concepts/project-knowledge.md) und den vom Auftrag betroffenen Seiten. Bestätigte Entscheidungen erhalten Quelle und Geltungsgrenze; tatsächlicher Bestand und Bedienung werden mit ihrer Umsetzung gepflegt. Der [Pflegevertrag](../schema.md) regelt Metadaten und Zusammenhänge.

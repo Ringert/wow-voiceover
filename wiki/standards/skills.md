@@ -20,6 +20,8 @@ generated:
 ---
 # Projektspezifische Skills
 
+Die folgenden Pfade, die serielle Auswahl durch den Tech Lead und der lokale Prüfstatus gehören zu Codex. Für OpenCode prüft der Orchestrator die [Projekt-Skills](../../.opencode/skills/) nach dem [OpenCode-Leitfaden](../project/opencode.md). Technische Fragen klärt er mit dem Developer.
+
 Prüfe die benötigten Fähigkeiten für die vorhandenen Rollen und den bestätigten Projektstack. Vorhandene Rollenverträge und Werkzeuge dürfen einen Bedarf nachweislich abdecken; zusätzliche Skills werden für konkrete Lücken ausgewählt, vollständig unter `.codex/skills/` installiert und in der verwendeten Codex-Laufzeit erkannt. Eine Empfehlungsliste ersetzt keine erforderliche Installation, eine Mindestzahl installierter Skills keinen Abdeckungsnachweis. Die Vorlage nimmt keinen Produktstack und keinen erfolgreichen Prüfstatus vorweg.
 
 ## Zuständigkeit und Auslöser
