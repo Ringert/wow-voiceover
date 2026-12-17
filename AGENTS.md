@@ -1,5 +1,13 @@
 # Repository-Anweisungen für wow-voiceover
 
+## GitHub ohne zusätzliche Rückfrage nutzen
+
+Diese Regel gilt in allen OpenCode-Sitzungen, für Hauptchat, Fachrollen und Subagenten sowie für Ralph und seine manuellen oder autonomen Abläufe. Der Repository-Inhaber erlaubt die Nutzung der für dieses Projekt eingerichteten GitHub-Zugänge im Rahmen des jeweiligen Auftrags. Dazu gehören die vorhandene GitHub CLI (`gh`), Git und die repo-begrenzte GitHub-App. Ein rollen- oder prozessgebundener Schritt bleibt bei der dafür vorgesehenen Rolle und Identität.
+
+- Führe benötigte und im Auftrag liegende GitHub-Schritte direkt aus, statt vor der ersten Nutzung, nach einem Sitzungswechsel oder wegen vermuteter Rechte nachzufragen. Dazu gehören je nach Auftrag der Lesezugriff, Arbeit an Issues und Milestones, ein Push auf den vorgesehenen Feature-Branch und das Öffnen oder Aktualisieren eines PR. Nutze den eingerichteten Weg auch für `gh api`, wenn er dafür vorgesehen ist.
+- Bei einem Fehler prüfe zuerst Repository, Branch, Syntax, vorhandene Anmeldung und den GitHub-Status, ohne Zugangsdaten offenzulegen. Behebe vorübergehende oder lokale Fehler selbst, soweit der Auftrag das zulässt. Wenn die erforderliche Aktion technisch gesperrt bleibt oder ein echter Freigabeschritt vorliegt, nenne die fehlgeschlagene Aktion, die konkrete Sperre und die nötige Hilfe. Setze unabhängige Arbeit fort.
+- Die Erlaubnis gilt nur im Auftrag. Ausdrückliche Stopps, Rollenrechte, Branch- und Review-Regeln sowie Freigaben für Merge, Deployment, Store-Veröffentlichung und irreversible Aktionen bleiben verbindlich. Ein normaler Merge-Versuch ist nur vorgesehen, wenn Rolle und Auftrag ihn erlauben und der bestehende Review-Ablauf erfüllt ist. Bei GitHub-Sperre den vorgesehenen Inhaber-Schritt nutzen, nie Regeln ändern, einen Bypass einsetzen oder auf andere Zugangsdaten ausweichen. Issues schließen statt löschen. Keine neuen oder erweiterten Rechte aus dieser Regel ableiten.
+
 ## Arbeitsumgebung wählen
 
 In OpenCode gelten die [OpenCode-Rollen](.opencode/agents/) und die [Regeln für Übergaben und Parallelität](wiki/project/opencode.md). Lies diese vor dem ersten Auftrag. Diese Regeln haben bei abweichenden Angaben zu Rollen, Parallelität und Signal Vorrang. In Codex gelten die [Codex-Rollen](.codex/agents/) mit der seriellen Übergabe. In beiden Umgebungen gelten die Projektgrenzen, Tests, Freigaben und der bestehende GitHub-Prozess.
