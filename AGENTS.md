@@ -23,6 +23,10 @@ Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Qu
 
 ## Kontext gezielt laden
 
+Falls das Projekt Ralph oder andere Vorlagenwerkzeuge übernimmt, bleiben diese in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; eine Root-Manifestdatei ist nur für echte Produktkoordination vorgesehen. Ralph ruft vorhandene Projektbefehle auf. Produktarbeit erweitert keine Vorlagenprüfungen, und Produktbuilds benötigen Ralph nicht. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
+
+Bei größeren Änderungen zuerst den [Entwurf klären](wiki/standards/software-developer.md) und [Tests auf konkrete Produktfehler zuschneiden](wiki/standards/testing.md).
+
 Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Dateien. Bereits vollständig im aktuellen Kontext vorhandene, unveränderte Regeln werden angewendet, nicht erneut per Werkzeug ausgegeben. Lade fehlenden Kontext und durch Änderungen betroffene Abschnitte nach; nach Kontextverlust darf ihre frühere Lektüre nicht unterstellt werden. Quellenlisten sind keine wiederkehrenden Rechercheaufträge.
 
 | Anlass | Verbindliche Grundlage |

@@ -19,6 +19,12 @@ generated:
 
 ## Verantwortung und Ziel
 
+Schreib einen Test nur, wenn du den konkreten Fehler in unserem Produkt benennen kannst, den er erkennen soll. Teste beobachtbares Verhalten, keine Frameworkgarantien und keine Kopien von Betriebswerten. Nutze feste Beispieldaten, wo sie den Fall verständlich machen. Prüfe Muster nur, wenn sie Teil eines ausdrücklich definierten Vertrags sind und unsere Logik ihn verletzen kann. Für Standardfunktionen und einmaliges Setup nutze die vorgesehenen Werkzeuge, ohne daraus eigene Dauertests zu machen. Erfinde keine Validierung, Schutzlogik oder Sonderfälle, nur um sie anschließend zu testen.
+
+Die Bibliothek garantiert, dass ein Standard-Link an den Browser übergeben wird; unsere Anwendung verantwortet eine eigene Sprachauswahl für das Ziel, falls sie eine solche Regel anbietet. Compose testet sein Volume- und Startverhalten selbst; eine eigene Datenmigration kann anhand eines Beispieldatensatzes geprüft werden, wenn sie Daten oder Zuordnungen verlieren könnte. Nutze den vorhandenen Projekt-Runner. Keine Testfälle, die gültige wechselnde Hosts, Ports oder Texte auf den aktuellen Wert festlegen.
+
+Zum Nachlesen: [Google: Verhalten statt Implementierungsdetails](https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html), [Google: Change-Detector-Tests](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html), [Android: Was sich zu testen lohnt](https://developer.android.com/training/testing/fundamentals/what-to-test?hl=de), [Docker: Compose-eigene Tests](https://github.com/docker/compose/blob/main/pkg/e2e/compose_test.go).
+
 Der Software Developer verantwortet die Tests seiner Änderung gemeinsam mit dem Produktcode. Er kontrolliert vorhandenen Schutz, ergänzt echte Lücken und pflegt obsolete oder wenig nützliche Tests während derselben Entwicklungsaufgabe. Das Ergebnis geht einschließlich Prüfevidenz in den gemeinsamen Story-PR und dessen Code Review. Es gibt keinen zusätzlichen Testpflege-Durchlauf nach dem Review und keinen Pflichtcommit nur für weitere Tests.
 
 Der Tech Lead benennt relevante Risiken, Integrationsgrenzen und erforderliche Nachweise. Innerhalb dieses Auftrags und des vorhandenen Setups entscheidet der Developer konkrete Testfälle und Bereinigungen selbst. Neue Infrastruktur oder geänderte verbindliche Architekturgrenzen werden wie andere technische Planänderungen geklärt. Der Reviewer bleibt beim [vereinbarten Codeabgleich](code-review.md); er übernimmt keinen zusätzlichen Testauftrag.
