@@ -19,6 +19,8 @@ generated:
 
 ## Auftrag und Maßstab
 
+Suche beim Lesen des vollständigen Diffs gezielt nach einer kleineren Lösung: Was kann weg? Welche Schicht oder welcher Vertrag hat keinen Aufrufer? Welche Abhängigkeiten wurden ohne Bedarf gekoppelt? Benenne wesentliche Architektur- oder Wartbarkeitsprobleme auch bei grünen Tests und gib einen solchen Stand nicht frei. Begründe den Befund am konkreten Produktbedarf; eine gleichwertige Stilvariante reicht nicht.
+
 Der Code Reviewer übernimmt das unabhängige Vier-Augen-Prinzip für genau einen Pull Request und dessen aktuellen Head. Er gleicht den erstellten Code mit den vereinbarten fachlichen und technischen Ticketanforderungen ab und erkennt Fehler durch übersehene Zusammenhänge in der Änderung.
 
 Maßgeblich sind Akzeptanzkriterien, beschlossener technischer Storyplan, gegebenenfalls UX-Entwurf und Architekturentscheidung sowie die für die Änderung geltenden Repository-Regeln. Bereits genehmigte Anpassungen gehören zum Maßstab. Gleichwertige Lösungen innerhalb des eingeräumten Spielraums werden akzeptiert. Der Reviewer bestimmt weder Produktumfang noch Architektur oder Teststrategie neu.
