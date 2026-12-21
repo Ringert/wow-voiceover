@@ -33,8 +33,8 @@ Für den genauen Betrieb siehe [Infrastruktur](setup-infrastructure.md), für Gi
 ## GitHub-App, Devcontainer und Signal gehören dazu
 
 - Der Dialog prüft die vorhandene Projekt-App oder führt dich beim Anlegen und Installieren einer privaten GitHub-App für genau dieses Repo. Er klärt die minimalen Rechte, die lokale PEM-Ablage in `.secrets/`, das erzeugte Ralph-Profil und den lesenden Zugriffstest. Er nutzt nicht deinen persönlichen Token als Ersatz. Du genehmigst die Installation und neue Rechte in GitHub.
-- Er übernimmt vorhandene Einstellungen oder hilft bei der Einrichtung des Projektcontainers, der Signal-Kopplung und des gewählten Deploy- oder Build-Runners. Projekt-App, Deploy-Key und Store-Zugang sind getrennte Identitäten. Secrets und QR-Codes bleiben in den vorgesehenen Dialogen oder lokalen Dateien, nicht in Chat, Wiki oder `TODO.md`.
-- Wenn der Dialog bei einem späteren Aufruf keine fertige Einrichtung vorfindet, holt er keine Freigaben aus `TODO.md`. Er zeigt den nächsten offenen Handgriff und prüft das Ergebnis mit dir.
+- Er übernimmt vorhandene Einstellungen oder hilft bei der Einrichtung des Projektcontainers, der Signal-Kopplung und des gewählten Deploy- oder Build-Runners. Projekt-App, Deploy-Key und Store-Zugang sind getrennte Identitäten. Secrets und QR-Codes bleiben in den vorgesehenen Dialogen oder lokalen Dateien, nicht in Chat, Wiki oder `.local/tools/setup/TODO.md`.
+- Wenn der Dialog bei einem späteren Aufruf keine fertige Einrichtung vorfindet, holt er keine Freigaben aus `.local/tools/setup/TODO.md`. Er zeigt den nächsten offenen Handgriff und prüft das Ergebnis mit dir.
 
 ## Wann Ralph starten kann
 
@@ -44,7 +44,7 @@ Der erste nutzbare Stand ist der `dev`-Feedback-Kreislauf: Grundstand läuft; ei
 
 ## Einrichtung später fortsetzen
 
-Der Agent speichert offene **Einrichtungsschritte** auf Wunsch oder bei noch fehlenden Voraussetzungen in `TODO.md` im Projektstamm. Beispiel:
+Der Agent speichert offene **Einrichtungsschritte** auf Wunsch oder bei noch fehlenden Voraussetzungen in `.local/tools/setup/TODO.md` (gitignoriert). Eine `TODO.md` im Projektstamm bleibt unverändert. Beispiel:
 
 ```markdown
 # TODO
@@ -56,7 +56,7 @@ Der Agent speichert offene **Einrichtungsschritte** auf Wunsch oder bei noch feh
 - [ ] Android-Testsignierung: Inhaber richtet den vorgesehenen Upload-Key im Anbieter-Dialog ein; der lokale Build läuft bis dahin ohne Upload.
 ```
 
-Beim nächsten Aufruf schlägt der Agent den nächsten passenden offenen Punkt vor, statt erneut bei null anzufangen. Eine bestehende `TODO.md` wird nicht als Freigabe gelesen. Zugangsdaten, personenbezogene Daten und private Schlüssel gehören nicht hinein. Produkt-Roadmap und Epics bleiben in GitHub; der Einrichtungsplan hält nur die Schritte für den Projektbetrieb fest.
+Beim nächsten Aufruf schlägt der Agent den nächsten passenden offenen Punkt vor, statt erneut bei null anzufangen. Eine bestehende `.local/tools/setup/TODO.md` wird nicht als Freigabe gelesen. Zugangsdaten, personenbezogene Daten und private Schlüssel gehören nicht hinein. Produkt-Roadmap und Epics bleiben in GitHub; der Einrichtungsplan hält nur die Schritte für den Projektbetrieb fest.
 
 ## Welche Aktionen beim Inhaber bleiben
 

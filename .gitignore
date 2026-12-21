@@ -36,3 +36,6 @@ sound-input
 .secrets/
 .local/ralph/
 .local/state/
+
+# Private Projekt-Einrichtung
+/.local/tools/setup/

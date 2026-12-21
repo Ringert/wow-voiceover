@@ -10,9 +10,16 @@ const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
 
 function hasSetupTodo(root) {
   try {
-    const file = lstatSync(join(root, "TODO.md"));
+    let directory = root;
+    for (const part of [".local", "tools", "setup"]) {
+      directory = join(directory, part);
+      if (!lstatSync(directory).isDirectory()) {
+        throw new Error(".local/tools/setup muss aus regulären Verzeichnissen bestehen.");
+      }
+    }
+    const file = lstatSync(join(directory, "TODO.md"));
     if (!file.isFile()) {
-      throw new Error("TODO.md muss eine reguläre Datei im Projekt sein.");
+      throw new Error(".local/tools/setup/TODO.md muss eine reguläre Datei sein.");
     }
     return true;
   } catch (error) {
@@ -55,7 +62,7 @@ export function main(
     return 1;
   }
   const prompt = resume
-    ? "Projektsetup fortsetzen. Lies die offenen Schritte in TODO.md unter Projekteinrichtung und schlage den nächsten Schritt vor. Ändere noch nichts."
+    ? "Projektsetup fortsetzen. Lies die offenen Schritte in .local/tools/setup/TODO.md unter Projekteinrichtung und schlage den nächsten Schritt vor. Ändere noch nichts."
     : "Projektsetup beginnen. Prüfe zuerst den vorhandenen Projektstand und stelle mir dann die erste offene Einrichtungsfrage. Ändere noch nichts.";
   const child = launch("opencode", ["mini", "--agent", role, "--prompt", prompt], {
     cwd: root,
