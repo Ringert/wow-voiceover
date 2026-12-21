@@ -1,0 +1,7 @@
+{
+  "name": "project-entrypoints",
+  "private": true,
+  "scripts": {
+    "setup": "node tools/setup/initialize-project.mjs"
+  }
+}
