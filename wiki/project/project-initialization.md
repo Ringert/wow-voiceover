@@ -28,7 +28,13 @@ Der Befehl öffnet den interaktiven OpenCode-Chat mit dem Agenten `project_setup
 | Mobile Builds | Lokal auf dem Mac mini oder einem passenden Buildhost; pro Plattform und getrennt vom Store-Upload. |
 | Store und Freigabe | Wenn die App bereit ist: Signierung, Testkanal und Store-Zugang. Öffentliche Freigabe ist ein eigener, manueller Schritt. |
 
-Für den genauen Betrieb siehe [Infrastruktur](setup-infrastructure.md), für die App und Signal die [Ralph-Ersteinrichtung](erste-einrichtung.md). Ein Webprojekt bekommt keine mobile Store-Konfiguration. Eine App ohne Server erhält keinen Deploy-Backend-Dienst. Ein Projekt mit bestehendem Stack behält ihn, wenn keine Änderung nötig ist.
+Für den genauen Betrieb siehe [Infrastruktur](setup-infrastructure.md), für GitHub-App und Signal die Schritte unten. Ein Webprojekt bekommt keine mobile Store-Konfiguration. Eine App ohne Server erhält keinen Deploy-Backend-Dienst. Ein Projekt mit bestehendem Stack behält ihn, wenn keine Änderung nötig ist.
+
+## GitHub-App, Devcontainer und Signal gehören dazu
+
+- Der Dialog prüft die vorhandene Projekt-App oder führt dich beim Anlegen und Installieren einer privaten GitHub-App für genau dieses Repo. Er klärt die minimalen Rechte, die lokale PEM-Ablage in `.secrets/`, das erzeugte Ralph-Profil und den lesenden Zugriffstest. Er nutzt nicht deinen persönlichen Token als Ersatz. Du genehmigst die Installation und neue Rechte in GitHub.
+- Er übernimmt vorhandene Einstellungen oder hilft bei der Einrichtung des Projektcontainers, der Signal-Kopplung und des gewählten Deploy- oder Build-Runners. Projekt-App, Deploy-Key und Store-Zugang sind getrennte Identitäten. Secrets und QR-Codes bleiben in den vorgesehenen Dialogen oder lokalen Dateien, nicht in Chat, Wiki oder `TODO.md`.
+- Wenn der Dialog bei einem späteren Aufruf keine fertige Einrichtung vorfindet, holt er keine Freigaben aus `TODO.md`. Er zeigt den nächsten offenen Handgriff und prüft das Ergebnis mit dir.
 
 ## Wann Ralph starten kann
 
