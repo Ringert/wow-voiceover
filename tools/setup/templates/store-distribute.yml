@@ -1,0 +1,53 @@
+name: Publish mobile beta
+
+# Install only with the signed mobile beta release setup. Do not copy secrets: inherit.
+on:
+  workflow_call:
+    inputs:
+      build-attempt:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish-beta:
+    if: >-
+      github.event_name == 'push' &&
+      github.event.repository.private == true &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/mobile-build.yml@{1}', github.repository, github.ref) &&
+      github.repository == vars.MOBILE_REPOSITORY &&
+      vars.STORE_BETA_ENABLED == 'true' &&
+      vars.MOBILE_RUNNER_LABEL != '' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/staging')
+    runs-on: [self-hosted, macOS, "${{ vars.MOBILE_RUNNER_LABEL }}"]
+    environment: store-${{ github.ref_name }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_ATTEMPT: ${{ inputs.build-attempt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publish reviewed beta candidate
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in refs/heads/dev|refs/heads/staging) ;; *) exit 1 ;; esac
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$GITHUB_REPOSITORY_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$BUILD_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$HOME/.local/share/mobile-build/by-repo/$GITHUB_REPOSITORY_ID/$GITHUB_REF_NAME/$GITHUB_SHA"
+          candidate="$root/$GITHUB_RUN_ID-$BUILD_ATTEMPT"
+          test -f "$candidate/.candidate-info"
+          printf '%s\n' "$GITHUB_REPOSITORY_ID" "$GITHUB_REF_NAME" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$BUILD_ATTEMPT" | cmp -s - "$candidate/.candidate-info"
+          # The project script checks signatures, exact artifacts and beta destination.
+          # Configure project-specific test-track environment credentials in this job only.
+          bash tools/release/publish-beta.sh "$candidate"

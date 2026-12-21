@@ -1,0 +1,7 @@
+{
+  "name": "project-setup-tools",
+  "private": true,
+  "scripts": {
+    "setup": "node setup/initialize-project.mjs"
+  }
+}

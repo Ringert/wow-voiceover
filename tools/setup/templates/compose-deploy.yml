@@ -1,0 +1,75 @@
+name: Deploy Compose
+
+# Copy to .github/workflows only for projects with a deployed Compose stack.
+on:
+  push:
+    branches: [dev, staging]
+
+permissions: {}
+
+concurrency:
+  group: compose-deploy-branch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.repository.private == true &&
+      github.ref_protected == true &&
+      github.repository == vars.DEPLOY_REPOSITORY &&
+      ((github.ref == 'refs/heads/dev' && vars.DEPLOY_DEV_ENABLED == 'true' &&
+        vars.DEPLOY_DEV_RUNNER_LABEL != '') ||
+       (github.ref == 'refs/heads/staging' && vars.DEPLOY_STAGING_ENABLED == 'true' &&
+        vars.DEPLOY_STAGING_RUNNER_LABEL != ''))
+    runs-on: [self-hosted, Linux, "${{ github.ref_name == 'dev' && vars.DEPLOY_DEV_RUNNER_LABEL || vars.DEPLOY_STAGING_RUNNER_LABEL }}"]
+    environment: ${{ github.ref_name }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEPLOY_CHECKOUT: ${{ vars.DEPLOY_CHECKOUT }}
+      DEPLOY_PROJECT: ${{ vars.DEPLOY_PROJECT }}
+      DEPLOY_COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
+      DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_SSH_COMMAND: ssh -o BatchMode=yes -o StrictHostKeyChecking=yes
+    steps:
+      - name: Deploy reviewed revision
+        run: |
+          set -euo pipefail
+          fail() { printf '%s\n' "$1" >&2; exit 1; }
+          case "$GITHUB_REF" in
+            refs/heads/dev) branch=dev ;;
+            refs/heads/staging) branch=staging ;;
+            *) fail 'Nur dev und staging dürfen automatisch deployen.' ;;
+          esac
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || fail 'GitHub-Revision ungültig.'
+          [[ "$DEPLOY_CHECKOUT" == /* && "$DEPLOY_CHECKOUT" != / ]] || fail 'Absoluten Deploy-Checkout konfigurieren.'
+          [[ "$DEPLOY_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Eigenen Compose-Projektnamen konfigurieren.'
+          [[ "$DEPLOY_COMPOSE_FILE" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*\.ya?ml$ ]] || fail 'Relativen Compose-Dateipfad konfigurieren.'
+          [[ "/$DEPLOY_COMPOSE_FILE/" != *"/../"* && "/$DEPLOY_COMPOSE_FILE/" != *"/./"* ]] || fail 'Compose-Pfad muss innerhalb des Checkouts liegen.'
+          [[ "$DEPLOY_SSH_HOST" =~ ^github-[A-Za-z0-9-]+$ ]] || fail 'Repo-spezifischen SSH-Alias github-… konfigurieren.'
+
+          cd -P -- "$DEPLOY_CHECKOUT"
+          [[ "$(git rev-parse --show-toplevel)" == "$PWD" ]] || fail 'Verzeichnis ist nicht der Checkout-Stamm.'
+          [[ "$(git branch --show-current)" == "$branch" ]] || fail 'Falscher Branch im Deploy-Checkout.'
+          [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || fail 'Deploy-Checkout enthält lokale Änderungen. Nichts überschrieben.'
+          expected="git@$DEPLOY_SSH_HOST:$GITHUB_REPOSITORY.git"
+          origin="$(git remote get-url --all origin)"
+          shopt -s nocasematch
+          [[ "$origin" == "$expected" ]] || fail 'origin nutzt nicht den konfigurierten Repo-Deploy-Key.'
+          shopt -u nocasematch
+          git fetch --no-tags origin "refs/heads/$branch"
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo 'Ein neuerer Push liegt bereits vor. Dieser Lauf deployt nichts.'
+            exit 0
+          fi
+          git merge --ff-only "$GITHUB_SHA"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || fail 'Ausgecheckter Commit stimmt nicht.'
+          git ls-files --error-unmatch -- "$DEPLOY_COMPOSE_FILE" >/dev/null
+          [[ -f "$DEPLOY_COMPOSE_FILE" && ! -L "$DEPLOY_COMPOSE_FILE" ]] || fail 'Compose-Datei muss eine versionierte reguläre Datei sein.'
+          compose=(docker compose --project-name "$DEPLOY_PROJECT" --file "$DEPLOY_COMPOSE_FILE")
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --build --wait --wait-timeout 180
+          printf 'Compose-Projekt %s für %s aktualisiert.\n' "$DEPLOY_PROJECT" "$GITHUB_SHA"
