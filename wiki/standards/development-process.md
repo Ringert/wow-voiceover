@@ -83,6 +83,12 @@ Ein UX-Entwurf belegt weder implementierte UI noch vollständige Accessibility-K
 
 Fehlt einer Rolle geeigneter GitHub-Schreibzugriff, übergibt sie vollständige veröffentlichungsfertige Inhalte und konkrete Zuordnungen beziehungsweise vorbereitete Anhänge. Der Orchestrator speichert sie im bestehenden autorisierten Kontext und verifiziert das Ergebnis. Vorbereitete Inhalte und lokale Pfade werden nicht als veröffentlichte Artefakte ausgegeben.
 
+## Auf PR-Review-Kommentare im Thread antworten
+
+Antworte zu Beginn der Bearbeitung in jedem betroffenen GitHub-Review-Thread direkt und kurz. „Mach ich.“ genügt, wenn das Vorgehen klar ist; sonst nenne in einem Satz, wie du den Punkt angehst. Ist er beim ersten Antworten schon erledigt, genügt eine kurze Antwort mit dem Ergebnis. Wenn du anders vorgehst, nichts änderst oder blockiert bist, sag knapp warum.
+
+Eine PR-Zusammenfassung ersetzt die Antworten in den Threads nicht. Wiederhole eine bereits gegebene Empfangsbestätigung nicht und schließe Threads nicht automatisch. Kannst du technisch nicht direkt antworten, benenne das mit einem Link zum betroffenen Thread, statt eine Antwort vorzutäuschen.
+
 ## Merge-Nachweise
 
 Unmittelbar vor dem Merge müssen aktueller PR-Head, unabhängige Review-Freigabe, erforderliche GitHub-Prüfungen und erfolgreiche Developer-Prüfevidenz denselben Gesamtstand tragen. Technische Dokumentation und Benutzerhandbuch müssen nach dem [Dokumentationsvertrag](documentation.md#nachweis-und-abschluss) für diesen Stand geeignet sein. Bestehende Branchschutzregeln bleiben verbindlich.

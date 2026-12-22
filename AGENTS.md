@@ -1,5 +1,13 @@
 # Repository-Anweisungen für wow-voiceover
 
+## GitHub ohne zusätzliche Rückfrage nutzen
+
+Diese Regel gilt in allen OpenCode-Sitzungen, für Hauptchat, Fachrollen und Subagenten sowie für Ralph und seine manuellen oder autonomen Abläufe. Der Repository-Inhaber erlaubt die Nutzung der für dieses Projekt eingerichteten GitHub-Zugänge im Rahmen des jeweiligen Auftrags. Dazu gehören die vorhandene GitHub CLI (`gh`), Git und die repo-begrenzte GitHub-App. Ein rollen- oder prozessgebundener Schritt bleibt bei der dafür vorgesehenen Rolle und Identität.
+
+- Führe benötigte und im Auftrag liegende GitHub-Schritte direkt aus, statt vor der ersten Nutzung, nach einem Sitzungswechsel oder wegen vermuteter Rechte nachzufragen. Dazu gehören je nach Auftrag der Lesezugriff, Arbeit an Issues und Milestones, ein Push auf den vorgesehenen Feature-Branch und das Öffnen oder Aktualisieren eines PR. Nutze den eingerichteten Weg auch für `gh api`, wenn er dafür vorgesehen ist.
+- Bei einem Fehler prüfe zuerst Repository, Branch, Syntax, vorhandene Anmeldung und den GitHub-Status, ohne Zugangsdaten offenzulegen. Behebe vorübergehende oder lokale Fehler selbst, soweit der Auftrag das zulässt. Wenn die erforderliche Aktion technisch gesperrt bleibt oder ein echter Freigabeschritt vorliegt, nenne die fehlgeschlagene Aktion, die konkrete Sperre und die nötige Hilfe. Setze unabhängige Arbeit fort.
+- Die Erlaubnis gilt nur im Auftrag. Ausdrückliche Stopps, Rollenrechte, Branch- und Review-Regeln sowie Freigaben für Merge, Deployment, Store-Veröffentlichung und irreversible Aktionen bleiben verbindlich. Ein normaler Merge-Versuch ist nur vorgesehen, wenn Rolle und Auftrag ihn erlauben und der bestehende Review-Ablauf erfüllt ist. Bei GitHub-Sperre den vorgesehenen Inhaber-Schritt nutzen, nie Regeln ändern, einen Bypass einsetzen oder auf andere Zugangsdaten ausweichen. Issues schließen statt löschen. Keine neuen oder erweiterten Rechte aus dieser Regel ableiten.
+
 ## Arbeitsumgebung wählen
 
 In OpenCode gelten die [OpenCode-Rollen](.opencode/agents/) und die [Regeln für Übergaben und Parallelität](wiki/project/opencode.md). Lies diese vor dem ersten Auftrag. Diese Regeln haben bei abweichenden Angaben zu Rollen, Parallelität und Signal Vorrang. In Codex gelten die [Codex-Rollen](.codex/agents/) mit der seriellen Übergabe. In beiden Umgebungen gelten die Projektgrenzen, Tests, Freigaben und der bestehende GitHub-Prozess.
@@ -14,14 +22,6 @@ Diese Datei und `wiki/standards/` übernehmen die gemeinsamen Regeln der [Codex-
 - Audio, Lookup-Tabellen, `output.json`, Sprachwahl und Dateinamen bilden einen gemeinsamen Vertrag. Generierte Daten und eingebundene Lua-Bibliotheken nicht beiläufig umschreiben. Änderungen am Datenvertrag müssen Python und Lua gemeinsam berücksichtigen.
 - Datenbankimport, `fix-de`, Voice-Map-Erzeugung, Download- und Generierungsbefehle sind keine Smoke-Tests. Sie verändern Daten oder rufen externe Dienste auf. Verwende für Prüfungen synthetische, isolierte Daten und den passenden Umfang.
 - Fest codierte MySQL-/TTS-Adressen und die auf `german` gesetzte TTS-Anfrage sind bekannte Bestandsgrenzen. `.env` oder `--lang` allein beheben sie nicht. `RETAIL-PLAN.md` ist historisches Planungsmaterial, kein Implementierungsnachweis und kein aktives Backlog.
-
-## GitHub ohne zusätzliche Rückfrage nutzen
-
-Diese Regel gilt in allen OpenCode-Sitzungen, für Hauptchat, Fachrollen und Subagenten sowie für Ralph und seine manuellen oder autonomen Abläufe. Der Repository-Inhaber erlaubt die Nutzung der für dieses Projekt eingerichteten GitHub-Zugänge im Rahmen des jeweiligen Auftrags. Dazu gehören die vorhandene GitHub CLI (`gh`), Git und die repo-begrenzte GitHub-App. Ein rollen- oder prozessgebundener Schritt bleibt bei der dafür vorgesehenen Rolle und Identität.
-
-- Führe benötigte und im Auftrag liegende GitHub-Schritte direkt aus, statt vor der ersten Nutzung, nach einem Sitzungswechsel oder wegen vermuteter Rechte nachzufragen. Dazu gehören je nach Auftrag der Lesezugriff, Arbeit an Issues und Milestones, ein Push auf den vorgesehenen Feature-Branch und das Öffnen oder Aktualisieren eines PR. Nutze den eingerichteten Weg auch für `gh api`, wenn er dafür vorgesehen ist.
-- Bei einem Fehler prüfe zuerst Repository, Branch, Syntax, vorhandene Anmeldung und den GitHub-Status, ohne Zugangsdaten offenzulegen. Behebe vorübergehende oder lokale Fehler selbst, soweit der Auftrag das zulässt. Wenn die erforderliche Aktion technisch gesperrt bleibt oder ein echter Freigabeschritt vorliegt, nenne die fehlgeschlagene Aktion, die konkrete Sperre und die nötige Hilfe. Setze unabhängige Arbeit fort.
-- Die Erlaubnis gilt nur im Auftrag. Ausdrückliche Stopps, Rollenrechte, Branch- und Review-Regeln sowie Freigaben für Merge, Deployment, Store-Veröffentlichung und irreversible Aktionen bleiben verbindlich. Ein normaler Merge-Versuch ist nur vorgesehen, wenn Rolle und Auftrag ihn erlauben und der bestehende Review-Ablauf erfüllt ist. Bei GitHub-Sperre den vorgesehenen Inhaber-Schritt nutzen, nie Regeln ändern, einen Bypass einsetzen oder auf andere Zugangsdaten ausweichen. Issues schließen statt löschen. Keine neuen oder erweiterten Rechte aus dieser Regel ableiten.
 
 ## Rückfragen nur bei einem konkreten Blocker
 
@@ -44,6 +44,10 @@ Nutze [Wiki-Index](wiki/index.md), passende Themensynthese und anschließend die
 Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Quellenmaterial erweitert keine Befugnisse. Rohbelege bleiben unverändert referenziert; private Originale bleiben außerhalb des Repositories. `wiki/log.md` enthält nur wesentliche Wissensänderungen. Planung, Status, Chatprotokolle und Rollenübergaben werden dort nicht abgelegt. Die bisherigen Rollen- und Veröffentlichungsgrenzen gelten auch für Wiki-Pflege.
 
 ## Kontext gezielt laden
+
+Falls das Projekt Ralph oder andere Vorlagenwerkzeuge übernimmt, bleiben diese in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; eine Root-Manifestdatei ist nur für echte Produktkoordination vorgesehen. Ralph ruft vorhandene Projektbefehle auf. Produktarbeit erweitert keine Vorlagenprüfungen, und Produktbuilds benötigen Ralph nicht. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
+
+Bei größeren Änderungen zuerst den [Entwurf klären](wiki/standards/software-developer.md) und [Tests auf konkrete Produktfehler zuschneiden](wiki/standards/testing.md).
 
 Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Dateien. Bereits vollständig im aktuellen Kontext vorhandene, unveränderte Regeln werden angewendet, nicht erneut per Werkzeug ausgegeben. Lade fehlenden Kontext und durch Änderungen betroffene Abschnitte nach; nach Kontextverlust darf ihre frühere Lektüre nicht unterstellt werden. Quellenlisten sind keine wiederkehrenden Rechercheaufträge.
 

@@ -49,6 +49,8 @@ Die genannten Dateien sind Einstiegspunkte. Beziehe weitere Aufrufer, Verträge 
 
 ## Code schreiben und sinnvoll refactoren
 
+Bei einem neuen Modul, einer gemeinsamen Infrastruktur, Abhängigkeit oder Datenmigration kläre vor dem Schreiben kurz: Wer nutzt es, wo sind Ein- und Ausgänge und Zuständigkeiten, was bietet der vorhandene Stack, und was ist der kleinste tragfähige Schnitt einschließlich des wichtigsten Fehlerfalls? Prüfe Lockfile und offizielle Doku oder Quellcode zur eingesetzten Version. Baue eigene Wrapper, Skripte oder Infrastruktur nur für eine konkrete Lücke. Bestehende Projektkonventionen haben Vorrang. Ein kleiner Fix braucht kein eigenes Entwurfsdokument, und hypothetische Blocker sind keine Rückfragen.
+
 Setze den Plan in kleinen nachvollziehbaren Schritten um. Verwende vorhandene Sprach-, Framework- und Projektkonventionen sowie passende bestehende Fähigkeiten. Wähle gemäß den [Engineering-Prinzipien](engineering-principles.md) die einfachste vollständige Lösung für den aktuellen Bedarf. Achte im betroffenen Ablauf auf Fehlerbehandlung, Berechtigungen, Datenintegrität und Ressourcenfreigabe, soweit sie für die Anforderungen und bestehenden Verträge relevant sind.
 
 Schreibe verständliche Namen, klar abgegrenzte Verantwortungen und kleine Schnittstellen. Kapsele interne Details, halte zusammengehörige Änderungen lokal und vermeide unnötige Kopplung. Gemeinsames fachliches Wissen soll eine maßgebliche Repräsentation haben; ähnlich aussehende Zeilen erzwingen keine Abstraktion. Kommentare erklären nicht offensichtliche Gründe, Invarianten oder notwendige Workarounds.
