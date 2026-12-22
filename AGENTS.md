@@ -23,6 +23,20 @@ Diese Datei und `wiki/standards/` übernehmen die gemeinsamen Regeln der [Codex-
 - Datenbankimport, `fix-de`, Voice-Map-Erzeugung, Download- und Generierungsbefehle sind keine Smoke-Tests. Sie verändern Daten oder rufen externe Dienste auf. Verwende für Prüfungen synthetische, isolierte Daten und den passenden Umfang.
 - Fest codierte MySQL-/TTS-Adressen und die auf `german` gesetzte TTS-Anfrage sind bekannte Bestandsgrenzen. `.env` oder `--lang` allein beheben sie nicht. `RETAIL-PLAN.md` ist historisches Planungsmaterial, kein Implementierungsnachweis und kein aktives Backlog.
 
+## Rückfragen nur bei einem konkreten Blocker
+
+Arbeite bei reversiblen Entscheidungen im Auftrag mit der naheliegenden Lösung weiter. Lies zuerst Ticket, Arbeitsstand und geltende Regeln. Frage nicht nach hypothetischen Fehlern, belegten Entscheidungen oder erteilten Berechtigungen. Prüfe, behebe und dokumentiere Hindernisse im Auftrag selbst; führe nicht blockierte Arbeit fort.
+
+Ist am Ende ein Pflichtnachweis nicht möglich, dokumentiere Prüfung, Fehlermeldung, Versuche und verbleibende Hilfe. Ist ein PR beauftragt und der Zwischenstand teilbar, verwende einen Entwurfs-PR; andernfalls sichere den Stand ohne PR. Markiere fehlende Prüfungen nicht als bestanden und keinen Entwurf als merge-bereit. Ein nicht bestandener Test ist ein Befund zur Bearbeitung, keine Freigabefrage.
+
+Nur wenn eine konkrete Entscheidung, Freigabe oder Aktion des Nutzers den nächsten Schritt verhindert, eskaliere einmal mit Kontext, Empfehlung und benötigtem Schritt. Fachrollen melden an den Hauptchat. Signal bleibt in diesem Projekt ohne eingerichtete Laufzeit deaktiviert. Stelle notwendige Fragen hier als normale Nachricht im Hauptchat. Nach einer späteren Einrichtung des Signal-Wegs gelten die Regeln des Signal-Skills aus der Vorlage. Keine native OpenCode-Fragekarte und keine parallele Rückfrage auf beiden Kanälen. Technische Freigaben, Sicherheitsgrenzen und ausdrückliche Stopps bleiben unverändert.
+
+## Auf PR-Review-Kommentare im Thread antworten
+
+- Antworte beim Aufgreifen eines Review-Kommentars kurz direkt im zugehörigen GitHub-Thread. „Mach ich.“ reicht, wenn die Änderung klar ist. Sonst sag in einem Satz, wie du vorgehst, etwa: „Ich ziehe das in den bestehenden Service.“ Wenn der Hauptchat delegiert, sorgt er für die Antwort; interne Rückmeldungen ersetzen sie nicht.
+- Ist der Punkt vor der ersten Antwort schon umgesetzt, nenne stattdessen kurz das Ergebnis. Wenn du anders vorgehst, bewusst nichts änderst oder nicht weiterkommst, sag knapp warum. Keine doppelte Rückmeldung, kein Sammelkommentar statt Thread-Antworten und kein automatisches Schließen der Threads.
+- Kannst du mit dem eingerichteten GitHub-Zugang nicht im Thread antworten, nenne den Thread-Link und den Grund in der Übergabe. Gib nicht vor, geantwortet zu haben.
+
 ## Im LLM Wiki arbeiten
 
 Nutze [Wiki-Index](wiki/index.md), passende Themensynthese und anschließend die einschlägigen Detailseiten. Zusammenfassungen ersetzen keine vollständigen Pflichtquellen oder Rollenverträge. Bei Quellenaufnahme und Wissenspflege gilt [wiki/schema.md](wiki/schema.md): OKF-Metadaten, konkrete Quellen und Geltungsgrenzen pflegen, Widersprüche sichtbar halten sowie betroffene Synthesen, Querverweise und Indizes gemeinsam nachführen.

@@ -1,0 +1,70 @@
+name: Build mobile test candidate
+
+# Copy only for a native/mobile project, after supplying the reviewed build command.
+on:
+  push:
+    branches: [dev, staging]
+
+permissions: {}
+
+concurrency:
+  group: mobile-build-branch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event.repository.private == true &&
+      github.ref_protected == true &&
+      github.repository == vars.MOBILE_REPOSITORY &&
+      vars.MOBILE_RUNNER_LABEL != '' &&
+      ((github.ref == 'refs/heads/dev' && vars.MOBILE_DEV_ENABLED == 'true') ||
+       (github.ref == 'refs/heads/staging' && vars.MOBILE_STAGING_ENABLED == 'true'))
+    runs-on: [self-hosted, macOS, "${{ vars.MOBILE_RUNNER_LABEL }}"]
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      build-attempt: ${{ steps.candidate.outputs.build-attempt }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build and retain candidate locally
+        id: candidate
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$GITHUB_REF" in refs/heads/dev|refs/heads/staging) ;; *) exit 1 ;; esac
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$GITHUB_REPOSITORY_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$HOME/.local/share/mobile-build/by-repo/$GITHUB_REPOSITORY_ID/$GITHUB_REF_NAME/$GITHUB_SHA"
+          candidate="$root/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$root"
+          test ! -e "$candidate"
+          staged="$(mktemp -d "$root/.candidate.XXXXXXXX")"
+          trap 'rm -rf -- "$staged"' EXIT
+          # Fixed project entry point, reviewed together with the project workflow.
+          bash tools/release/build-mobile.sh "$staged"
+          test -n "$(find "$staged" -type f -print -quit)"
+          test ! -e "$staged/.candidate-info"
+          printf '%s\n' "$GITHUB_REPOSITORY_ID" "$GITHUB_REF_NAME" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$staged/.candidate-info"
+          mv "$staged" "$candidate"
+          printf 'build-attempt=%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          printf 'Lokaler Testkandidat: %s\n' "$candidate" >> "$GITHUB_STEP_SUMMARY"
+
+  # Erst hinzufügen, wenn die projektbezogene Beta-Auslieferung eingerichtet ist:
+  # publish-beta:
+  #   needs: build
+  #   if: vars.STORE_BETA_ENABLED == 'true'
+  #   permissions:
+  #     contents: read
+  #   uses: ./.github/workflows/store-distribute.yml
+  #   with:
+  #     build-attempt: ${{ needs.build.outputs.build-attempt }}

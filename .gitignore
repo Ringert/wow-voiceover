@@ -31,3 +31,11 @@ sound-input
 /.opencode/*
 !/.opencode/agents/
 !/.opencode/skills/
+
+# Private Projekt- und Ralph-Daten
+.secrets/
+.local/ralph/
+.local/state/
+
+# Private Projekt-Einrichtung
+/.local/tools/setup/
