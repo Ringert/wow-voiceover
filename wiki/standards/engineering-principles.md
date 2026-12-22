@@ -17,6 +17,8 @@ generated:
 ---
 # Engineering-Prinzipien
 
+Organisiere nach Verantwortung und Änderungsgrund. Halte gemeinsam geänderte Produktteile beim Feature; lege neue Module oder generische Schichten erst bei einem konkreten Bedarf an. Trenne zentrale Konfiguration und gemeinsame Technik von Fachlogik. Schemaänderungen, lokales Setup und produktive Administration sind verschiedene Zuständigkeiten. Verbindliche Stile und Patterns stehen im Projektprofil, nicht als universelle Vorgaben für alle Stacks.
+
 Diese Prinzipien helfen bei technischen Entscheidungen. Sie sind keine mechanische Checkliste: Regeln können einander widersprechen, und die passende Gewichtung hängt von Problem, Änderungswahrscheinlichkeit, Risiko und Projektgröße ab. Eine Abweichung ist erlaubt, wenn ihre Konsequenzen verstanden und die Entscheidung nachvollziehbar ist.
 
 ## Entscheidungsprinzipien
