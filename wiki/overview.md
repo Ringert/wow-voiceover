@@ -15,8 +15,8 @@ sources:
   - id: adoption
     resource: "sources/repository-baseline.md"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: codex/gpt-6
+  at: '2026-12-23T15:10:12Z'
 ---
 # wow-voiceover im Zusammenhang
 
@@ -24,7 +24,7 @@ generated:
 
 ## Von einer Änderung zum dokumentierten Bestand
 
-Der aus der Vorlage übernommene Orchestrator koordiniert ausdrücklich beauftragte Entwicklungsgoals im Hauptchat. Sechs Fachrollen liefern ihre Beiträge seriell: Product Owner, UX Designer, Tech Lead, Software Developer, Documentation Writer und Code Reviewer. Eine Story enthält Plan, Code, Tests und Dokumentation in einem PR. [Storyabschluss](concepts/story-delivery.md) erklärt das Zusammenspiel; [Entwicklungsprozess](standards/development-process.md) und [GitHub-Einrichtung](project/github-workflow.md) sind die maßgeblichen Detailseiten.
+Der aus der Vorlage übernommene Orchestrator koordiniert ausdrücklich beauftragte Entwicklungsgoals im Hauptchat. In Codex liefern sechs Fachrollen ihre Beiträge seriell: Product Owner, UX Designer, Tech Lead, Software Developer, Documentation Writer und Code Reviewer. In [OpenCode](project/opencode.md) können Aufgaben innerhalb der Story parallel laufen. Nutzerführung, visuelle Gestaltung und unabhängige Designprüfung haben eigene Rollen. Eine Story enthält Plan, Code, Tests und Dokumentation in einem PR. [Storyabschluss](concepts/story-delivery.md) erklärt das Zusammenspiel; [Entwicklungsprozess](standards/development-process.md) und [GitHub-Einrichtung](project/github-workflow.md) sind die maßgeblichen Detailseiten.
 
 Direkte Analyse und ausdrücklich beauftragte Vorlagen-/Wikipflege bleiben direkte Aufträge. Es entstehen daraus keine künstlichen Tickets oder automatischen Goals.
 

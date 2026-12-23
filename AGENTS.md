@@ -45,7 +45,7 @@ Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Qu
 
 ## Kontext gezielt laden
 
-Falls das Projekt Ralph oder andere Vorlagenwerkzeuge übernimmt, bleiben diese in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; eine Root-Manifestdatei ist nur für echte Produktkoordination vorgesehen. Ralph ruft vorhandene Projektbefehle auf. Produktarbeit erweitert keine Vorlagenprüfungen, und Produktbuilds benötigen Ralph nicht. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
+Falls das Projekt Ralph oder andere Vorlagenwerkzeuge übernimmt, bleiben diese in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; eine Root-Manifestdatei ist nur für echte Produktkoordination vorgesehen. Ralph ruft vorhandene Projektbefehle auf. Produktbuilds bleiben unabhängig von den Vorlagenwerkzeugen. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
 
 Bei größeren Änderungen zuerst den [Entwurf klären](wiki/standards/software-developer.md) und [Tests auf konkrete Produktfehler zuschneiden](wiki/standards/testing.md).
 
@@ -68,11 +68,13 @@ Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Da
 
 Der Orchestrator wird im Hauptchat ausgewählt; sein [Rollenvertrag](wiki/standards/orchestrator.md) gilt bei einem aktiven Entwicklungsgoal auch nach automatischer Fortsetzung. Das Goal bleibt im Hauptchat. Ein Orchestrator-Subagent führt nichts aus und gibt den Auftrag zurück. Fachrollen übernehmen durch vererbten Kontext keine Orchestrierung.
 
-Der [Entwicklungsprozess](wiki/standards/development-process.md#ablauf-einer-story) definiert die einzige Storyschleife und deren Nachweise. Eine Story ist der vollständige Entwicklungsauftrag bis zum PR; unter ihr werden keine technischen Tickets angelegt. Bearbeite jeweils eine Story eines Epics. In Codex arbeitet höchstens eine Fachrolle gleichzeitig und delegiert keine Aufgaben weiter. In OpenCode dürfen der Orchestrator und der Developer unabhängige Beiträge zur laufenden Story parallel vergeben. Der Hauptchat koordiniert während eines Rollenlaufs und ersetzt dessen Facharbeit nicht. Verwende die konfigurierten Modelle und Befugnisse.
+Der [Entwicklungsprozess](wiki/standards/development-process.md#ablauf-einer-story) definiert die einzige Storyschleife und deren Nachweise. Eine Story ist der vollständige Entwicklungsauftrag bis zum PR; unter ihr werden keine technischen Tickets angelegt. Bearbeite jeweils eine Story eines Epics. In Codex arbeitet höchstens eine Fachrolle gleichzeitig und delegiert keine Aufgaben weiter. In OpenCode dürfen der Orchestrator und der Developer unabhängige Beiträge zur laufenden Story parallel vergeben. Der Hauptchat koordiniert während eines Rollenlaufs und ersetzt dessen Facharbeit nicht. Die [OpenCode-Konfiguration](opencode.json) erlaubt allen Rollen im Dev Container sämtliche Werkzeuge ohne Rückfrage. Rollenaufträge, Delegationsgrenzen und die Freigaben des Projekts gelten weiter.
 
 Für neue Rollenthreads gilt der [Kontext- und Übergabevertrag](wiki/standards/orchestrator.md#übergaben-und-sparsamer-kontext): begrenzter Auftrag statt vollständiger Hauptchatverlauf; passende inaktive Threads werden wiederverwendet. Die nächste Story beginnt erst nach dem belegten Abschluss der laufenden einschließlich integrierter Dokumentation. Gültige frühere Rollenbeiträge bleiben nach dem Entwicklungsprozess verwendbar.
 
 Direkte Analyse, Fragen und ausdrücklich beauftragte Vorlagenpflege werden im erteilten Scope erledigt; dafür entsteht kein künstlicher Release-Backlog. Ein ausdrücklich anderer Nutzerauftrag geht dem Standardablauf vor. Arbeite bis zum Ergebnis, entscheide reversible Details selbst und frage nur nach einem konkret fehlenden Input. Bestehende Autorisierung bleibt gültig.
+
+Bei UI-Arbeit in OpenCode klärt [UX](wiki/standards/ux-designer.md) offene Nutzerwege und Texte. Bei neuer oder geänderter Gestaltung liefert [UI](wiki/standards/ui-designer.md) den gerenderten Entwurf. Der Orchestrator holt ein [unabhängiges Design Review](wiki/standards/design-reviewer.md) für die Entwurfsfassung vor der Umsetzung und für den aktuellen Head vor der Integration ein. Bei unveränderter Wiederverwendung genügen Referenz und übliche UI-Prüfung. Das technische Code Review bleibt erforderlich.
 
 ## Optionale Signal-Kommunikation
 

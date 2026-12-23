@@ -1,7 +1,7 @@
 ---
 type: Project Context
 title: OpenCode und Codex im Projekt
-description: Auswahl der Projektrollen, Fast Mode, technische Planung und unabhängige Prüfung innerhalb einer Story.
+description: Zehn OpenCode-Rollen, Fast Mode, parallele Aufgaben und unabhängige Prüfung von Entwurf und Umsetzung im Unterschied zum seriellen Codex-Ablauf.
 tags:
   - project
   - opencode
@@ -10,6 +10,8 @@ scope: project
 sources:
   - id: template
     resource: https://github.com/Ringert/Codex-Projektvorlage/tree/3e7f22d8c0ad41cc79ff7ae9e63f41922fabbc29
+  - id: opencode-rollen
+    resource: https://github.com/Ringert/Codex-Projektvorlage/tree/59f80fa296ddfd81a82281a2e7bcf1d2157b56d6/.opencode/agents
   - id: opencode
     resource: ../../opencode.json
   - id: codex
@@ -17,24 +19,30 @@ sources:
   - id: workflow
     resource: ../standards/development-process.md
 generated:
-  by: codex
-  at: '2026-12-12T22:31:09Z'
+  by: codex/gpt-6
+  at: '2026-12-23T15:08:43Z'
 ---
 # OpenCode und Codex in wow-voiceover
 
 ## Einstieg und Fast Mode
 
-Öffne das Projekt im Stammverzeichnis mit OpenCode 2.4.2 und wähle den Orchestrator im Hauptchat. Nach einer Aktualisierung lade das Projekt neu. Prüfe mit `opencode debug agents --standalone` die sieben Rollen und mit `node --test tools/quality/test/*.test.mjs` die Regeln. Die [Vorlage 3e7f22d](https://github.com/Ringert/Codex-Projektvorlage/tree/3e7f22d8c0ad41cc79ff7ae9e63f41922fabbc29) ergänzt die Agenten, die Delegationsprüfung und die zugehörigen Skills. Der [lokale Entwicklungsablauf](local-development.md) und die Container bleiben projektspezifisch.
+Öffne das Projekt im Stammverzeichnis mit OpenCode 2.4.2 und wähle den Orchestrator im Hauptchat. Lade das Projekt nach einer Aktualisierung neu. Prüfe mit `opencode debug agents --standalone`, ob alle zehn [Projektrollen](../../.opencode/agents/) geladen sind. Für [OpenCode mit ChatGPT-Abo](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) muss die Nutzung des Plans beim Verbinden erlaubt sein. Prüfe die Verfügbarkeit für das verbundene Konto in `/models`. Melde fehlende Modelle mit der betroffenen Rolle. Wechsle weder Anbieter noch Abrechnungsart.
 
-Die [OpenCode-Konfiguration](../../opencode.json) fordert für alle Projektrollen GPT-6.3 Astra mit `serviceTier: priority` an. In Codex gilt für die [bestehenden Profile](../../.codex/agents/) die [Projekteinstellung](../../.codex/config.toml) `service_tier = "priority"`. Codex muss die Projektkonfiguration als vertrauenswürdig laden. Die genutzte Verbindung muss Modell und Fast Mode unterstützen. Fast Mode kann mehr Credits verbrauchen. Bestehende Budgetgrenzen gelten weiter.
+Die [Rollen der Vorlage](https://github.com/Ringert/Codex-Projektvorlage/tree/59f80fa296ddfd81a82281a2e7bcf1d2157b56d6/.opencode/agents) verwenden diese OpenAI-Modelle. Die [Projektkonfiguration](../../opencode.json) fordert für alle drei Fast Mode über `serviceTier: priority` an.
 
-| Rolle | Reasoning |
-| --- | --- |
-| Orchestrator, Software Developer, technische Hilfsrolle in OpenCode | `max` |
-| Product Owner, UX Designer, Code Reviewer, Tech Lead in Codex | `xhigh` |
-| Documentation Writer | `high` |
+| OpenCode-Rollen | Modell | Reasoning |
+| --- | --- | --- |
+| Orchestrator, Project Setup, Product Owner, Software Developer, UI Designer | GPT-6.3 Astra | `max` |
+| UX Designer, Code Reviewer | GPT-6.3 Astra | `xhigh` |
+| Documentation Writer | GPT-6.3 Astra | `high` |
+| Developer Assistant | GPT-6.1 Sol | `max` |
+| Design Reviewer | GPT-6.2 Astra | `xhigh` |
+
+Die [bestehenden Codex-Profile](../../.codex/agents/) behalten ihre Modellwahl und die serielle Übergabe. In Codex gilt die [Projekteinstellung](../../.codex/config.toml) `service_tier = "priority"`. Codex muss die Projektkonfiguration als vertrauenswürdig laden. Die Verbindung muss das jeweilige Modell und Fast Mode unterstützen. Fast Mode kann mehr Credits verbrauchen. Bestehende Budgetgrenzen gelten weiter.
 
 ## Werkzeuge für OpenCode
+
+`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Der [Setup-Einstieg](ralph-migration.md) aktiviert weder Ralph noch Signal.
 
 Prüfe vor der ersten Nutzung, ob OpenCode die [lokalen Skills](../../.opencode/skills/) für die Weitergabe von Aufträgen, systematische Fehlersuche und verhaltenserhaltendes Refactoring findet. Die [Auswahlregeln](../standards/skills.md) gelten für die fachliche Eignung. OpenCode verwendet seine eigenen Projektpfade. Der lokale Prüfstatus von Codex bleibt getrennt.
 
@@ -42,30 +50,33 @@ Prüfe vor der ersten Nutzung, ob OpenCode die [lokalen Skills](../../.opencode/
 
 Beachte die [Projektgrenzen](../../AGENTS.md) und den [Storyablauf](../standards/development-process.md#ablauf-einer-story). In OpenCode haben die folgenden Regeln für Rollen, Parallelität und Kommunikation Vorrang vor den seriellen Codex-Vorgaben.
 
-1. Bearbeite genau eine Story. Der Orchestrator holt die fachlichen Grundlagen und bei UI-Arbeit die Gestaltung ein. Für die technische Planung beauftragt er den Software Developer nach dem [Auftrag des Tech Leads](../standards/tech-lead.md). Der Developer zeichnet die Entscheidung und den Plan in der Story auf. In Codex bleibt der Tech Lead eine eigene Rolle.
-2. Erst nach den geforderten Grundlagen vergibt der Orchestrator `implementation-ready`. Der Developer setzt die Story in einem Branch mit einem PR nach `master` um. Der Documentation Writer prüft im selben PR die technische Dokumentation und das Handbuch. Für beide hält er fest, was er aktualisiert hat oder warum der bisherige Stand ausreicht. Nenne bei jeder Rückgabe Ergebnis, Stand, Nachweise, offene Fragen und den nächsten Schritt.
-3. Der Orchestrator lässt den aktuellen vollständigen Head unabhängig vom Code Reviewer prüfen. Bei Korrekturen aktualisiert der Developer die Nachweise. Alle Merge- und Freigabevorgaben bleiben in Kraft.
-4. Rückfragen in OpenCode bleiben im Hauptchat. Diese Übernahme startet keine Dienste, koppelt kein Konto und richtet in OpenCode keine Signal-Bridge ein. Die bisherigen Codex-Einstellungen bleiben für Signal maßgeblich.
+1. Bearbeite genau eine Story. Der Orchestrator holt die fachlichen Grundlagen ein. Für offene Wege, Zustände und UI-Texte beauftragt er den [UX Designer](../standards/ux-designer.md). Bei unveränderter Wiederverwendung genügen die passende Referenz und die übliche UI-Prüfung.
+2. Bei neuer oder geänderter Gestaltung erstellt der [UI Designer](../standards/ui-designer.md) einen gerenderten Entwurf. Der Orchestrator beauftragt getrennt davon den unbeteiligten [Design Reviewer](../standards/design-reviewer.md). Erst die unabhängige Designfreigabe der konkreten Entwurfsfassung erlaubt die Umsetzung der Ansicht.
+3. Für die technische Planung beauftragt der Orchestrator den Software Developer nach dem [Auftrag des Tech Leads](../standards/tech-lead.md). Der Developer zeichnet die Entscheidung und den Plan in der Story auf. In Codex bleibt der Tech Lead eine eigene Rolle.
+4. Erst nach den geforderten Grundlagen vergibt der Orchestrator `implementation-ready`. Der Developer setzt die Story in einem Branch mit einem PR nach `master` um. Der Documentation Writer prüft im selben PR die technische Dokumentation und das Handbuch. Für beide hält er fest, was er aktualisiert hat oder warum der bisherige Stand ausreicht. Nenne bei jeder Rückgabe Ergebnis, Stand, Nachweise, offene Fragen und den nächsten Schritt.
+5. Der Orchestrator lässt den aktuellen vollständigen Head unabhängig vom Code Reviewer prüfen. Bei neuer oder geänderter Gestaltung bewertet der Design Reviewer zusätzlich die gerenderte Umsetzung am aktuellen Head gegen den freigegebenen Entwurf. Beide Urteile müssen vor der Integration zum selben Head gehören. Alle Merge- und Freigabevorgaben bleiben in Kraft.
+6. Ein Veto oder eine offene Designprüfung blockiert den jeweiligen Schritt. Der Orchestrator veranlasst die Korrektur oder fordert fehlende Belege ein und beauftragt die unabhängige Nachprüfung. Halte Entwurfsfassung bzw. volle Head-SHA, Urteil und Belege in Story und PR fest. Für [direkte Aufträge](../standards/ui-ux.md#unabhängiges-design-review) ohne Ticket oder PR dient der Hauptchat als Nachweis.
+7. Rückfragen in OpenCode bleiben im Hauptchat. Diese Übernahme startet keine Dienste, koppelt kein Konto und richtet in OpenCode keine Signal-Bridge ein. Die bisherigen Codex-Einstellungen bleiben für Signal maßgeblich.
 
 ### Unabhängige Untersuchungen
 
 Prüfe bei einer komplexen Aufgabe selbstständig, welche Beiträge unabhängig voneinander sind. Trenne sie nur, wenn das die Lieferung beschleunigt oder die Prüfung verbessert. Jede Übergabe enthält Frage, Stand, Zuständigkeit und erwarteten Beleg. Für kleine Änderungen reicht häufig ein Bearbeiter.
 
-| Auftraggeber          | Gleichzeitige direkte Aufträge je Sitzung | Erlaubte Ziele                                                                      |
+| Auftraggeber          | Gleichzeitige direkte Aufträge je Sitzung | Zuständige Rollen                                                                      |
 | --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| Orchestrator          | 5                                         | Product Owner, UX Designer, Software Developer, Documentation Writer, Code Reviewer |
+| Orchestrator          | 5                                         | Product Owner, UX Designer, UI Designer, Design Reviewer, Software Developer, Documentation Writer, Code Reviewer |
 | Software Developer    | 3                                         | Je eine Sitzung der technischen Hilfsrolle `developer_assistant` pro Teilfrage      |
 | Weitere Projektrollen | 0                                         | Bedarf über den Auftraggeber melden                                                 |
 
-Die [technische Hilfsrolle](../../.opencode/agents/developer_assistant.md) nutzt `read`, `glob` und `grep`. Sie kann etwa die Fehlerursache eingrenzen, Testcode in der Antwort entwerfen oder API-Aufrufer untersuchen. Der Developer beurteilt die Ergebnisse, integriert die Änderungen und führt die Tests aus. Bei überlappenden Schreibbereichen arbeitet jeweils nur eine Rolle. Das unabhängige Urteil zum fertigen Head holt der Orchestrator beim unbeteiligten Code Reviewer ein.
+Die [technische Hilfsrolle](../../.opencode/agents/developer_assistant.md) kann etwa die Fehlerursache eingrenzen, Testcode in der Antwort entwerfen oder API-Aufrufer untersuchen. Der Developer beurteilt die Ergebnisse, integriert die Änderungen und führt die Tests aus. Bei überlappenden Schreibbereichen arbeitet jeweils nur eine Rolle. Das unabhängige Urteil zum fertigen Head holt der Orchestrator beim unbeteiligten Code Reviewer ein.
 
 Verwende für jede Übergabe [Promptinator](#aufträge-mit-promptinator). Überlasse die Modellwahl dem Rollenprofil. Verwende eine zurückgegebene `sessionID` nur für die Fortsetzung desselben Auftrags mit derselben Rolle. Stelle unabhängige Anfragen parallel. Bei voller Belegung warte auf die nächste Rückmeldung oder bearbeite andere Teile des laufenden Auftrags selbst. Starte keine Ausweichsitzung. Engere Projekt-, Kosten- und Laufgrenzen haben Vorrang.
 
 #### Technische Grenzen
 
-Die [Projektkonfiguration](../../opencode.json) setzt die [Delegationstiefe](https://opencode.ai/docs/config/#subagent-depth) auf zwei. Die [Rollenprofile](../../.opencode/agents/) legen die zulässigen Zielrollen fest. Das [lokale OpenCode-Plugin](../../tools/quality/delegation/index.mjs) begrenzt die direkten Hintergrundaufträge pro Elternsitzung beim Aufruf von `subagent`. Es reserviert Plätze während des Starts und liest den Stand der Kind-Sitzungen einschließlich weiterer Ergebnisseiten. Ein laufender Auftrag belegt seinen Platz auch nach der ersten Werkzeugantwort. Bei unklarem Sitzungsstand wird der neue Auftrag abgelehnt.
+Die [Projektkonfiguration](../../opencode.json) erlaubt allen Agenten sämtliche Werkzeuge ohne Rückfrage. Die [Rollenprofile](../../.opencode/agents/) beschreiben, wer welche Aufgabe übernimmt. Die [Delegationstiefe](https://opencode.ai/docs/config/#subagent-depth) liegt bei zwei. Das [lokale OpenCode-Plugin](../../tools/quality/delegation/index.mjs) begrenzt die direkten Hintergrundaufträge pro Elternsitzung beim Aufruf von `subagent`. Es reserviert Plätze während des Starts und liest den Stand der Kind-Sitzungen einschließlich weiterer Ergebnisseiten. Ein laufender Auftrag belegt seinen Platz auch nach der ersten Werkzeugantwort. Bei unklarem Sitzungsstand wird der neue Auftrag abgelehnt.
 
-Die Begrenzung gilt in der OpenCode-Instanz mit geladenem Plugin. Getrennte Hauptchats, weitere Rechner und das Gesamtbudget liegen außerhalb dieser Zählung. Bei einem Ladefehler keine parallelen Aufträge erteilen. Prüfe `opencode debug agents --standalone` und `node --test tools/quality/test/*.test.mjs`. Der [Werkzeugablauf in OpenCode 2.4.2](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/core/src/tool/plugin/subagent.ts), die [Sitzungszeiten](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/schema/src/session.ts) und die [Server-Hooks](https://opencode.ai/docs/build/plugins/server) bilden die Grundlage. Bei einem OpenCode-Update auch den Start und die Wiederfreigabe mit einem lokalen Testprovider prüfen.
+Die Begrenzung gilt in der OpenCode-Instanz mit geladenem Plugin. Getrennte Hauptchats, weitere Rechner und das Gesamtbudget liegen außerhalb dieser Zählung. Bei einem Ladefehler keine parallelen Aufträge erteilen. Mit `opencode debug agents --standalone` lassen sich die geladenen Rollen anzeigen. Der [Werkzeugablauf in OpenCode 2.4.2](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/core/src/tool/plugin/subagent.ts), die [Sitzungszeiten](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/schema/src/session.ts) und die [Server-Hooks](https://opencode.ai/docs/build/plugins/server) bilden die Grundlage.
 
 ### Aufträge mit Promptinator
 

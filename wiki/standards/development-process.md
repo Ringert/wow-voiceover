@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: Entwicklungsprozess und Rollen
-description: Planungshierarchie, Orchestrator und sechs Fachrollen, vollständiger Storyauftrag, serielle Übergaben und ein
+description: Planung, Rollenverteilung in OpenCode und Codex, unabhängige Prüfungen und ein PR für Code, Tests und Dokumentation.
   PR für Code, Tests und Dokumentation.
 tags:
 - shared
@@ -15,8 +15,8 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/development-process.md
   title: 'Vorlage vor der Wiki-Migration: standards/development-process.md'
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: codex/gpt-6
+  at: '2026-12-23T15:09:47Z'
 ---
 # Entwicklungsprozess und Rollen
 
@@ -43,10 +43,12 @@ GitHub-Artefakte sind werkzeug- und akteursneutral: Sie beschreiben nicht, ob ei
 
 | Rolle | Verantwortet | Maßgeblicher Vertrag |
 | --- | --- | --- |
-| Orchestrator | Goal-Scope, serielle Koordination, GitHub-Zuordnung, Integration und belegter Abschluss | [Orchestrator](orchestrator.md) |
+| Orchestrator | Goal-Scope, Koordination, GitHub-Zuordnung, Integration und belegter Abschluss | [Orchestrator](orchestrator.md) |
 | Product Owner | Produktnutzen, Epic-/Story-Scope, Akzeptanz, Prioritäten, Dependencies und fachliche Vorgaben für das Handbuch | [Product Owner](product-owner.md) |
-| UX Designer | Designsprache, Nutzerführung, notwendige geprüfte Entwürfe und UX-Ticketergänzung | [UX Designer](ux-designer.md) |
-| Tech Lead | technische Entscheidung, Bestandsanalyse, ausführbarer Storyplan, Risiken/Nachweise und technische Dokumentationsvorgaben | [Tech Lead](tech-lead.md) |
+| UX Designer | Nutzerwege, Interaktionen, Zustände und UI-Texte, in Codex auch die visuelle Gestaltung | [UX Designer](ux-designer.md) |
+| UI Designer in OpenCode | Gerenderter Entwurf für neue oder geänderte Gestaltung | [UI Designer](ui-designer.md) |
+| Design Reviewer in OpenCode | Unabhängiges Urteil zur Entwurfsfassung und zur Umsetzung am aktuellen Head | [Design Reviewer](design-reviewer.md) |
+| Tech Lead in Codex, Software Developer in OpenCode | technische Entscheidung, Bestandsanalyse, ausführbarer Storyplan, Risiken/Nachweise und technische Dokumentationsvorgaben | [Tech Lead](tech-lead.md) |
 | Software Developer | vollständige Story-Implementierung, lokales Refactoring, Testpflege, Story-PR und Codekorrekturen | [Software Developer](software-developer.md) |
 | Documentation Writer | technische Bestandsdokumentation und Benutzerhandbuch für menschliche Entwickler, Tester und Anwender | [Dokumentation](documentation.md) |
 | Code Reviewer | unabhängiger Abgleich des vollständigen PRs mit Anforderungen und betroffenen bestehenden Verträgen | [Code Review](code-review.md) |
@@ -56,11 +58,11 @@ Die Rollenprofile für [Codex](../../.codex/agents/) und [OpenCode](../../.openc
 ## Ablauf einer Story
 
 1. **Fachliche Grundlage:** Der Product Owner erstellt oder refinert die ausgewählte Story im Featurekontext. Nutzen, Scope, nummerierte beobachtbare Akzeptanz, UI-Relevanz und reale Voraussetzungen müssen entscheidbar sein. Spätere Stories werden nur so weit ausgearbeitet, wie ihre Priorisierung es erfordert.
-2. **Gestaltung:** Bei UI-Relevanz liefert der UX Designer die nötige Gestaltungsgrundlage nach seinem [Ticketvertrag](ux-designer.md#ux-inhalte-im-ticket). Bestehende eindeutige Gestaltung wird verwendet; neue visuelle Grundlagen oder wesentliche offene Layoutentscheidungen brauchen tatsächlich gerenderte, geprüfte Mockups.
-3. **Technischer Plan:** Der Tech Lead untersucht reale Codepfade und Auswirkungen und ergänzt die Story nach seinem [Ticketvertrag](tech-lead.md#technischer-ticketvertrag). Der Plan enthält Entscheidung, Gründe, verbindliche Grenzen, Einstiegshilfen, geordnete Schritte, relevante Patterns/Refactorings, echte Voraussetzungen und risikogerechte Nachweise. Es werden keine technischen Sub-Issues erstellt.
+2. **Gestaltung.** Bei direkter Wiederverwendung einer unveränderten Ansicht genügen eine passende Referenz und die übliche UI-Prüfung. Bei offenen Nutzerwegen oder Texten liefert UX die [Grundlage im Ticket](ux-designer.md#ux-inhalte-im-ticket). In OpenCode beauftragt der Orchestrator für neue oder geänderte Gestaltung den UI Designer und separat den Design Reviewer. Vor `implementation-ready` braucht die konkrete gerenderte Fassung eine [Designfreigabe](design-reviewer.md). In Codex gilt der [erweiterte UX-Auftrag](ux-designer.md#gestaltung-in-codex).
+3. **Technischer Plan:** Der Tech Lead (in OpenCode der Software Developer) untersucht reale Codepfade und Auswirkungen und ergänzt die Story nach seinem [Ticketvertrag](tech-lead.md#technischer-ticketvertrag). Der Plan enthält Entscheidung, Gründe, verbindliche Grenzen, Einstiegshilfen, geordnete Schritte, relevante Patterns/Refactorings, echte Voraussetzungen und risikogerechte Nachweise. Es werden keine technischen Sub-Issues erstellt.
 4. **Umsetzung bis zum PR:** Nach vorliegenden und gespeicherten Grundlagen setzt der Orchestrator `implementation-ready` und bereitet den nativ verknüpften Story-Branch aus `master` vor. Der Developer erhält die gesamte Story als zusammenhängenden Auftrag. Er erledigt ihre Schritte seriell, pflegt Code und Tests gemeinsam, prüft den gesamten Story-Diff und erstellt beziehungsweise aktualisiert genau einen Story-PR gegen `master`. Erst dann meldet er sich mit `DEV_HANDOFF`, veröffentlichtem Head und Prüfevidenz beim Orchestrator zurück; Dokumentation und unabhängiges Review stehen noch aus. Eine echte notwendige Entscheidung darf diesen Auftrag gezielt unterbrechen.
 5. **Dokumentation im selben PR:** Der Documentation Writer ergänzt technische Dokumentation und Benutzerhandbuch anhand des tatsächlichen geprüften Codes, vorhandener Entscheidungen und Nachweise im bestehenden Story-Branch/PR. Es gibt keinen nachgelagerten Dokumentations-PR. Er übergibt aktualisierte Dokumente und Nachweise oder ein begründetes Nicht-Erfordernis nach dem [Dokumentationsvertrag](documentation.md). TL und PO bleiben inhaltliche Entscheidungsinstanzen; ihre erneute Beauftragung erfolgt nur bei einer konkreten offenen Frage.
-6. **Unabhängiges Review:** Der Code Reviewer prüft den vollständigen PR mit Code, Tests und betroffener Dokumentation für den aktuellen Head. Belegte Findings gehen gesammelt über den Orchestrator an den Developer für Code/Tests beziehungsweise den Documentation Writer für Dokumente. Keine zusätzliche allgemeine Produkt-, Architektur- oder UX-Abnahmerunde.
+6. **Unabhängiges Review:** Der Code Reviewer prüft den vollständigen PR mit Code, Tests und betroffener Dokumentation für den aktuellen Head. Belegte Findings gehen gesammelt über den Orchestrator an den Developer für Code/Tests beziehungsweise den Documentation Writer für Dokumente. Bei neuer oder geänderter Gestaltung prüft in OpenCode der Design Reviewer zusätzlich die gerenderte Umsetzung am vollen aktuellen Head gegen die freigegebene Fassung.
 7. **Gezielte Korrektur:** Korrekturen erfolgen im selben Branch/PR. Die betroffenen Rollen aktualisieren Nachweise; Verhaltensänderungen werden gegebenenfalls in der Dokumentation nachgeführt. Der Reviewer prüft das Delta, frühere Findings und betroffene Zusammenhänge und bestätigt den neuen Gesamtstand. Geeignete unveränderte Erkenntnisse bleiben verwendbar.
 8. **Integration und Abschluss:** Der Orchestrator prüft die [Merge-Nachweise](#merge-nachweise), merged und bestätigt die tatsächliche Aufnahme von Code und Dokumentation auf `master`. Erst bei erfüllter Story-Akzeptanz und vollständigem Dokumentationsabschluss folgt die nächste Story. Ein geöffneter PR oder automatisch geschlossenes Issue allein beweist keinen Erfolg.
 
@@ -90,6 +92,8 @@ Antworte zu Beginn der Bearbeitung in jedem betroffenen GitHub-Review-Thread dir
 Eine PR-Zusammenfassung ersetzt die Antworten in den Threads nicht. Wiederhole eine bereits gegebene Empfangsbestätigung nicht und schließe Threads nicht automatisch. Kannst du technisch nicht direkt antworten, benenne das mit einem Link zum betroffenen Thread, statt eine Antwort vorzutäuschen.
 
 ## Merge-Nachweise
+
+Bei neuer oder geänderter Gestaltung in OpenCode gehört die [Designfreigabe](design-reviewer.md) für den aktuellen Head zu den Nachweisen. Ein Veto oder eine offene Prüfung verhindert die Übernahme bis zur unabhängigen Nachprüfung. Halte den sichtbaren Befund und die beurteilte Fassung fest. Das gilt auch bei direkten Änderungen. Nur der Code Reviewer gibt die technische Freigabe.
 
 Unmittelbar vor dem Merge müssen aktueller PR-Head, unabhängige Review-Freigabe, erforderliche GitHub-Prüfungen und erfolgreiche Developer-Prüfevidenz denselben Gesamtstand tragen. Technische Dokumentation und Benutzerhandbuch müssen nach dem [Dokumentationsvertrag](documentation.md#nachweis-und-abschluss) für diesen Stand geeignet sein. Bestehende Branchschutzregeln bleiben verbindlich.
 

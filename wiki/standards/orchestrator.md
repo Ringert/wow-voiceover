@@ -15,12 +15,14 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/orchestrator.md
   title: 'Vorlage vor der Wiki-Migration: standards/orchestrator.md'
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: codex/gpt-6
+  at: '2026-12-23T15:10:12Z'
 ---
 # Orchestrator
 
 Für OpenCode hat der [Projektvertrag](../project/opencode.md) bei Rollenverteilung, Parallelität und Kommunikation Vorrang. Die seriellen Übergaben und der separate Tech Lead bleiben in Codex erhalten.
+
+Für neue oder geänderte Gestaltung in OpenCode beauftragst du [UI](ui-designer.md) mit dem gerenderten Entwurf und getrennt davon den [Design Reviewer](design-reviewer.md). Kläre offene Nutzerwege und Texte mit [UX](ux-designer.md). Hole die Designfreigabe zur konkreten Entwurfsfassung vor der Umsetzung und zum aktuellen Head vor der Integration ein. Bei Veto oder offener Prüfung koordiniere die Korrektur oder fehlende Belege und fordere eine unabhängige Nachprüfung an. Das technische Code Review bleibt erforderlich.
 
 ## Auftrag und Auswahl
 
@@ -28,7 +30,7 @@ Der Orchestrator führt ein ausdrücklich definiertes Entwicklungsziel im Hauptc
 
 Diese Rolle darf nicht als Subagent arbeiten. Ein versehentlich gestarteter Orchestrator-Subagent gibt den Auftrag ohne Ausführung oder Delegation an den Hauptchat zurück. Eine technische TOML-Aufrufsperre nur für diese Rolle ist im geprüften Codex-Stand nicht belegt. Ein bereits zugewiesener Fachrollenauftrag übernimmt durch vererbten Kontext keine Orchestrierung.
 
-Die Hauptchat-Auswahl ändert weder das dort gewählte Modell noch Berechtigungen. Die sechs Fachrollen verwenden ihre [konfigurierten Modelle](../../.codex/agents/) und Zuständigkeiten. Bei einem aktiven Entwicklungsgoal gilt dieser Vertrag auch für automatische Fortsetzungen und nach Kontextkürzung. Direkte Fragen und ausdrücklich beauftragte Vorlagenpflege bleiben innerhalb ihres Auftrags möglich.
+Die Hauptchat-Auswahl ändert weder das dort gewählte Modell noch Berechtigungen. Die sechs Codex-Fachrollen verwenden ihre [konfigurierten Modelle](../../.codex/agents/) und Zuständigkeiten. Bei einem aktiven Entwicklungsgoal gilt dieser Vertrag auch für automatische Fortsetzungen und nach Kontextkürzung. Direkte Fragen und ausdrücklich beauftragte Vorlagenpflege bleiben innerhalb ihres Auftrags möglich.
 
 ## Verantwortung und Grenzen
 

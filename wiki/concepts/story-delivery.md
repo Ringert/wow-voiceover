@@ -14,17 +14,19 @@ sources:
     resource: ../standards/documentation.md
 generated:
   by: codex/gpt-6
-  at: 2026-09-14T21:56:25Z
+  at: '2026-12-23T15:10:12Z'
 ---
 # Eine Story vollständig abschließen
 
-Der [Entwicklungsprozess](../standards/development-process.md#ablauf-einer-story) bündelt alle Beiträge in einer Story und genau einem PR. Technische Schritte stehen im Storytext. Ein Epic und darin eine Story sind gleichzeitig in Umsetzung; auch lesende Facharbeit bleibt seriell. Der [Orchestrator](../standards/orchestrator.md) koordiniert im Hauptchat und ersetzt keine Fachrolle.
+Der [Entwicklungsprozess](../standards/development-process.md#ablauf-einer-story) bündelt alle Beiträge in einer Story und genau einem PR. Technische Schritte stehen im Storytext. Bearbeite jeweils eine Story eines Epics. In Codex arbeiten Fachrollen seriell. In [OpenCode](../project/opencode.md) dürfen unabhängige Beiträge zur Story parallel entstehen. Der [Orchestrator](../standards/orchestrator.md) koordiniert im Hauptchat und ersetzt keine Fachrolle.
 
 | Beitrag | Verantwortliche Rolle | Ergebnis für den nächsten Schritt |
 | --- | --- | --- |
 | Fachlichkeit | [Product Owner](../standards/product-owner.md) | Nutzen, Scope, Akzeptanz, UI-Relevanz und tatsächliche Voraussetzungen |
-| Gestaltung bei UI-Relevanz | [UX Designer](../standards/ux-designer.md) | Entschiedene Nutzerführung und geeignete, erforderlichenfalls visuell geprüfte Entwürfe |
-| Technik | [Tech Lead](../standards/tech-lead.md) | Lösung am realen Bestand, begründete Grenzen, ausführbarer Plan und notwendige Nachweise |
+| Nutzerführung | [UX Designer](../standards/ux-designer.md) | Ablauf, Zustände und UI-Texte, in Codex auch Gestaltung |
+| Neue oder geänderte Gestaltung in OpenCode | [UI Designer](../standards/ui-designer.md) | Gerenderte, in der Story erreichbare Fassung |
+| Visuelle Prüfung in OpenCode | [Design Reviewer](../standards/design-reviewer.md) | Unabhängige Designfreigabe vor Umsetzung und Integration oder Rückgabe zur Nachprüfung |
+| Technik | [Tech Lead](../standards/tech-lead.md) in Codex, Software Developer in OpenCode | Lösung am realen Bestand, begründete Grenzen, ausführbarer Plan und notwendige Nachweise |
 | Umsetzung | [Software Developer](../standards/software-developer.md) | Vollständiger Code, sinnvolle Testpflege, Prüfevidenz und erstellter Story-PR |
 | Wissenspflege | [Documentation Writer](../standards/documentation.md) | Technische Bestandsdokumentation und Benutzerhandbuch im selben PR |
 | Unabhängige Prüfung | [Code Reviewer](../standards/code-review.md) | Anforderungsabgleich für den aktuellen vollständigen PR-Head |

@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-23
+
+- [OpenCode](project/opencode.md) verwendet zehn Rollen mit gemeinsamem Werkzeugzugriff. [UX](standards/ux-designer.md) klärt Bedienung und Texte. [UI](standards/ui-designer.md) gestaltet neue oder visuell geänderte Ansichten. Das [unabhängige Design Review](standards/design-reviewer.md) prüft Entwurf und Umsetzung. Codex behält seine serielle Rollenfolge.
+
 ## 2026-12-12
 
 - [OpenCode und Codex](project/opencode.md) verwenden die aktualisierten Rollen mit GPT-6.3 Astra und Fast Mode. Die zusätzlichen OpenCode-Rollen arbeiten innerhalb einer Story.

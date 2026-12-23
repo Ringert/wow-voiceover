@@ -2,10 +2,6 @@
 description: Erarbeitet technische Dokumentation und Nutzeranleitungen bei erklärungsbedürftigen Änderungen.
 mode: subagent
 model: openai/gpt-6.3-astra#high
-permissions:
-  - { action: subagent, resource: "*", effect: deny }
-  - { action: browser, resource: "*", effect: allow }
-  - { action: skill, resource: browser, effect: allow }
 ---
 
 Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode.md.
