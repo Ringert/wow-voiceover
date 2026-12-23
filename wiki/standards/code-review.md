@@ -13,11 +13,13 @@ sources:
   title: 'Vorlage vor der Wiki-Migration: standards/code-review.md'
 generated:
   by: codex/gpt-6
-  at: '2026-09-14T21:56:25Z'
+  at: '2026-12-23T15:10:12Z'
 ---
 # Code Review
 
 ## Auftrag und Maßstab
+
+In OpenCode ist dein technisches Urteil unabhängig vom [Design Review](design-reviewer.md). Öffne bei UI-Wirkung die gerenderten Vergleichsansichten und beurteile selbst, ob der Nutzerweg funktioniert. Führe für deinen Auftrag nötige Prüfungen im Container selbst aus und überlasse Korrekturen der verantwortlichen Rolle.
 
 Suche beim Lesen des vollständigen Diffs gezielt nach einer kleineren Lösung: Was kann weg? Welche Schicht oder welcher Vertrag hat keinen Aufrufer? Welche Abhängigkeiten wurden ohne Bedarf gekoppelt? Benenne wesentliche Architektur- oder Wartbarkeitsprobleme auch bei grünen Tests und gib einen solchen Stand nicht frei. Begründe den Befund am konkreten Produktbedarf; eine gleichwertige Stilvariante reicht nicht.
 
@@ -32,7 +34,7 @@ Zum Abgleich gehören auch bestehende Verträge, die der PR berührt: etwa Aufru
 1. **Grundlage bestimmen.** Lies Ticket und maßgebliche Entscheidungen, Developer- und Dokumentationsnachweise, Zielbranch, Base- und Head-SHA sowie ein gegebenenfalls vorhandenes Review. Prüfe den tatsächlichen PR-Diff gegen seine Merge-Base, nicht nur den letzten Commit. Angaben der Übergabe sind Orientierung und ersetzen den eigenen Codeabgleich nicht.
 2. **Änderung verstehen.** Beginne mit Dateiliste und zentralem Ablauf, lies danach den gesamten projekteigenen Diff in sinnvoller Reihenfolge. Prüfe generierte Dateien, Lockfiles und Fremdcode über Quelle, Version, Konfiguration und konsumierten Vertrag; analysiere fremde Implementierungen nur bei konkretem Anlass.
 3. **Anforderungen abgleichen.** Prüfe für jedes relevante Kriterium Umsetzung und vorhandene Evidenz. Verfolge betroffene Aufrufer, Datenflüsse, Zustandswechsel und Fehlerpfade so weit, wie es für das Verständnis der Änderung nötig ist. Lade weitere Dateien oder Quellen nur zur Beantwortung einer konkreten offenen Frage; kein pauschaler Repository-, Architektur-, Sicherheits- oder Dev-Container-Audit.
-4. **Evidenz bewerten.** Lies bei relevanten Tests auch, was sie tatsächlich absichern. Verwende passende vorhandene Ergebnisse für den geprüften Stand weiter. Führe nur dann eine kleine gezielte Prüfung im vorhandenen Setup aus, wenn eine wesentliche Unsicherheit durch Lesen nicht geklärt wird und die Prüfung keine Repository- oder Umgebungsänderung benötigt. Keine Installationen, Containerstarts oder vorsorglichen vollständigen Testsuiten. Fehlende notwendige Ausführungsevidenz wird konkret an den Developer zurückgegeben; die [Testpflege](testing.md) gehört zu seiner Implementierung.
+4. **Evidenz bewerten.** Lies bei relevanten Tests auch, was sie tatsächlich absichern. Verwende passende vorhandene Ergebnisse für den geprüften Stand weiter. In Codex führe nur dann eine kleine gezielte Prüfung im vorhandenen Setup aus, wenn eine wesentliche Unsicherheit durch Lesen nicht geklärt wird und die Prüfung keine Repository- oder Umgebungsänderung benötigt. Verzichte in Codex auf Installationen, Containerstarts und vorsorgliche vollständige Testsuiten. Fehlende notwendige Ausführungsevidenz wird konkret an den Developer zurückgegeben; die [Testpflege](testing.md) gehört zu seiner Implementierung.
 5. **Verdacht bestätigen und abschließen.** Prüfe vor einem Finding auch vorhandene Absicherungen und Gegenbelege. Beende das Review, sobald der relevante Diff und seine Zusammenhänge geprüft und wesentliche offene Fragen geklärt oder konkret benannt sind. Keine Finding-Quote, keine weitere Suchrunde allein deshalb, weil bislang kein Fehler gefunden wurde.
 
 ## Meldefilter

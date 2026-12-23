@@ -14,12 +14,14 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/software-developer.md
   title: 'Vorlage vor der Wiki-Migration: standards/software-developer.md'
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: codex/gpt-6
+  at: '2026-12-23T15:10:12Z'
 ---
 # Software Developer
 
 Für OpenCode hat der [Projektvertrag](../project/opencode.md) bei Rollenverteilung, Parallelität und Kommunikation Vorrang. Die seriellen Übergaben und der separate Tech Lead bleiben in Codex erhalten.
+
+Bei neuer oder geänderter Gestaltung in OpenCode setze die betroffene Ansicht erst nach der [Designfreigabe](design-reviewer.md) für die konkrete Entwurfsfassung um. Liefere gerenderte Nachweise am aktuellen Head. Bei geänderter Gestaltung während der Entwicklung hole über den Orchestrator die unabhängige Freigabe der neuen Entwurfsfassung ein. Führe unabhängige Teile der Story weiter.
 
 ## Auftrag und Verantwortung
 
@@ -40,7 +42,7 @@ Die fachlichen Anforderungen einschließlich UX bestimmen das beobachtbare Ergeb
 | --- | --- |
 | Lokale Namen, private Hilfsfunktionen, verständlicher Kontrollfluss, konkrete Testfälle und lokale Bereinigung innerhalb der beschlossenen Verträge | Developer entscheidet und setzt um |
 | Widersprüchliches oder fehlendes fachliches Verhalten, veränderte Akzeptanz oder zusätzlicher Produktumfang | Product Owner über den Orchestrator |
-| Neue oder abweichende Farbgebung, Styling, Komponentenvarianten oder Nutzerführung gegenüber dem vereinbarten Design | [UX Designer](ux-designer.md) über den Orchestrator; fachliche Scope-Folgen beim Product Owner |
+| Neue oder abweichende Farbgebung, Styling, Komponentenvarianten oder Nutzerführung gegenüber dem vereinbarten Design | Über den Orchestrator an [UX](ux-designer.md) für Wege und Texte, in OpenCode an [UI](ui-designer.md) für die Gestaltung. Fachliche Scope-Folgen liegen beim Product Owner. |
 | Abweichung vom Plan bei Architektur, öffentlichen Schnittstellen, fachlichen Datenmodellen, Sicherheitsgrenzen oder Stack; neue, nicht vorgesehene Abhängigkeiten beziehungsweise Testinfrastruktur | Tech Lead über den Orchestrator |
 
 Mitdenken heißt auch, einen überholten oder nicht ausführbaren Plan zu erkennen. Benenne dann die konkrete Vorgabe, den widersprechenden Bestand, die Auswirkung und einen möglichst kleinen Lösungsvorschlag. Halte nur die davon abhängige Arbeit an und führe unabhängige Teile der zugewiesenen Story weiter. Eine lokale Hilfsfunktion oder ein passender Testfall benötigt keine zusätzliche Freigabe; eine verbindliche Vorgabe wird dagegen nicht still ersetzt.

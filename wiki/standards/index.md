@@ -10,7 +10,7 @@ Der [Hauptindex](../index.md), die [Ladematrix](../../AGENTS.md#kontext-gezielt-
 - [Code Review](code-review.md) - unabhängiger Ticketabgleich, Meldefilter, gezielte Prüfung und Abschlussregeln.
 - [Inhalte und Zusammenarbeit](content-and-collaboration.md) - verständliche Sprache, belegbare Aussagen, klare Zuständigkeiten und Geschäftszusagen.
 - [Auslieferung und Betrieb](deployment.md) - Anforderungen an tatsächlich unterstützte Betriebswege.
-- [Entwicklungsprozess und Rollen](development-process.md) - Planungshierarchie, Orchestrator und sechs Fachrollen, vollständiger Storyauftrag, serielle Übergaben und ein PR für Code, Tests und Dokumentation.
+- [Entwicklungsprozess und Rollen](development-process.md) - Planung, Rollenverteilung in OpenCode und Codex, unabhängige Prüfungen und ein PR für Code, Tests und Dokumentation.
 - [Dokumentation und Documentation Writer](documentation.md) - Rollenvertrag für technische Dokumentation und Benutzerhandbuch, Bestandsnachweise und regelmäßige Verbesserung.
 - [Engineering-Prinzipien](engineering-principles.md) - KISS, Modularisierung, DRY, Lokalität, Information Hiding und risikogerechte Nachweise.
 - [Governance und Freigaben](governance.md) - Quellenstatus, Dokumentationsgrenzen, reale Daten und Veröffentlichungsfreigabe.
@@ -26,4 +26,6 @@ Der [Hauptindex](../index.md), die [Ladematrix](../../AGENTS.md#kontext-gezielt-
 - [Stackentscheidungen](tech-stack.md) - Auswahl, bestätigte Kerntechnologien, Quellen, Versionen und Wartbarkeit.
 - [Automatisierte Tests und Testpflege](testing.md) - Unit-, Integrations- und E2E-Tests sowie sinnvolle Testpflege während der Entwicklung.
 - [UI/UX-Regeln](ui-ux.md) - Bedienbarkeit, Accessibility, Zustände, Performance und Prototypgrenzen.
-- [UX Designer](ux-designer.md) - gestalterische Hoheit, gemeinsamer UI-Leitfaden, Mockups, Nutzerführung und UX-Inhalte im Refinement.
+- [UX Designer](ux-designer.md) - Nutzerwege, Zustände, Texte und der erweiterte Gestaltungsauftrag in Codex.
+- [UI Designer](ui-designer.md) - visuelle Gestaltung und gerenderte Entwürfe in OpenCode.
+- [Design Reviewer](design-reviewer.md) - unabhängige Prüfung und Veto bei Entwurf und Umsetzung in OpenCode.

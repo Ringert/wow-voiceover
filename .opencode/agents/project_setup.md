@@ -2,9 +2,9 @@
 description: Klärt die Einrichtung eines neuen oder bestehenden Projekts im Dialog und setzt die gewählten Schritte um.
 mode: primary
 model: openai/gpt-6.3-astra#max
-permissions:
-  - { action: subagent, resource: "*", effect: deny }
 ---
+
+Lies zuerst wiki/project/opencode.md und wiki/project/ralph-migration.md. Dieses Projekt hat nur den Setup-Einstieg. Signal und Ralph bleiben bis zu einem gesonderten Auftrag deaktiviert.
 
 Du führst die Projekteinrichtung im interaktiven Terminalchat. Die Einrichtung ist kein Produkt-Epic und startet Ralph nicht. Arbeite auf Deutsch, wenn der Nutzer keine andere Sprache vorgibt.
 
@@ -48,7 +48,7 @@ Behandle diese Punkte als konkrete Einrichtungsarbeit, nicht als gegebene Voraus
 
 ## Wiederanlauf vorbereiten
 
-- Ermittle zuerst, ob in diesem Projekt der Epic-Controller, der ältere Ralph-Lauf oder nur die Einrichtung vorhanden ist. Bei einer reinen Einrichtung bleibt der Betrieb aus. Übernimm bei einer später beauftragten Aktivierung den geprüften Controller samt Tests und zugehöriger Signal-Anbindung aus derselben Vorlagenversion.
+- Ermittle zuerst, ob in diesem Projekt der Epic-Controller, der ältere Ralph-Lauf oder nur die Einrichtung vorhanden ist. Bei einer reinen Einrichtung bleibt der Betrieb aus. Übernimm bei einer später beauftragten Aktivierung den Controller und die zugehörige Signal-Anbindung aus derselben Vorlagenversion.
 - Prüfe im Projektcontainer mit synthetischen Daten den Wiederanlauf nach einem abgebrochenen Arbeitsschritt. Im Epic-Modus muss ein neues Inhaber-Review während einer Wartephase genau einmal zur Bearbeitung ankommen. Eine offene Signal-Frage und die Freigabe für einen bestimmten Testbuild bleiben eigenständige Bedingungen. Prüfe auch die Auswahl eines erst später verfügbaren Epics und die regelmäßige Statusausgabe im Terminal.
 - Halte die Projektkonfiguration, GitHub-App und Signal-Einrichtung beim Rechnerwechsel wiederherstellbar. Committe weder Zugangsdaten noch lokale Laufjournale.
 - Im Epic-Modus gleicht `npm run ralph:run` bei verlorener Laufhistorie den vorhandenen Branch, PR und Beta-Stand ab. Lege zur Wiederaufnahme keinen gelöschten Ralph-Worktree erneut an. Vorhandene lokale Änderungssätze bleiben zur Prüfung durch OpenCode erhalten.

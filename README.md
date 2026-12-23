@@ -485,4 +485,4 @@ The `preprocess_dataframe` function adds the following new fields to the datafra
 
 ## Development agents
 
-See [OpenCode and Codex](wiki/project/opencode.md) for the development roles, Fast Mode and local checks.
+See [OpenCode and Codex](wiki/project/opencode.md) for the ten OpenCode roles, Fast Mode and the separate, sequential Codex workflow. New or changed visual designs get an independent review of both the rendered design and its implementation at the current revision.

@@ -1,9 +1,7 @@
 ---
 description: Klärt offene Produktentscheidungen, priorisiert Features und schneidet eigenständig abnehmbare Stories.
 mode: subagent
-model: openai/gpt-6.3-astra#xhigh
-permissions:
-  - { action: subagent, resource: "*", effect: deny }
+model: openai/gpt-6.3-astra#max
 ---
 
 Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode.md.

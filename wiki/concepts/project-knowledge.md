@@ -17,8 +17,8 @@ sources:
   - id: stack
     resource: ../project/tech-stack.md
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: codex/gpt-6
+  at: '2026-12-23T15:10:12Z'
 ---
 # Projektwissen klären und belegt fortschreiben
 
@@ -34,7 +34,7 @@ Die [Projektseiten](../project/index.md) beschreiben den untersuchten Python-/Lu
 
 ## Von der Entscheidung zur Wissensseite
 
-Halte bestätigte dauerhafte Produktentscheidungen mit Quelle und Geltungsgrenze fest. Storypläne und Lieferstatus bleiben in GitHub. Mit der tatsächlichen Umsetzung beschreibt der Documentation Writer das Ergebnis in den betroffenen Projektseiten und verknüpften Synthesen. Technische Entscheidungen verantwortet der Tech Lead, fachliche der Product Owner, Gestaltung der UX Designer.
+Halte bestätigte dauerhafte Produktentscheidungen mit Quelle und Geltungsgrenze fest. Storypläne und Lieferstatus bleiben in GitHub. Mit der tatsächlichen Umsetzung beschreibt der Documentation Writer das Ergebnis in den betroffenen Projektseiten und verknüpften Synthesen. Fachliche Entscheidungen liegen beim Product Owner. In Codex übernimmt der Tech Lead die technische Planung und der UX Designer die Gestaltung. In [OpenCode](../project/opencode.md) plant der Developer die Technik. UX klärt Bedienung und Texte. UI gestaltet neue oder visuell geänderte Ansichten, die der [Design Reviewer](../standards/design-reviewer.md) unabhängig prüft.
 
 Die [Storysynthese](story-delivery.md) verbindet diese Beiträge. Der [Dokumentationsvertrag](../standards/documentation.md) regelt Schreibumfang und Nachweise. Angaben zur Verfügbarkeit benötigen tatsächliche Release-/Betriebsevidenz; ein Merge allein genügt nicht. Ein neues Wikiformat widerruft keine vorhandene Freigabe und macht aus einer offenen Frage keine bestätigte Tatsache.
 

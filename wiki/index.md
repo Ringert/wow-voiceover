@@ -23,7 +23,7 @@ Die gemeinsame Wissensbasis verbindet vollständige Regeln, belegten Projektkont
 
 - [Regeln und Rollenverträge](standards/index.md) - Vollständiger Index der projektübergreifenden Grundlagen.
 - [Governance](standards/governance.md) - Quellenstatus, Dokumentationsgrenzen, reale Daten und Veröffentlichungsfreigabe.
-- [Entwicklungsprozess](standards/development-process.md) - Planungshierarchie, Orchestrator und sechs Fachrollen, vollständiger Storyauftrag, serielle Übergaben und ein PR für Code, Tests und Dokumentation.
+- [Entwicklungsprozess](standards/development-process.md) - Planung, Rollenverteilung in OpenCode und Codex, unabhängige Prüfungen und ein PR für Code, Tests und Dokumentation.
 
 ## Projektspezifischer Kontext
 
