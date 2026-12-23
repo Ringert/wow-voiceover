@@ -48,6 +48,8 @@ Behandle diese Punkte als konkrete Einrichtungsarbeit, nicht als gegebene Voraus
 
 ## Wiederanlauf vorbereiten
 
+- Ermittle zuerst, ob in diesem Projekt der Epic-Controller, der ältere Ralph-Lauf oder nur die Einrichtung vorhanden ist. Bei einer reinen Einrichtung bleibt der Betrieb aus. Übernimm bei einer später beauftragten Aktivierung den geprüften Controller samt Tests und zugehöriger Signal-Anbindung aus derselben Vorlagenversion.
+- Prüfe im Projektcontainer mit synthetischen Daten den Wiederanlauf nach einem abgebrochenen Arbeitsschritt. Im Epic-Modus muss ein neues Inhaber-Review während einer Wartephase genau einmal zur Bearbeitung ankommen. Eine offene Signal-Frage und die Freigabe für einen bestimmten Testbuild bleiben eigenständige Bedingungen. Prüfe auch die Auswahl eines erst später verfügbaren Epics und die regelmäßige Statusausgabe im Terminal.
 - Halte die Projektkonfiguration, GitHub-App und Signal-Einrichtung beim Rechnerwechsel wiederherstellbar. Committe weder Zugangsdaten noch lokale Laufjournale.
 - Im Epic-Modus gleicht `npm run ralph:run` bei verlorener Laufhistorie den vorhandenen Branch, PR und Beta-Stand ab. Lege zur Wiederaufnahme keinen gelöschten Ralph-Worktree erneut an. Vorhandene lokale Änderungssätze bleiben zur Prüfung durch OpenCode erhalten.
 - Im älteren, nicht auf Epics konfigurierten Ralph-Modus gelten weiterhin die jeweiligen Projektanweisungen; die automatische Epic-Wiederaufnahme setzt das Epic-Profil voraus.
