@@ -1,7 +1,7 @@
 ---
 description: Übernimmt Änderungen an Code und Tests vom geklärten Sollverhalten bis zum geprüften Story-PR.
 mode: subagent
-model: openai/gpt-6.3-astra#max
+model: openai/gpt-6.3-astra#persistent
 ---
 
 Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode.md.

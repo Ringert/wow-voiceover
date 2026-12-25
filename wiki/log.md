@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-25
+
+- Product Owner, UX Designer, UI Designer und Software Developer verwenden für neue Sitzungen [Persistent](project/opencode.md#persistent) mit GPT-6.3 Astra.
+
 ## 2026-12-23
 
 - [OpenCode](project/opencode.md) verwendet zehn Rollen mit gemeinsamem Werkzeugzugriff. [UX](standards/ux-designer.md) klärt Bedienung und Texte. [UI](standards/ui-designer.md) gestaltet neue oder visuell geänderte Ansichten. Das [unabhängige Design Review](standards/design-reviewer.md) prüft Entwurf und Umsetzung. Codex behält seine serielle Rollenfolge.

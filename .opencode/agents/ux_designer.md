@@ -1,7 +1,7 @@
 ---
 description: Klärt Nutzerwege, Interaktionen, Zustände und UI-Texte, wenn das bestehende Produkt die Bedienung offenlässt.
 mode: subagent
-model: openai/gpt-6.3-astra#xhigh
+model: openai/gpt-6.3-astra#persistent
 ---
 
 Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode.md.

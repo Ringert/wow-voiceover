@@ -11,7 +11,9 @@ sources:
   - id: template
     resource: https://github.com/Ringert/Codex-Projektvorlage/tree/3e7f22d8c0ad41cc79ff7ae9e63f41922fabbc29
   - id: opencode-rollen
-    resource: https://github.com/Ringert/Codex-Projektvorlage/tree/59f80fa296ddfd81a82281a2e7bcf1d2157b56d6/.opencode/agents
+    resource: https://github.com/Ringert/Codex-Projektvorlage/tree/b86c3c419350d98d2aee38d5f0b3f64ed2d067fd/.opencode/agents
+  - id: persistent
+    resource: https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/variant.ts
   - id: opencode
     resource: ../../opencode.json
   - id: codex
@@ -20,25 +22,35 @@ sources:
     resource: ../standards/development-process.md
 generated:
   by: codex/gpt-6
-  at: '2026-12-23T15:08:43Z'
+  at: "2026-12-25T08:00:10Z"
 ---
+
 # OpenCode und Codex in wow-voiceover
 
 ## Einstieg und Fast Mode
 
-Öffne das Projekt im Stammverzeichnis mit OpenCode 2.4.2 und wähle den Orchestrator im Hauptchat. Lade das Projekt nach einer Aktualisierung neu. Prüfe mit `opencode debug agents --standalone`, ob alle zehn [Projektrollen](../../.opencode/agents/) geladen sind. Für [OpenCode mit ChatGPT-Abo](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) muss die Nutzung des Plans beim Verbinden erlaubt sein. Prüfe die Verfügbarkeit für das verbundene Konto in `/models`. Melde fehlende Modelle mit der betroffenen Rolle. Wechsle weder Anbieter noch Abrechnungsart.
+Das Projekt setzt eine separate OpenCode-Installation im `PATH` voraus. Prüfe mit `opencode --version` die verwendete Version. Die Rollen wurden mit OpenCode 2.6.7 geprüft.
 
-Die [Rollen der Vorlage](https://github.com/Ringert/Codex-Projektvorlage/tree/59f80fa296ddfd81a82281a2e7bcf1d2157b56d6/.opencode/agents) verwenden diese OpenAI-Modelle. Die [Projektkonfiguration](../../opencode.json) fordert für alle drei Fast Mode über `serviceTier: priority` an.
+Öffne das Projekt im Stammverzeichnis und wähle den Orchestrator im Hauptchat. Lade das Projekt nach einer Aktualisierung neu. Prüfe mit `opencode debug agents --standalone`, ob alle zehn [Projektrollen](../../.opencode/agents/) geladen sind. Für [OpenCode mit ChatGPT-Abo](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) muss die Nutzung des Plans beim Verbinden erlaubt sein. Prüfe die Verfügbarkeit für das verbundene Konto in `/models`. Melde fehlende Modelle mit der betroffenen Rolle. Wechsle weder Anbieter noch Abrechnungsart.
 
-| OpenCode-Rollen | Modell | Reasoning |
-| --- | --- | --- |
-| Orchestrator, Project Setup, Product Owner, Software Developer, UI Designer | GPT-6.3 Astra | `max` |
-| UX Designer, Code Reviewer | GPT-6.3 Astra | `xhigh` |
-| Documentation Writer | GPT-6.3 Astra | `high` |
-| Developer Assistant | GPT-6.1 Sol | `max` |
-| Design Reviewer | GPT-6.2 Astra | `xhigh` |
+Die [Rollen der Vorlage](https://github.com/Ringert/Codex-Projektvorlage/tree/b86c3c419350d98d2aee38d5f0b3f64ed2d067fd/.opencode/agents) verwenden diese OpenAI-Modelle. Die [Projektkonfiguration](../../opencode.json) fordert für alle drei Fast Mode über `serviceTier: priority` an.
+
+| OpenCode-Rollen                                             | Modell        | Reasoning    |
+| ----------------------------------------------------------- | ------------- | ------------ |
+| Product Owner, UX Designer, UI Designer, Software Developer | GPT-6.3 Astra | `persistent` |
+| Orchestrator, Project Setup                                 | GPT-6.3 Astra | `max`        |
+| Code Reviewer                                               | GPT-6.3 Astra | `xhigh`      |
+| Documentation Writer                                        | GPT-6.3 Astra | `high`       |
+| Developer Assistant                                         | GPT-6.1 Sol   | `max`        |
+| Design Reviewer                                             | GPT-6.2 Astra | `xhigh`      |
 
 Die [bestehenden Codex-Profile](../../.codex/agents/) behalten ihre Modellwahl und die serielle Übergabe. In Codex gilt die [Projekteinstellung](../../.codex/config.toml) `service_tier = "priority"`. Codex muss die Projektkonfiguration als vertrauenswürdig laden. Die Verbindung muss das jeweilige Modell und Fast Mode unterstützen. Fast Mode kann mehr Credits verbrauchen. Bestehende Budgetgrenzen gelten weiter.
+
+### Persistent
+
+Product Owner, UX Designer, UI Designer und Software Developer starten neue Sitzungen mit `openai/gpt-6.3-astra#persistent`. Beim Fortsetzen derselben Rolle bleibt die gespeicherte Variante erhalten. Der Developer Assistant bleibt auf `max`.
+
+Der zusätzliche Eintrag `disabled` in der Reasoning-Liste von GPT-6.3 Astra stellt in OpenCode die [Variante `persistent`](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/variant.ts#L119-L126) zur Auswahl. Sie weist die Rolle an, ihren Auftrag bis zum geprüften Ergebnis zu verfolgen. Zeitlimits, Auftragsgrenzen und Stopps gelten weiter.
 
 ## Werkzeuge für OpenCode
 
@@ -62,11 +74,11 @@ Beachte die [Projektgrenzen](../../AGENTS.md) und den [Storyablauf](../standards
 
 Prüfe bei einer komplexen Aufgabe selbstständig, welche Beiträge unabhängig voneinander sind. Trenne sie nur, wenn das die Lieferung beschleunigt oder die Prüfung verbessert. Jede Übergabe enthält Frage, Stand, Zuständigkeit und erwarteten Beleg. Für kleine Änderungen reicht häufig ein Bearbeiter.
 
-| Auftraggeber          | Gleichzeitige direkte Aufträge je Sitzung | Zuständige Rollen                                                                      |
-| --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| Auftraggeber          | Gleichzeitige direkte Aufträge je Sitzung | Zuständige Rollen                                                                                                 |
+| --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Orchestrator          | 5                                         | Product Owner, UX Designer, UI Designer, Design Reviewer, Software Developer, Documentation Writer, Code Reviewer |
-| Software Developer    | 3                                         | Je eine Sitzung der technischen Hilfsrolle `developer_assistant` pro Teilfrage      |
-| Weitere Projektrollen | 0                                         | Bedarf über den Auftraggeber melden                                                 |
+| Software Developer    | 3                                         | Je eine Sitzung der technischen Hilfsrolle `developer_assistant` pro Teilfrage                                    |
+| Weitere Projektrollen | 0                                         | Bedarf über den Auftraggeber melden                                                                               |
 
 Die [technische Hilfsrolle](../../.opencode/agents/developer_assistant.md) kann etwa die Fehlerursache eingrenzen, Testcode in der Antwort entwerfen oder API-Aufrufer untersuchen. Der Developer beurteilt die Ergebnisse, integriert die Änderungen und führt die Tests aus. Bei überlappenden Schreibbereichen arbeitet jeweils nur eine Rolle. Das unabhängige Urteil zum fertigen Head holt der Orchestrator beim unbeteiligten Code Reviewer ein.
 
@@ -76,7 +88,7 @@ Verwende für jede Übergabe [Promptinator](#aufträge-mit-promptinator). Überl
 
 Die [Projektkonfiguration](../../opencode.json) erlaubt allen Agenten sämtliche Werkzeuge ohne Rückfrage. Die [Rollenprofile](../../.opencode/agents/) beschreiben, wer welche Aufgabe übernimmt. Die [Delegationstiefe](https://opencode.ai/docs/config/#subagent-depth) liegt bei zwei. Das [lokale OpenCode-Plugin](../../tools/quality/delegation/index.mjs) begrenzt die direkten Hintergrundaufträge pro Elternsitzung beim Aufruf von `subagent`. Es reserviert Plätze während des Starts und liest den Stand der Kind-Sitzungen einschließlich weiterer Ergebnisseiten. Ein laufender Auftrag belegt seinen Platz auch nach der ersten Werkzeugantwort. Bei unklarem Sitzungsstand wird der neue Auftrag abgelehnt.
 
-Die Begrenzung gilt in der OpenCode-Instanz mit geladenem Plugin. Getrennte Hauptchats, weitere Rechner und das Gesamtbudget liegen außerhalb dieser Zählung. Bei einem Ladefehler keine parallelen Aufträge erteilen. Mit `opencode debug agents --standalone` lassen sich die geladenen Rollen anzeigen. Der [Werkzeugablauf in OpenCode 2.4.2](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/core/src/tool/plugin/subagent.ts), die [Sitzungszeiten](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/schema/src/session.ts) und die [Server-Hooks](https://opencode.ai/docs/build/plugins/server) bilden die Grundlage.
+Die Begrenzung gilt in der OpenCode-Instanz mit geladenem Plugin. Getrennte Hauptchats, weitere Rechner und das Gesamtbudget liegen außerhalb dieser Zählung. Bei einem Ladefehler keine parallelen Aufträge erteilen. Mit `opencode debug agents --standalone` lassen sich die geladenen Rollen anzeigen. Der [Werkzeugablauf in OpenCode 2.6.7](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/tool/plugin/subagent.ts), die [Sitzungszeiten](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/session.ts) und die [Server-Hooks](https://opencode.ai/docs/build/plugins/server) bilden die Grundlage.
 
 ### Aufträge mit Promptinator
 

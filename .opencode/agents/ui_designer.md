@@ -1,7 +1,7 @@
 ---
 description: Gestaltet neue oder visuell veränderte Ansichten und liefert eine gerenderte, produktionsreife Referenz für die Umsetzung.
 mode: subagent
-model: openai/gpt-6.3-astra#max
+model: openai/gpt-6.3-astra#persistent
 ---
 
 Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode.md.
