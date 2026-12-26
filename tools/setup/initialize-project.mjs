@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 const role = "project_setup";
+// Ohne --model kann Mini trotz Rollenprofil auf das Standardmodell ausweichen.
+const model = "openai/gpt-6.3-astra#max";
 const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
 
 function hasSetupTodo(root) {
@@ -38,10 +40,7 @@ export function main(
     stderr = console.error,
   } = {},
 ) {
-  if (
-    argv.length === 1 &&
-    (argv[0] === "--help" || argv[0] === "-h")
-  ) {
+  if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     stdout(usage);
     return 0;
   }
@@ -61,13 +60,16 @@ export function main(
     stderr(error.message);
     return 1;
   }
+
   const prompt = resume
     ? "Projektsetup fortsetzen. Lies die offenen Schritte in .local/tools/setup/TODO.md unter Projekteinrichtung und schlage den nächsten Schritt vor. Ändere noch nichts."
     : "Projektsetup beginnen. Prüfe zuerst den vorhandenen Projektstand und stelle mir dann die erste offene Einrichtungsfrage. Ändere noch nichts.";
-  const child = launch("opencode", ["mini", "--agent", role, "--prompt", prompt], {
-    cwd: root,
-    stdio: "inherit",
-  });
+  const child = launch(
+    "opencode",
+    ["mini", "--agent", role, "--model", model, "--prompt", prompt],
+    { cwd: root, stdio: "inherit" },
+  );
+
   if (child.error) {
     stderr(
       child.error.code === "ENOENT"
@@ -77,10 +79,14 @@ export function main(
     return 1;
   }
   switch (child.signal) {
-    case "SIGINT": return 130;
-    case "SIGTERM": return 143;
-    case "SIGHUP": return 129;
-    default: return child.status ?? 1;
+    case "SIGINT":
+      return 130;
+    case "SIGTERM":
+      return 143;
+    case "SIGHUP":
+      return 129;
+    default:
+      return child.status ?? 1;
   }
 }
 
