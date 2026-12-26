@@ -10,13 +10,15 @@ sources:
     resource: "project/architecture.md"
   - id: environment
     resource: "project/local-development.md"
+  - id: penpot
+    resource: "standards/penpot.md"
   - id: process
     resource: "standards/development-process.md"
   - id: adoption
     resource: "sources/repository-baseline.md"
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:10:12Z'
+  by: openai/gpt-6.3-astra-fast
+  at: '2026-12-26T14:56:24Z'
 ---
 # wow-voiceover im Zusammenhang
 
@@ -30,7 +32,9 @@ Direkte Analyse und ausdrücklich beauftragte Vorlagen-/Wikipflege bleiben direk
 
 ## Tatsächliche Arbeitsumgebung
 
-Der vorhandene Python-3.10-Devcontainer und sein Benutzer-Volume bleiben Grundlage. Er enthält kein Docker-in-Docker und startet weder MySQL noch TTS. MySQL wird über die bestehende Compose-Datei am Host gestartet; der TTS-Server wird separat betrieben. Feste Dienstadressen verhindern derzeit eine allein durch `.env` konfigurierbare Verbindung aus dem Container. [Projektentwicklung](project/local-development.md) beschreibt Befehle, Seiteneffekte und Prüfgrenzen.
+Der Python-3.10-Devcontainer behält sein Benutzer-Volume. Nach dem Rebuild stellt Docker-in-Docker im privilegierten Dev Container einen eigenen Docker-Daemon für [Penpot in OpenCode](standards/penpot.md) bereit. Erst `penpot_open` startet die Designdienste.
+
+Starte MySQL über die bestehende Compose-Datei am Host. Der TTS-Server läuft separat. Feste Dienstadressen verhindern derzeit eine allein durch `.env` konfigurierbare Verbindung aus dem Container. [Projektentwicklung](project/local-development.md) beschreibt Befehle, Seiteneffekte und Prüfgrenzen.
 
 Die optionale Signal-Bridge der Vorlage ist nicht integriert. [Umgebungssynthese](concepts/development-environment.md) und [Übernahmegrundlage](sources/repository-baseline.md) erklären diese bewusste Anpassung an den Bestand.
 
