@@ -3,7 +3,16 @@ type: Playbook
 title: Projekt interaktiv einrichten
 description: Erstgespräch und fortsetzbare Projekt-, Deploy- und Build-Einrichtung im Devcontainer.
 tags: [einrichtung, opencode, ralph, deployment]
+status: stable
 scope: project
+sources:
+  - id: starter
+    resource: ../../tools/setup/initialize-project.mjs
+  - id: agent
+    resource: ../../.opencode/agents/project_setup.md
+generated:
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T15:35:32Z"
 ---
 
 # Projekt interaktiv einrichten
@@ -16,17 +25,19 @@ npm run setup
 
 Alternativ: `node tools/setup/initialize-project.mjs`.
 
-Der Befehl öffnet den interaktiven OpenCode-Chat mit dem Agenten `project_setup`. Antworte in normaler Sprache. Falls die Modellanmeldung fehlt, öffne OpenCode und nutze `/connect`. Der Starter führt keine Deployments aus, schreibt keine Konfiguration und startet Ralph nicht.
+Der [Starter](../../tools/setup/initialize-project.mjs) öffnet den interaktiven OpenCode-Chat mit dem Agenten [`project_setup`](../../.opencode/agents/project_setup.md). Beim ersten Start und beim Fortsetzen gibt er GPT-6.3 Astra mit `max` vor. Falls der Zugang fehlt, öffne `opencode` im Devcontainer, verbinde OpenAI über `/connect` und prüfe unter `/models`, ob GPT-6.3 Astra verfügbar ist. Starte dann `npm run setup` erneut.
+
+Antworte im Chat in normaler Sprache. Der Starter führt keine Deployments aus, schreibt keine Konfiguration und startet Ralph nicht.
 
 ## Was geklärt wird
 
-| Bereich | Was der Agent entscheidet und vorbereitet |
-| --- | --- |
-| Produkt und Architektur | Nutzerziel, Plattformen, passende Technologien und Ordner; Monorepo und modularer Monolith als Ausgangspunkt für eigene Serverlogik. |
-| Entwicklung | Projekt-Wiki, bestehende oder neue Projekt-Compose-Konfiguration, `dev` und die projektbezogene Ralph-App; `staging` und `main` nur jetzt einrichten, wenn du den Release-Weg schon brauchst. |
-| Deploy | Pro Umgebung nur auf Wunsch: Compose, getrennte Runner-Ziele und ein lesender Deploy-Key. Deepthought ist ein Beispiel. |
-| Mobile Builds | Lokal auf dem Mac mini oder einem passenden Buildhost; pro Plattform und getrennt vom Store-Upload. |
-| Store und Freigabe | Wenn die App bereit ist: Signierung, Testkanal und Store-Zugang. Öffentliche Freigabe ist ein eigener, manueller Schritt. |
+| Bereich                 | Was der Agent entscheidet und vorbereitet                                                                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Produkt und Architektur | Nutzerziel, Plattformen, passende Technologien und Ordner; Monorepo und modularer Monolith als Ausgangspunkt für eigene Serverlogik.                                                          |
+| Entwicklung             | Projekt-Wiki, bestehende oder neue Projekt-Compose-Konfiguration, `dev` und die projektbezogene Ralph-App; `staging` und `main` nur jetzt einrichten, wenn du den Release-Weg schon brauchst. |
+| Deploy                  | Pro Umgebung nur auf Wunsch: Compose, getrennte Runner-Ziele und ein lesender Deploy-Key. Deepthought ist ein Beispiel.                                                                       |
+| Mobile Builds           | Lokal auf dem Mac mini oder einem passenden Buildhost; pro Plattform und getrennt vom Store-Upload.                                                                                           |
+| Store und Freigabe      | Wenn die App bereit ist: Signierung, Testkanal und Store-Zugang. Öffentliche Freigabe ist ein eigener, manueller Schritt.                                                                     |
 
 Für den genauen Betrieb siehe [Infrastruktur](setup-infrastructure.md), für GitHub-App und Signal die Schritte unten. Ein Webprojekt bekommt keine mobile Store-Konfiguration. Eine App ohne Server erhält keinen Deploy-Backend-Dienst. Ein Projekt mit bestehendem Stack behält ihn, wenn keine Änderung nötig ist.
 
