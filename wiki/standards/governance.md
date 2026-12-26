@@ -15,9 +15,11 @@ sources:
   resource: ../sources/llm-wiki.md
 - id: wiki-format
   resource: ../sources/open-knowledge-format.md
+- id: mockups
+  resource: ../../mockups/README.md
 generated:
-  by: codex/gpt-6
-  at: '2026-09-14T22:11:03Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Governance und Freigaben
 
@@ -31,11 +33,13 @@ GitHub ist die einzige Quelle für Roadmap, Release-Scope, Lieferphasen, Milesto
 
 ## Planungsartefakte und dauerhafte Dokumentation
 
-Die Codebasis enthält benötigten Produktcode, Tests, Projektkonfiguration und dauerhaft nützliches Wiki-Wissen. Das [Wiki-Log](../log.md) darf wesentliche Änderungen dieses Wissens mit Seitenbezug festhalten, aber keine Arbeitsnotizen, Suchchronik, Rollenübergaben oder Projektstatus. Planungsdateien, Arbeitsnotizen, Mockups, Wireframes, Gestaltungsprototypen und ihre Quellen oder Exporte werden nicht ins Repository oder in einen Story-Branch übernommen. Das gilt für alle Rollen und auch für Ablagen unter `wiki/`; ein ignorierter Projektordner ist kein Ersatz für diese Trennung.
+Die Codebasis enthält benötigten Produktcode, Tests, Projektkonfiguration, dauerhaft nützliches Wiki-Wissen und die gemeinsame visuelle Entwurfsgrundlage. Das [Wiki-Log](../log.md) darf wesentliche Änderungen dieses Wissens mit Seitenbezug festhalten, aber keine Arbeitsnotizen, Suchchronik, Rollenübergaben oder Projektstatus.
 
 Die [Skill-Regel](skills.md) erlaubt ausdrücklich den lokalen, von Git ignorierten Werkzeugcache `.codex/skills-check.json` und die nötigen lokalen Suchpfad-Verweise unter `.agents/skills/`. Der Cache enthält ausschließlich Skill-Auswahl, Quellen, Installations- und Aktualitätsnachweise; er wird nicht in neue Projekte übernommen und enthält keine Roadmap-, Goal-, Story- oder Rollenübergabestatus. Die tatsächlich verwendeten gemeinsamen Skill-Dateien unter `.codex/skills/` sind versionierte Projektwerkzeuge. Diese begrenzte Ausnahme erlaubt keine weiteren Arbeits- oder Planungsablagen im Checkout.
 
-Entwürfe und technische Planungszeichnungen wie UML, Ablauf- oder Sequenzdiagramme gehören zum zugehörigen GitHub-Ticket: direkt in dessen Beschreibung, als Anhang oder als eindeutig referenzierte Fassung in einer für das Projekt vorgesehenen externen Ablage. Lokal benötigte Arbeitsdateien entstehen in einem aufgabenbezogenen temporären Verzeichnis außerhalb des Checkouts. Ohne passende Uploadmöglichkeit werden die vorbereiteten Dateien und ihr genauer Ablageort übergeben; ein lokaler Pfad wird nicht als veröffentlichter Anhang ausgegeben und die Codebasis dient nicht als Ausweichablage. Eigene temporäre Dateien werden nach gesicherter Ablage beziehungsweise abgeschlossener Nutzung aufgeräumt; noch benötigte einzige Kopien und fremde Dateien bleiben erhalten.
+**Penpot-Entwürfe der App in OpenCode** werden ausschließlich unter [mockups/](../../mockups/README.md) versioniert: die gemeinsame bearbeitbare Penpot-Datei einschließlich Designsystem, die daraus gerenderten PNGs und die Galerie je App. Der [Penpot-Ablauf](penpot.md) regelt die Übergabe im Branch. Epic und Storys verweisen auf den geprüften Commit. Verwende nur synthetische Daten und für das Repository geeignete Medien, auch in unsichtbaren Ebenen und eingebetteten Dateien. Halte Mockups aus Produktpaketen, öffentlichen Verzeichnissen und Deployments heraus. Passwörter, Tokens für den Zugang, Sitzungen und die lokale Penpot-Datenbank bleiben außerhalb von Git.
+
+**Andere Planungsartefakte** wie separate Skizzen, ausführbare Wegwerfprototypen, Arbeitsnotizen und technische Planungszeichnungen gehören zum jeweiligen GitHub-Ticket: direkt in die Beschreibung, als Anhang oder als eindeutig referenzierte Fassung in einer für das Projekt vorgesehenen externen Ablage. Lokal benötigte Arbeitsdateien entstehen in einem aufgabenbezogenen temporären Verzeichnis außerhalb des Checkouts. Ohne passende Uploadmöglichkeit werden die vorbereiteten Dateien und ihr genauer Ablageort übergeben; ein lokaler Pfad wird nicht als veröffentlichter Anhang ausgegeben und die Codebasis dient nicht als Ausweichablage. Eigene temporäre Dateien werden nach gesicherter Ablage beziehungsweise abgeschlossener Nutzung aufgeräumt; noch benötigte einzige Kopien und fremde Dateien bleiben erhalten.
 
 UML und andere Zeichnungen dürfen Teil der Repository-Dokumentation sein, wenn sie den tatsächlich umgesetzten Architektur-, Fach- oder Betriebsbestand erklären und über das Ticket hinaus einen konkreten Nutzen haben. Halte sie mit dem Bestand aktuell und vermeide doppelte Quelldateien oder Exporte ohne Nutzen. Dauerhafte Gestaltungsregeln werden mit ihrer Implementierung im Projekt-UI-Leitfaden dokumentiert; Mockups werden dadurch nicht zu Bestandsdokumentation. Tatsächlich verwendete Produktassets bleiben reguläre Projektdateien. Die Abgrenzung richtet sich nach dem Zweck, nicht nach dem Dateiformat.
 

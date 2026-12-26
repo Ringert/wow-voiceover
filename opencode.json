@@ -36,5 +36,16 @@
   },
   "experimental": { "subagent_depth": 2 },
   "plugins": ["./tools/quality/delegation"],
-  "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }]
+  "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }],
+  "mcp": {
+    "servers": {
+      "penpot": {
+        "type": "local",
+        "command": ["node", "tools/penpot/server.mjs"],
+        "protocol": "legacy",
+        "codemode": false,
+        "timeout": { "startup": 15000, "execution": 900000 }
+      }
+    }
+  }
 }

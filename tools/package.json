@@ -2,6 +2,8 @@
   "name": "project-setup-tools",
   "private": true,
   "scripts": {
+    "mockups:check": "node penpot/gallery.mjs",
+    "penpot:stop": "node penpot/workspace.mjs stop",
     "setup": "node setup/initialize-project.mjs"
   }
 }

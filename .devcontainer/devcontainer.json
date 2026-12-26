@@ -4,6 +4,11 @@
     "dockerfile": "Dockerfile",
     "context": ".."
   },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4.1.0": {
+      "moby": false
+    }
+  },
   "remoteUser": "vscode",
   "updateRemoteUserUID": true,
   "init": true,

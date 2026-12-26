@@ -39,3 +39,10 @@ sound-input
 
 # Private Projekt-Einrichtung
 /.local/tools/setup/
+
+# Penpot: lokale Eingaben und unvollständige Exporte
+/.local/penpot-assets/
+/mockups/.penpot-*/
+
+# App-Kürzel bleiben auch bei gleichnamigen Build-Ordnern versionierbar.
+!/mockups/[a-z]*/

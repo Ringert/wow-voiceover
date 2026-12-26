@@ -1,6 +1,12 @@
-# Only the dependency manifest is needed to build the development image.
+# Only development dependency manifests and build instructions.
 **
 !requirements.txt
 !.devcontainer/
 !.devcontainer/Dockerfile
 !.devcontainer/Dockerfile.dockerignore
+!tools/
+tools/*
+!tools/penpot/
+tools/penpot/*
+!tools/penpot/package.json
+!tools/penpot/package-lock.json

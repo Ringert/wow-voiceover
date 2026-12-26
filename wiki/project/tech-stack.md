@@ -17,8 +17,8 @@ sources:
   - id: version
     resource: "../../.python-version"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T08:35:43Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Projekt-Tech-Stack
 
@@ -37,6 +37,6 @@ generated:
 
 Die existierende `.python-version` enthält den pyenv-Umgebungsnamen `wow-voiceover`, keine Python-Versionsnummer. Auf einem neuen Host muss diese Umgebung vorhanden sein oder Python 3.10 explizit gewählt werden.
 
-`requirements.txt` enthält überwiegend direkte Versionspins, aber keine vollständige transitive Lockdatei. Das Containerimage installiert keine lokale TTS-Modelllaufzeit. Modellabhängigkeiten und GPU-Konfiguration gehören ausschließlich zum getrennten TTS-Server. Die aktuelle Containerbasis enthält weder Docker-in-Docker noch Node.js; Node wird nur bei Bedarf für die Workflowtests benötigt.
+`requirements.txt` enthält überwiegend direkte Versionspins, aber keine vollständige transitive Lockdatei. Das Containerimage installiert keine lokale TTS-Modelllaufzeit. Modellabhängigkeiten und GPU-Konfiguration gehören ausschließlich zum getrennten TTS-Server. Die Containerbasis enthält Docker-in-Docker und Node 24 für [Penpot](../standards/penpot.md). Node führt auch die Workflowtests aus.
 
 Für Lua gilt die jeweilige WoW-Client-Laufzeit. Moderne Syntax oder APIs dürfen nicht allein aufgrund einer lokal installierten Lua-Version eingeführt werden. Eingebundene Bibliotheken bleiben mit ihrer Client-Zuordnung erhalten. Änderungen folgen den [Engineering-Prinzipien](../standards/engineering-principles.md) und den tatsächlichen [Schnittstellen](architecture.md).

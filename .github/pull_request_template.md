@@ -23,6 +23,8 @@ Nur betroffene Kategorien ausfüllen; kurze Änderungen brauchen keinen langen B
 - Weiterverwendete Evidenz: <ursprünglicher Stand und Begründung ihrer fortbestehenden Gültigkeit>
 - Weitere erforderliche, nicht automatisch prüfbare Evidenz und konkrete offene Grenzen:
 
+<!-- Bei Gestaltungsänderungen: Verlinke die freigegebenen Screens unter mockups/ am Entwurfscommit und die entsprechenden Produktaufnahmen am PR-Head. Ordne Zustand, Größe, Abweichungen und beide Designurteile zu. -->
+
 ## Dokumentation
 
 <!-- Mit dem implementierten Stand vor dem abschließenden Review ergänzen.

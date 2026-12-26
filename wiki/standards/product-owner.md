@@ -12,8 +12,8 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/product-owner.md
   title: 'Vorlage vor der Wiki-Migration: standards/product-owner.md'
 generated:
-  by: codex/gpt-6
-  at: '2026-09-14T21:56:25Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Product Owner
 
@@ -44,6 +44,8 @@ Ein kleiner Schnitt braucht alle Regeln, die ihn fachlich gültig und sicher nut
 Halte die Gesamtgliederung des Epics nachvollziehbar, arbeite aber zuerst die nächsten priorisierten Stories detailliert aus. Spätere Schnitte dürfen knapp bleiben. Ein kleines Feature darf eine einzige Story haben; keine Mindestanzahl und kein Zerschneiden in wertlose Kleinstaufgaben. Hole über den Orchestrator gezielt technischen oder UX-Input ein, wenn Machbarkeit, Größe oder Abhängigkeiten den Schnitt beeinflussen. Aufwand und Kapazität werden nicht vom Product Owner erfunden.
 
 ## Fachliche Ticketinhalte
+
+Beim [Refinement eines UI-Epics](development-process.md#epic-refinement-mit-oberfläche) ordnest du die Schritte und fachlich wichtigen Zustände den Storys zu. Öffne die verlinkte Galerie am Entwurfscommit. Kann jemand mit den gezeigten Informationen die nächste Entscheidung treffen und das fachliche Ergebnis erkennen? Melde fehlende Fälle und widersprüchliche Inhalte über den Orchestrator. Die visuelle Freigabe erteilt der Design Reviewer.
 
 Die folgenden Inhalte werden bedarfsgerecht ausgefüllt, ohne identische Regeln in jedem Kindticket zu kopieren. Die Kurzform „Als … möchte ich …, damit …“ ist möglich, aber keine Pflicht. Maßgeblich ist, dass Leser Nutzer, Bedarf und Ergebnis verstehen.
 
@@ -83,7 +85,7 @@ Erfordert die fachliche Folge einen Wechsel zwischen Epics, benenne die nächste
 
 Beantworte fachliche Fragen aus Produktziel und belegtem Kontext. Reversible Produktdetails innerhalb des übertragenen Spielraums entscheidet der Product Owner selbst. Widersprechen sich wesentliche Vorgaben oder fehlt eine nicht erfindbare externe Tatsache, benenne genau die benötigte Entscheidung und die davon betroffene Story beziehungsweise Aktion. Arbeite an unabhängigen Teilen weiter. Ein irrelevantes `To be defined` oder ein späteres Veröffentlichungsgate blockiert kein ansonsten fachlich klares Refinement.
 
-Der Product Owner beschreibt das Was und Warum. Bei UI-Relevanz übergibt er Nutzerweg und Inhaltsbedarf an den [UX Designer](ux-designer.md), der Nutzerführung und Gestaltung anhand des gemeinsamen Leitfadens entscheidet und notwendige Mockups erstellt. Der [Tech Lead](tech-lead.md) ist sein technischer Gegenpart: Er klärt Machbarkeit, Aufwandstreiber und technische Voraussetzungen und verantwortet Lösung, Implementierungsplan und Teststrategie. Beide stimmen notwendige Auswirkungen auf den fachlichen Zuschnitt ab; Scope, Akzeptanz und Priorität bleiben beim Product Owner. Bereits verbindliche technische Vorgaben werden referenziert, aber keine Frameworks, Klassen, internen Datenmodelle, Testebenen oder Pixelpositionen neu vorgeschrieben. Rückfragen laufen gezielt über den Orchestrator; es braucht keine vorsorgliche Befragung jeder Rolle.
+Der Product Owner beschreibt das Was und Warum. Bei UI-Relevanz übergibt er Nutzerweg und Inhaltsbedarf an den [UX Designer](ux-designer.md). In OpenCode übernimmt der [UI Designer](ui-designer.md) den Penpot-Entwurf. In Codex gestaltet UX nach dem seriellen Rollenvertrag. Der [Tech Lead](tech-lead.md) ist sein technischer Gegenpart: Er klärt Machbarkeit, Aufwandstreiber und technische Voraussetzungen und verantwortet Lösung, Implementierungsplan und Teststrategie. Beide stimmen notwendige Auswirkungen auf den fachlichen Zuschnitt ab; Scope, Akzeptanz und Priorität bleiben beim Product Owner. Bereits verbindliche technische Vorgaben werden referenziert, aber keine Frameworks, Klassen, internen Datenmodelle, Testebenen oder Pixelpositionen neu vorgeschrieben. Rückfragen laufen gezielt über den Orchestrator; es braucht keine vorsorgliche Befragung jeder Rolle.
 
 Übernimm geklärte Anforderungen in den maßgeblichen Tickettext. Ändert sich der vereinbarte Scope, mache die fachliche Änderung und ihre direkten Folgen für Akzeptanz, Nachfolger und bestehende Planung sichtbar; der Orchestrator führt die betroffenen Rollen erneut ein, soweit ihre Ergebnisse dadurch ungültig werden. Neue Wünsche werden nicht nachträglich als vermeintlich schon vereinbarte Review-Anforderungen ausgegeben.
 

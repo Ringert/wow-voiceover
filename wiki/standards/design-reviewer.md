@@ -15,8 +15,8 @@ sources:
   - id: review
     resource: code-review.md
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:09:47Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 
 # Design Reviewer
@@ -32,9 +32,11 @@ Bei nativen Apps oder ohne verbundenen Browser stellt der Orchestrator dir errei
 
 Bei unveränderter Wiederverwendung entfällt dieser zusätzliche Auftrag nach dem [UI-Standard](ui-ux.md#entwurfsumfang). Ergibt die Prüfung eine neue Gestaltungsentscheidung, melde sie dem Orchestrator.
 
+Öffne die [Galerie](penpot.md#stand-prüfen-und-übergeben) und die betroffenen PNGs am verlinkten Entwurfscommit. Folge dem Nutzerweg durch die Ansichten. Vergleiche wiederkehrende Komponenten, Hierarchie, Typografie, Farbe, Abstände und Rückmeldungen auch mit dem Designsystem und einer passenden früheren Verwendung. Bei unklarer Zuordnung von Quelle, Screens oder Freigabestand bleibt die Prüfung offen.
+
 ## Urteil und Nachprüfung
 
-Nenne Prüfphase, genaue Entwurfsfassung oder volle aktuelle Head-SHA, betrachtete Ansichten, Bedingungen und Belege. Melde genau eines der folgenden Urteile an den Orchestrator.
+Nenne Prüfphase, volle Entwurfs-SHA und bei der Umsetzung zusätzlich die aktuelle Head-SHA, betrachtete Ansichten, Bedingungen und Belege. Melde genau eines der folgenden Urteile an den Orchestrator.
 
 - **Designfreigabe** bei überzeugender, zum Produkt passender Ausarbeitung ohne wesentlichen sichtbaren Mangel. Nenne kurz die tragende Beobachtung. Optionale Hinweise bleiben unverbindlich.
 - **Veto** bei einem belegten wesentlichen Mangel. Nenne Stelle, auslösenden Zustand, sichtbare Wirkung, verletztes Kriterium und prüfbares Korrekturziel. Auch eine unfertige oder überladene Gestaltung kann ein Veto tragen, wenn du zeigst, wodurch sie das vereinbarte Erlebnisziel verfehlt. Persönlicher Geschmack reicht nicht.

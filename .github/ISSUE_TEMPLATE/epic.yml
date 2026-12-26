@@ -1,0 +1,21 @@
+name: Funktion oder Gestaltung wünschen
+description: Nimm einen Wunsch als Epic ins Projektbacklog auf.
+labels: ["type:epic"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Was möchtest du im Produkt tun oder sehen können?
+      description: Beschreibe den gewünschten Nutzerweg oder die Verbesserung.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Woran würdest du beim Testen erkennen, dass der Wunsch erfüllt ist?
+      description: Ein Beispiel oder ein Bezug zum getesteten Build hilft beim Zuschnitt.
+  - type: textarea
+    id: design
+    attributes:
+      label: Welche Ansichten sind betroffen?
+      description: Falls bekannt, nenne den Einstieg, relevante Zustände und vergleichbare Screens. Beim Refinement kommt hier der Link zur Galerie am geprüften Commit hinzu.

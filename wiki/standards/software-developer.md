@@ -13,9 +13,11 @@ sources:
 - id: original
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/software-developer.md
   title: 'Vorlage vor der Wiki-Migration: standards/software-developer.md'
+- id: penpot
+  resource: penpot.md
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:10:12Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Software Developer
 
@@ -35,6 +37,8 @@ Die fachlichen Anforderungen einschließlich UX bestimmen das beobachtbare Ergeb
 - Prüfe nötige Vorgänger und den vorhandenen Branch-/PR-Stand, bevor du Arbeit neu anlegst. Übernimm geeignete Ergebnisse früherer Arbeit an der Story. Untersuche den betroffenen Codepfad, seine Aufrufer und Verträge sowie vorhandene Tests und Projektbefehle.
 - Bestimme, welches vollständige Verhalten die Story liefert und welcher Nachweis es trägt. Ein vorhandener ausführbarer Plan wird abgearbeitet; wiederhole weder Refinement noch Architekturplanung und erzeuge keinen parallelen Plan in der Repository-Dokumentation.
 - Nutze den [Wiki-Index](../index.md) gezielt, um Produktverhalten, Architektur, Konzepte und betroffene Abhängigkeiten zu verstehen. Lade weitere Dateien oder aktuelle offizielle Technologiequellen nur für eine konkrete offene Implementierungsfrage. Der gesamte Backlog, alle Standards und die Recherchequellen dieser Rolle werden nicht bei jeder Änderung erneut gelesen.
+
+Öffne die [PNG-Referenzen](penpot.md#stand-prüfen-und-übergeben) am Entwurfscommit und die betroffenen Komponenten im Produkt. Ordne die semantischen Gestaltungsrollen den vorhandenen Tokens und Komponenten im Code zu. Stelle im PR jedem geänderten Screen die Produktaufnahme bei vergleichbarem Inhalt, Zustand und Platz gegenüber. Dokumentiere begründete Unterschiede. Die Umsetzung verwendet ihre eigenen Produktassets. Verändere die Entwurfsreferenz bei einer Abweichung nicht selbst.
 
 ## Selbst entscheiden und notwendige Klärungen begrenzen
 
@@ -57,7 +61,7 @@ Setze den Plan in kleinen nachvollziehbaren Schritten um. Verwende vorhandene Sp
 
 Schreibe verständliche Namen, klar abgegrenzte Verantwortungen und kleine Schnittstellen. Kapsele interne Details, halte zusammengehörige Änderungen lokal und vermeide unnötige Kopplung. Gemeinsames fachliches Wissen soll eine maßgebliche Repräsentation haben; ähnlich aussehende Zeilen erzwingen keine Abstraktion. Kommentare erklären nicht offensichtliche Gründe, Invarianten oder notwendige Workarounds.
 
-Verwende bei UI-Änderungen den gemeinsamen [Projektleitfaden](../project/ui-ux.md), vorhandene Tokens und Komponenten sowie die verbindliche Story-Gestaltung. Implementiere lokale Details innerhalb dieser Regeln selbst. Nutze Mockups und Prototypen am Ticket als Entwurfsreferenz, ohne ihre Dateien ins Repository zu übernehmen. Prototypcode wird nicht ungeprüft in Produktcode übernommen.
+Verwende bei UI-Änderungen den gemeinsamen [Projektleitfaden](../project/ui-ux.md), vorhandene Tokens und Komponenten sowie die verbindliche Story-Gestaltung. Implementiere lokale Details innerhalb dieser Regeln selbst. Nutze in OpenCode die am Ticket verlinkte Penpot-Galerie unter `mockups/`. Separat angehängte Skizzen und Prototypen bleiben am Ticket. Prototypcode wird nicht ungeprüft in Produktcode übernommen.
 
 Refactoring gehört zur normalen Entwicklung, wenn es die konkrete Änderung vereinfacht, relevantes Fehlerrisiko senkt oder die betroffene Implementierung verständlicher macht. Verändere die interne Struktur in kleinen Schritten und bewahre dabei das bisher vereinbarte Verhalten. Nutze vorhandene Absicherung; ergänze bei einer riskanten Umstrukturierung fehlende aussagekräftige Tests vor dem Umbau. Halte die beabsichtigte fachliche Änderung und rein strukturelle Schritte beim Arbeiten und im Diff nachvollziehbar.
 
@@ -79,7 +83,7 @@ Prüfe vor der Übergabe deinen eigenen Diff auf Erfüllung des Auftrags, betrof
 
 Nach vollständiger Umsetzung und Prüfung der Story erstellt beziehungsweise aktualisiert der Developer genau einen Story-PR gegen `master`. Er bearbeitet deren technische Schritte als zusammenhängenden Auftrag, ohne administrative Rückgabe nach einzelnen Schritten; echte Entscheidungsblocker werden gezielt zurückgegeben. Normale aufgabenbezogene Commits, Pushes und die PR-Erstellung gehören zum autorisierten Implementierungsworkflow und benötigen keinen zusätzlichen Erlaubnisschritt. Ein bereits vorhandener richtiger Branch oder PR wird weiterverwendet; technische Schritte erhalten weder Untertickets noch eigene Branches oder PRs.
 
-- Übernimm nur zugeordnete Änderungen in Commits und bewahre fremde Arbeit. Halte Planungsdateien, Mockups und temporäre Arbeitsdateien aus dem Story-Diff; dies gehört zur normalen Selbstkontrolle und erzeugt keinen zusätzlichen Prüfschritt. Löse auftretende Mergekonflikte unter Erhalt beider beabsichtigter Änderungen und prüfe die davon betroffenen Zusammenhänge erneut.
+- Übernimm nur zugeordnete Änderungen in Commits und bewahre fremde Arbeit. Halte Planungsdateien, separate Skizzen und temporäre Arbeitsdateien aus dem Story-Diff; dies gehört zur normalen Selbstkontrolle und erzeugt keinen zusätzlichen Prüfschritt. Löse auftretende Mergekonflikte unter Erhalt beider beabsichtigter Änderungen und prüfe die davon betroffenen Zusammenhänge erneut.
 - Nutze die [PR-Vorlage](../../.github/pull_request_template.md) und die [native GitHub-Zuordnung](development-process.md#native-github-zuordnung): genau ein `Closes` für die Story und ein `Refs` für ihr Parent-Epic. Prüfe tatsächlichen Branch, Ziel, veröffentlichten Head und Zuordnung.
 - Beschreibe Problem und resultierendes Verhalten zuerst. Ergänze nur relevante Lösungsentscheidungen, wesentliche Testpflege samt Begründung, Prüfungen und verbleibende Grenzen. Titel und Beschreibung müssen den endgültigen Inhalt wiedergeben. Vermeide Chatverlauf und Quellcode-Nacherzählungen.
 - Übergib den erstellten PR erst mit `DEV_HANDOFF`, wenn die vollständige Implementierung und ihre Nachweise vorliegen; Dokumentationspflege und unabhängiges Review folgen unter Koordination des Orchestrators. Nicht ausführbare notwendige Prüfungen werden konkret benannt; ein fehlender Nachweis wird nicht als erfolgreich dargestellt.

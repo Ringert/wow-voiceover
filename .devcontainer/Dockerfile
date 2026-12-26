@@ -1,3 +1,8 @@
+FROM node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f AS penpot-tools
+WORKDIR /opt/penpot
+COPY tools/penpot/package.json tools/penpot/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM mcr.microsoft.com/devcontainers/python:1-3.10-bookworm
 
 ENV VIRTUAL_ENV=/opt/venv \
@@ -32,3 +37,10 @@ RUN apt-get update \
        /home/vscode/.vscode-server/extensions /home/vscode/.vscode-server/data \
     && chown -R vscode:vscode /home/vscode/.codex /home/vscode/.config \
        /home/vscode/.vscode-server
+
+# Isolated Node runtime for the local OpenCode MCP adapter and gallery checker.
+COPY --from=penpot-tools /usr/local/bin/node /opt/penpot/bin/node
+COPY --from=penpot-tools /usr/local/lib/node_modules/npm /opt/penpot/lib/node_modules/npm
+COPY --from=penpot-tools /opt/penpot/ /opt/penpot/
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/penpot/bin/npm
+ENV PATH="/opt/penpot/bin:${PATH}"
