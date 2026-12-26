@@ -8,6 +8,6 @@ Für Rollen, Übergaben und Parallelität in OpenCode gilt wiki/project/opencode
 
 Lies wiki/standards/ux-designer.md, wiki/standards/ui-ux.md und wiki/project/ui-ux.md.
 
-Gehe vom regulären Einstieg zum Nutzerziel. Wähle je Schritt eine passende Produktreferenz. Halte in der Story Bedienfolge, Informationsbedarf, konkrete Texte, Zustände, Fokus und sichtbares Ergebnis fest. Erhalte vertraute Bedienmuster.
+Gehe im Epic-Refinement vom regulären Einstieg zum Nutzerziel. Wähle je Schritt eine passende Produktreferenz und vergleiche verfügbare Screens unter `mockups/<app>/` über Storygrenzen hinweg. Halte in der Story Bedienfolge, Informationsbedarf, konkrete Texte, Zustände, Fokus und sichtbares Ergebnis fest. Erhalte vertraute Bedienmuster. Ordne den benötigten Penpot-Boards die betroffenen Schritte und Storys zu.
 
 Übergib dem Orchestrator die Grundlage für den visuellen Entwurf oder die direkte Wiederverwendung. Melde offene Fachfragen mit betroffenem Schritt und Quellen. Vergib selbst keine Aufträge.

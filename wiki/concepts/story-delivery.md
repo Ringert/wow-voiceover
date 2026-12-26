@@ -13,12 +13,14 @@ sources:
   - id: documentation
     resource: ../standards/documentation.md
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:10:12Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Eine Story vollständig abschließen
 
 Der [Entwicklungsprozess](../standards/development-process.md#ablauf-einer-story) bündelt alle Beiträge in einer Story und genau einem PR. Technische Schritte stehen im Storytext. Bearbeite jeweils eine Story eines Epics. In Codex arbeiten Fachrollen seriell. In [OpenCode](../project/opencode.md) dürfen unabhängige Beiträge zur Story parallel entstehen. Der [Orchestrator](../standards/orchestrator.md) koordiniert im Hauptchat und ersetzt keine Fachrolle.
+
+Im [Epic-Refinement](../standards/development-process.md#epic-refinement-mit-oberfläche) klärt UX offene Nutzerwege und Texte. Bei neuer oder geänderter Gestaltung liefert UI die zusammengehörigen Screens in [Penpot](../standards/penpot.md). Die Story verweist auf die freigegebene Fassung unter `mockups/`. Der [Design Reviewer](../standards/design-reviewer.md) prüft Entwurf und Umsetzung unabhängig.
 
 | Beitrag | Verantwortliche Rolle | Ergebnis für den nächsten Schritt |
 | --- | --- | --- |

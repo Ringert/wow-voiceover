@@ -21,10 +21,12 @@ sources:
   - id: tests
     resource: "../../tools/github-workflows/test/"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T09:31:03Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Projektspezifische Entwicklung
+
+Für [Penpot in OpenCode](../standards/penpot.md) wähle **Dev Containers: Rebuild Container**. Das Docker-in-Docker-Feature startet einen eigenen Docker-Daemon im privilegierten Dev Container. Es bindet keinen Host-Socket ein. Prüfe `docker info`, `docker compose version` und `npm --prefix tools run mockups:check`. Penpot startet erst mit `penpot_open`.
 
 ## Vorhandene Arbeitsumgebung
 
@@ -60,7 +62,7 @@ docker compose ps
 docker compose logs --tail=100 mysql
 ```
 
-Die Python-Devcontainer-Basis enthält keinen Docker-Daemon und kein Docker-in-Docker. Ein im Host laufender Dienst ist im Arbeitscontainer nicht dessen `localhost`. Vor einer Generierung aus dem Container muss `TTS_HOST` auf einen aus dem Container erreichbaren Host gesetzt werden. Die MySQL-Adresse bleibt fest codiert; `.env` allein reicht für deren Anpassung aktuell nicht. Der Hoststart von MySQL beweist deshalb noch keine funktionsfähige Verbindung aus der CLI. Ein bestätigter Startbefehl für `lib-tts` gehört zur Dokumentation dieses separaten Dienstes, nicht zu einem geratenen `python main.py` hier.
+Verwende den inneren Docker-Daemon für Penpot. MySQL bleibt auf dem Host. Ein im Host laufender Dienst ist im Arbeitscontainer nicht dessen `localhost`. Vor einer Generierung aus dem Container muss `TTS_HOST` auf einen aus dem Container erreichbaren Host gesetzt werden. Die MySQL-Adresse bleibt fest codiert; `.env` allein reicht für deren Anpassung aktuell nicht. Der Hoststart von MySQL beweist deshalb noch keine funktionsfähige Verbindung aus der CLI. Entnimm den Startbefehl für `lib-tts` der Dokumentation des separaten Dienstes.
 
 Die vorhandene Host-Portbindung und der feste MySQL-Containername sind Altbestand. Ein zweiter Checkout kann dadurch kollidieren. Keine zusätzliche `compose.yaml` mit einem Vorlagen-Platzhalter danebenlegen und keinen bestehenden Datenbestand zur Fehlerbehebung löschen. Für eine künftige Umstellung sind Erreichbarkeit und Volume-Zuordnung zusammen zu prüfen.
 
@@ -92,7 +94,7 @@ Ein Login-Shell- oder Werkzeugaufruf kann stattdessen `/usr/local/bin/python` au
 
 `compileall` prüft Syntax; `--help` prüft zusätzlich die geladenen CLI-Abhängigkeiten und den Parser. Beides belegt keine erfolgreiche Abfrage, Audiogenerierung oder Wiedergabe. Die lokalen WAV-Referenzen, Pfadweitergabe, Map-Änderungen und der tatsächlich codierte Multipart-Vertrag werden mit `/opt/venv/bin/python -m unittest discover -s tests -v` geprüft. Die Tests verwenden synthetische WAVs und ersetzen den HTTP-Transport; sie erzeugen keine echte Synthese. Eine automatisierte Lua-Testsuite und ein projektweiter Linter oder Typechecker sind nicht eingerichtet.
 
-Die übernommenen GitHub-Skripte haben isolierte Verhaltenstests mit kontrollierten GraphQL-Antworten. Sie verwenden den tatsächlich ausgelieferten `github-script`-Code, ohne GitHub zu verändern. Voraussetzung ist eine Node.js-Version mit `node:test` (ab 18); Node ist kein Bestandteil des bestehenden Devcontainer-Images. Bei Bedarf kann es manuell in der laufenden Arbeitsumgebung installiert werden, etwa über `sudo apt-get update` und `sudo apt-get install -y nodejs`.
+Die übernommenen GitHub-Skripte haben isolierte Verhaltenstests mit kontrollierten GraphQL-Antworten. Sie verwenden den ausgelieferten `github-script`-Code, ohne GitHub zu verändern. Node 24 steht nach dem Rebuild im `PATH`.
 
 ```bash
 node --test tools/github-workflows/test/*.test.mjs

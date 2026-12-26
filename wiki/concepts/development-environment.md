@@ -15,12 +15,12 @@ sources:
   - id: adoption
     resource: "../sources/repository-baseline.md"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T08:35:43Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Arbeitsumgebung und Projektbetrieb
 
-Die [lokale Entwicklungsregel](../standards/local-development.md) trennt feste Arbeitsbasis und Produktbetrieb. Hier ist die Arbeitsbasis der vorhandene Python-3.10-Devcontainer. Er enthält Projektbibliotheken und Entwicklungswerkzeuge, aber kein Docker-in-Docker. Synthese und Modellbetrieb finden ausschließlich im separaten TTS-Webservice statt; die Arbeitsumgebung benötigt dafür weder Modellbibliotheken noch GPU-Konfiguration. Die [Projektanleitung](../project/local-development.md) ist für konkrete Pfade und Befehle maßgeblich.
+Die [lokale Entwicklungsregel](../standards/local-development.md) trennt feste Arbeitsbasis und Produktbetrieb. Hier ist die Arbeitsbasis der vorhandene Python-3.10-Devcontainer. Er enthält Projektbibliotheken und Entwicklungswerkzeuge sowie Docker-in-Docker für Penpot. Synthese und Modellbetrieb finden ausschließlich im separaten TTS-Webservice statt; die Arbeitsumgebung benötigt dafür weder Modellbibliotheken noch GPU-Konfiguration. Die [Projektanleitung](../project/local-development.md) ist für konkrete Pfade und Befehle maßgeblich.
 
 ## Start und Zugriff
 
@@ -29,6 +29,8 @@ Das Öffnen des Containers startet weder MySQL noch TTS oder Audiogenerierung. `
 Die TTS-Adresse ist über `.env` konfigurierbar; die MySQL-Adresse bleibt fest codiert. Deshalb ist die manuell gestartete Datenbank am Host nicht automatisch aus dem Arbeitscontainer erreichbar. Ein Konfigurationsfile oder installiertes Paket belegt keine funktionierende Ende-zu-Ende-Kette. Reale Verbindung und Generierung erhalten eigene Nachweise.
 
 ## Werkzeuge und Zustand
+
+[Penpot](../standards/penpot.md) läuft bei Gestaltungsaufträgen im inneren Docker-Daemon mit eigenem Editor und MCP-Server. Die Dienste starten erst beim Öffnen einer App-Datei. Die [Entwürfe](../../mockups/README.md) können alle Beteiligten unabhängig davon in GitHub ansehen.
 
 Nur Codex-Login-Port 1455 ist fest weitergeleitet. Home-Volume und MySQL-Volume halten unterschiedliche Zustände; Persistenz ist kein Backup. Persönliche Anmeldungen verbleiben außerhalb des Checkouts. Rebuild, Kontozugang und tatsächliche Editorfunktion sind getrennte Prüfgegenstände.
 

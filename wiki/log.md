@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-26
+
+- [Epic-Refinement](standards/development-process.md#epic-refinement-mit-oberfläche) mit [lokalem Penpot](standards/penpot.md): Für neue oder geänderte Ansichten liegen die gemeinsame App-Datei und die PNG-Galerie unter `mockups/`. Epic und Storys verweisen auf die geprüfte Fassung.
+
 ## 2026-12-25
 
 - Product Owner, UX Designer, UI Designer und Software Developer verwenden für neue Sitzungen [Persistent](project/opencode.md#persistent) mit GPT-6.3 Astra.

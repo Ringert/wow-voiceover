@@ -12,13 +12,17 @@ sources:
     resource: "../project/local-development.md"
   - id: container
     resource: "../../.devcontainer/devcontainer.json"
+  - id: penpot
+    resource: ../sources/penpot.md
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Lokale Entwicklung
 
 ## Feste Containerbasis
+
+Für dieses Projekt gelten die [Python-Umgebung und ihre Startwege](../project/local-development.md). Aus der gemeinsamen Containerbasis nutzen wir Docker-in-Docker für Penpot. Die Angaben zum neutralen Basisimage, Signal, Projektpfad und den Produktdiensten beschreiben die Vorlage.
 
 Die Vorlage trennt Arbeitscontainer und Produktdienste. Für dieses bestehende Projekt bleibt der bereits vorhandene Python-Devcontainer die feste Basis. Sein tatsächlicher Aufbau ist in [Projektentwicklung](../project/local-development.md) und der [Containeranleitung](../../.devcontainer/README.md) beschrieben. Die Debian-/Docker-in-Docker-Basis der Vorlage wird nicht als vorhandene Infrastruktur behauptet oder darüberkopiert.
 
@@ -42,6 +46,8 @@ Für neue oder bewusst überarbeitete Entwicklungsdienste gelten die übernommen
 Die vorhandene MySQL-Hostbindung und der Containername sind [dokumentierter Altbestand](../project/local-development.md#dienste-und-konfiguration), keine Empfehlung für neue Dienste. Ein Anwendungsfehler wird an seiner tatsächlichen Konfigurations-/Codegrenze behoben, nicht durch einen versteckten Containerstart-Hook.
 
 ## Zusätzliche Werkzeuge und Codex
+
+Für das [Epic-Refinement mit Penpot](penpot.md) startet `penpot_open` ein separates Compose-Projekt im inneren Docker-Daemon. Der integrierte Editor läuft mit Chromium im internen Netz. Weder der Containerstart noch die Root-Compose-Datei starten diese Dienste. `penpot_close` beendet sie und erhält die Volumes. Die Git-Übergabe erfolgt über `mockups/`.
 
 Werkzeuge dürfen im laufenden Container bei konkretem Bedarf manuell installiert werden. Erforderliche Prüfwerkzeuge und ihre Versionen werden im Änderungsnachweis benannt. Ein Rebuild kann manuell installierte Systempakete entfernen; daraus entsteht kein Auftrag zur heimlichen Änderung der Containerbasis. Sprachabhängigkeiten bleiben im Projektmanifest beziehungsweise in einer ausdrücklich vorgesehenen Werkzeugumgebung.
 

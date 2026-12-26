@@ -4,6 +4,8 @@ Quellenzusammenfassungen erklären das aufgenommene Material, seine Fassung und 
 
 ## Aufgenommene Grundlagen
 
+- [Penpot Self-Hosting und MCP](penpot.md) - Editor-Plugin, OpenCode-Anbindung, Import und Export.
+
 - [LLM Wiki nach Andrej Karpathy](llm-wiki.md) - Konzeptquelle für dauerhaft verdichtetes, verknüpftes und durch ein LLM gepflegtes Wissen.
 - [Open Knowledge Format 0.2](open-knowledge-format.md) - Geprüfte Formatgrundlage für Wissensseiten, Quellenmetadaten, Indizes und Änderungslogs.
 - [Übernahme der Codex-Projektvorlage](repository-baseline.md) - Gelesene Revision, übernommene Bereiche und Anpassungen an dieses Projekt.

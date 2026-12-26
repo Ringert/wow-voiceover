@@ -486,3 +486,7 @@ The `preprocess_dataframe` function adds the following new fields to the datafra
 ## Development agents
 
 See [OpenCode and Codex](wiki/project/opencode.md) for the ten OpenCode roles, Fast Mode and the separate, sequential Codex workflow. New or changed visual designs get an independent review of both the rendered design and its implementation at the current revision.
+
+## Design during epic refinement
+
+The OpenCode UI Designer uses [self-hosted Penpot](wiki/standards/penpot.md) in the Python dev container. Rebuild the container to enable Docker-in-Docker, which requires a privileged container. The editor runs on demand without host ports, a browser tab or a cloud account. The first export creates the editable design and PNG gallery in [mockups/](mockups/README.md). Link the reviewed revision in the epic and its stories. The MySQL setup on the host stays separate.

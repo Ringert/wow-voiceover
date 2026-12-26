@@ -1,0 +1,121 @@
+# Eigenes Compose-Projekt im Dev Container. Kein Port zum Host oder zur App.
+x-penpot: &penpot
+  PENPOT_PUBLIC_URI: http://localhost:8080
+  PENPOT_FLAGS: >-
+    enable-air-gapped-conf enable-mcp enable-login-with-password enable-registration
+    disable-email-verification disable-secure-session-cookies
+    disable-admin-console disable-smtp disable-telemetry
+
+x-backend: &backend
+  <<: *penpot
+  PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY:?Über das Penpot-Werkzeug starten}
+  PENPOT_REDIS_URI: redis://penpot-valkey/0
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  database:
+  assets:
+
+services:
+  penpot-postgres:
+    image: postgres:15-alpine
+    restart: "no"
+    environment:
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: ${PENPOT_DB_PASSWORD:?Über das Penpot-Werkzeug starten}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "penpot"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  penpot-valkey:
+    image: valkey/valkey:8.1-alpine
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  penpot-backend:
+    image: penpotapp/backend:2.20.0
+    restart: "no"
+    environment:
+      <<: *backend
+      PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+      PENPOT_DATABASE_USERNAME: penpot
+      PENPOT_DATABASE_PASSWORD: ${PENPOT_DB_PASSWORD:?Über das Penpot-Werkzeug starten}
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: "false"
+    volumes:
+      - assets:/opt/data/assets
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "http://127.0.0.1:6060/api/main/methods/get-profile",
+        ]
+      interval: 3s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+
+  penpot-mcp:
+    image: penpotapp/mcp:2.20.0
+    restart: "no"
+
+  penpot-exporter:
+    image: penpotapp/exporter:2.20.0
+    restart: "no"
+    environment:
+      <<: *backend
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
+
+  penpot-frontend:
+    image: penpotapp/frontend:2.20.0
+    restart: "no"
+    # Der WebSocket des mitgelieferten Plugins enthält den Sitzungsschlüssel.
+    logging:
+      driver: none
+    environment:
+      <<: *penpot
+      PENPOT_HTTP_SERVER_WORKER_PROCESSES: "2"
+    volumes:
+      - assets:/opt/data/assets:ro
+    depends_on:
+      penpot-backend:
+        condition: service_healthy
+      penpot-mcp:
+        condition: service_started
+      penpot-exporter:
+        condition: service_started
+
+  # Chromium und Playwright stammen aus demselben Release wie der Editor.
+  browser:
+    image: penpotapp/exporter:2.20.0
+    profiles: [editor]
+    restart: "no"
+    network_mode: service:penpot-frontend
+    shm_size: 512mb
+    volumes:
+      - ./browser.mjs:/opt/penpot/exporter/browser.mjs:ro
+    command: ["node", "browser.mjs"]

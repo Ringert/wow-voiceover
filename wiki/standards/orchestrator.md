@@ -15,8 +15,8 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/orchestrator.md
   title: 'Vorlage vor der Wiki-Migration: standards/orchestrator.md'
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:10:12Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Orchestrator
 
@@ -65,6 +65,8 @@ Prüfe vor der Auswahl auch Epic-Eingangskriterien und die vom Product Owner gep
 - Beginne die nächste Story erst nach vollständiger Integration. Bei einem notwendigen Wechsel sichere den Stand in den vorhandenen Ticket-/PR-Artefakten, stoppe zugehörige Rollen und beende die Reservierung ausdrücklich. Die unterbrochene Story bleibt unvollständig und wird an ihrer offenen Stelle fortgesetzt.
 
 Reserviere über vorhandenen GitHub-Workflow-Status oder geeignete Zuweisung. Übernimm keine bereits anderweitig bearbeitete Arbeit. Reservierung und gewünschte Reihenfolge sind keine Dependencies; zusätzliche Statusdateien, Issue-Typen oder Infrastruktur sind dafür nicht erforderlich.
+
+Bei [Epics mit Oberfläche](development-process.md#epic-refinement-mit-oberfläche) koordinierst du die Screens über Storygrenzen hinweg. Vereinbare App-Kürzel, Branch und Schreibumfang vor dem Öffnen von Penpot. Prüfe Quelle und gerenderte Bilder, sichere sie in einem eigenen Commit und verlinke die volle Revision im Epic und je Story. Trenne fachlichen Abgleich, unabhängige Designfreigabe und späteren Bildvergleich am Implementierungsstand.
 
 ## Übergaben und sparsamer Kontext
 

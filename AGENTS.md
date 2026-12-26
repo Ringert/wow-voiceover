@@ -37,6 +37,10 @@ Nur wenn eine konkrete Entscheidung, Freigabe oder Aktion des Nutzers den nächs
 - Ist der Punkt vor der ersten Antwort schon umgesetzt, nenne stattdessen kurz das Ergebnis. Wenn du anders vorgehst, bewusst nichts änderst oder nicht weiterkommst, sag knapp warum. Keine doppelte Rückmeldung, kein Sammelkommentar statt Thread-Antworten und kein automatisches Schließen der Threads.
 - Kannst du mit dem eingerichteten GitHub-Zugang nicht im Thread antworten, nenne den Thread-Link und den Grund in der Übergabe. Gib nicht vor, geantwortet zu haben.
 
+## Oberflächen in OpenCode planen
+
+Kläre im [Epic-Refinement](wiki/standards/development-process.md#epic-refinement-mit-oberfläche) den gesamten Nutzerweg. UI gestaltet neue oder visuell geänderte Ansichten mit [lokalem Penpot über MCP](wiki/standards/penpot.md). Versioniere die gemeinsame App-Datei samt Galerie unter [mockups/](mockups/README.md) und verlinke die geprüften Screens am Entwurfscommit in Epic und Storys.
+
 ## Im LLM Wiki arbeiten
 
 Nutze [Wiki-Index](wiki/index.md), passende Themensynthese und anschließend die einschlägigen Detailseiten. Zusammenfassungen ersetzen keine vollständigen Pflichtquellen oder Rollenverträge. Bei Quellenaufnahme und Wissenspflege gilt [wiki/schema.md](wiki/schema.md): OKF-Metadaten, konkrete Quellen und Geltungsgrenzen pflegen, Widersprüche sichtbar halten sowie betroffene Synthesen, Querverweise und Indizes gemeinsam nachführen.

@@ -21,11 +21,13 @@ sources:
   - id: workflow
     resource: ../standards/development-process.md
 generated:
-  by: codex/gpt-6
-  at: "2026-12-25T08:00:10Z"
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
+
+Beim [Epic-Refinement](../standards/development-process.md#epic-refinement-mit-oberfläche) verwendet UI in OpenCode [Penpot](../standards/penpot.md). Der separate Codex-Ablauf bleibt erhalten.
 
 ## Einstieg und Fast Mode
 

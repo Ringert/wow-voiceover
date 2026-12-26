@@ -6,6 +6,8 @@ Der [Hauptindex](../index.md), die [Ladematrix](../../AGENTS.md#kontext-gezielt-
 
 ## Regeln und Rollen
 
+- [Penpot im Epic-Refinement](penpot.md) - gemeinsames Designsystem, lokales MCP, bearbeitbare Entwürfe und Git-Galerien.
+
 - [Architekturregeln](architecture.md) - Verantwortungen, Vertrauensgrenzen, Datenintegrität und dokumentierter Bestand.
 - [Code Review](code-review.md) - unabhängiger Ticketabgleich, Meldefilter, gezielte Prüfung und Abschlussregeln.
 - [Inhalte und Zusammenarbeit](content-and-collaboration.md) - verständliche Sprache, belegbare Aussagen, klare Zuständigkeiten und Geschäftszusagen.

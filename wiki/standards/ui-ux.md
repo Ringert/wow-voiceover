@@ -15,9 +15,11 @@ sources:
     title: "Vorlage vor der Wiki-Migration: standards/ui-ux.md"
   - id: gestaltungsgrundlagen
     resource: references.md#ux-designer
+  - id: penpot
+    resource: penpot.md
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:09:47Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 
 # UI/UX-Regeln
@@ -58,7 +60,9 @@ Betrachte jede maßgebliche Referenz als ganze Ansicht. Übernimm die passende A
 
 Bilde den bekannten Gesamtumfang des Features mit repräsentativen, realistischen synthetischen Inhalten ab, etwa mit mehreren unterschiedlich langen Einträgen trotz eines einzigen Eintrags im ersten Lieferschritt. Vergleiche responsive Entwürfe und ihre Umsetzung mindestens breit und schmal, je Größe mit vergleichbarem Zustand, Inhalt und verfügbarem Platz. Weitere Größen richten sich nach einer konkreten Frage. Verändern spätere Inhalte, Schritte oder Varianten den gemeinsamen Ablauf wesentlich, prüfe seine Gesamtwirkung erneut. Bei einer lokalen Textkorrektur ohne Layoutwirkung genügt die gezielte Prüfung der betroffenen Stelle im Kontext.
 
-Geplante UX- und UI-Entscheidungen stehen im zugehörigen GitHub-Kontext. Hänge Mockups und Prototypen am Ticket an oder verlinke ihre maßgebliche externe Fassung mit Darstellung und Grenzen. Sie werden gemäß den [Ablageregeln](governance.md#planungsartefakte-und-dauerhafte-dokumentation) nicht ins Repository übernommen und belegen keine Produktimplementierung. Der Projekt-UI-Leitfaden beschreibt die übergreifenden, umgesetzten Grundlagen. Verwende bei fehlenden Medien oder Texten sichere Entwurfsalternativen und kennzeichne die noch nötige Verwendungsfreigabe.
+Im [Epic-Refinement](development-process.md#epic-refinement-mit-oberfläche) entstehen in OpenCode neue und geänderte Ansichten in [Penpot](penpot.md). Halte pro App eine bearbeitbare Datei mit gemeinsamen Komponenten und Tokens sowie PNG-Vorschauen unter `mockups/` aktuell. Öffne vorhandene Screens auch aus benachbarten Epics. Vergleiche die Folge der Ansichten auf konsistente Navigation, Aktionsplätze, Typografie, Farbe, Abstände und Rückmeldungen. Begründe neue Varianten anhand des Nutzerwegs.
+
+Verlinke die Galerie im Epic sowie die passenden Screens und Entscheidungen je Story am geprüften Commit. Die Entwürfe belegen das Zielbild. Der Projekt-UI-Leitfaden beschreibt die übergreifenden, umgesetzten Grundlagen. Verwende bei fehlenden Medien oder Texten sichere Entwurfsalternativen und kennzeichne die noch nötige Verwendungsfreigabe. Für weitere Prototypen gelten die [Ablageregeln](governance.md#planungsartefakte-und-dauerhafte-dokumentation).
 
 ## Unabhängiges Design Review
 
@@ -88,4 +92,4 @@ Automatische Tests ergänzen die Sicht- und Bedienprüfung bei konkreten, stabil
 
 ## Prototypen
 
-Ein Prototyp benennt ausführbare Ansichten, simulierte Zustände, Speicherverhalten und Prüfgrenzen im zugehörigen Ticket. Simulierte Anmeldung, getrennte Ansichten, Formulare oder Dateien beweisen weder Autorisierung noch Zustellung, Persistenz oder sichere Dateiverwaltung. Synthetische Daten und Assets mit belegten Rechten sind der Default. Lokale Prototypdateien bleiben temporär außerhalb des Checkouts. Darstellung und Prüfung erfolgen bei Bedarf mit vorhandenen Werkzeugen im laufenden Container. Dafür werden weder Projektinfrastruktur noch öffentliche Hostingwege eingerichtet.
+Ein Prototyp benennt ausführbare Ansichten, simulierte Zustände, Speicherverhalten und Prüfgrenzen im zugehörigen Ticket. Simulierte Anmeldung, getrennte Ansichten, Formulare oder Dateien beweisen weder Autorisierung noch Zustellung, Persistenz oder sichere Dateiverwaltung. Synthetische Daten und Assets mit belegten Rechten sind der Default. Interaktive Verknüpfungen innerhalb der Penpot-Datei bleiben erhalten. Separate ausführbare Prototypen bleiben temporär außerhalb des Checkouts. Darstellung und Prüfung erfolgen bei Bedarf mit vorhandenen Werkzeugen im laufenden Container. Dafür werden weder Projektinfrastruktur noch öffentliche Hostingwege eingerichtet.

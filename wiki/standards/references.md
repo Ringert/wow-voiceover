@@ -12,8 +12,8 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/references.md
   title: 'Vorlage vor der Wiki-Migration: standards/references.md'
 generated:
-  by: codex/gpt-6
-  at: '2026-09-14T21:56:25Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 # Fachliche Referenzen
 
@@ -105,7 +105,7 @@ Recherche vom 6. September 2026 für den [UX-Rollenvertrag](ux-designer.md) und 
 - [W3C: Web Content Accessibility Guidelines 2.2](https://www.w3.org/TR/WCAG22/): überprüfbare Anforderungen unter anderem zu Kontrast, Bedienung, Orientierung, Eingaben und Konsistenz. WCAG 2.2 AA ist das interne Web-Qualitätsziel dieser Vorlage, keine durch einen Entwurf bereits belegte Konformität.
 - [WAI: Focus Not Obscured (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) und [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html): erläutern fokussierte Elemente bei überlagernden Flächen sowie Größe, Abstand und Ausnahmen von Zeigerzielen. Die Erläuterungen ergänzen die normativen Kriterien.
 
-Die Vorlage übernimmt diese Praktiken für einen gemeinsamen Projektleitfaden, angemessene Mockups und die serielle UX-Ticketvorbereitung. Gestalterische Hoheit, Ticketanhänge beziehungsweise externe Referenzen für Entwürfe und die Pflege des implementierten Leitfadens durch den Documentation Writer im Story-PR sind bewusste Prozessentscheidungen. Es entstehen weder eine fremde Markenpalette, ein festes Designwerkzeug, ein zusätzliches Freigabegremium noch eine Pflicht zu neuen Mockups oder Nutzerstudien für jede kleine UI-Änderung. Die Quellen ersetzen keine projektspezifische Gestaltung und werden nicht bei jedem Refinement erneut abgearbeitet.
+OpenCode übernimmt diese Praktiken für einen gemeinsamen Projektleitfaden, angemessene Mockups und gezielte UX-Beiträge zur Story. [Lokales Penpot über MCP](../sources/penpot.md), die versionierte Galerie unter `mockups/` und die Pflege des implementierten Leitfadens im Story-PR sind Entscheidungen der Vorlage. Die Gestaltung folgt dem Produkt. Eine kleine Änderung ohne visuelle Auswirkung benötigt keinen neuen Entwurf. Die Quellen werden nicht bei jedem Refinement erneut abgearbeitet.
 
 ### Tech Lead
 
@@ -156,7 +156,7 @@ Recherche vom 6. September 2026 für den [Dokumentationsstandard](documentation.
 - [Diátaxis: How-to guides](https://diataxis.fr/how-to-guides/): Anleitungen folgen einer konkreten Nutzeraufgabe, ihrem logischen Ablauf und relevanten Varianten; erklärende oder vollständige Referenzdetails werden gezielt verlinkt.
 - [Google Developer Documentation Style Guide: Procedures](https://developers.google.com/style/procedures): kurze handlungsorientierte Schritte, konsistente Benennung, sinnvolle Reihenfolge, erkennbare Ergebnisse und zugängliche Bedienhinweise; unnötige Wiederholung vermeiden.
 
-Die inhaltliche Zuständigkeit von Tech Lead und Product Owner sowie die Ausführung beider Dokumentationsbereiche durch den Documentation Writer im gemeinsamen Story-PR sind Regeln dieser Vorlage, keine universellen Rollenvorschriften. Der Standard verbindet gezielte Pflege mit jeder betroffenen Story, Prüfung zum Epic-Abschluss und Korrekturen aus konkreten Rückmeldungen. Er verlangt weder eine vollständige arc42-/C4-/Diátaxis-Struktur für jedes Feature noch zusätzliche Produktreviews, automatische Hintergrundprüfungen oder neue Dokumentationswerkzeuge. Geplantes Verhalten und Mockups bleiben im Ticket; dokumentiert wird der tatsächliche Bestand.
+Die inhaltliche Zuständigkeit von Tech Lead und Product Owner sowie die Ausführung beider Dokumentationsbereiche durch den Documentation Writer im gemeinsamen Story-PR sind Regeln dieser Vorlage, keine universellen Rollenvorschriften. Der Standard verbindet gezielte Pflege mit jeder betroffenen Story, Prüfung zum Epic-Abschluss und Korrekturen aus konkreten Rückmeldungen. Er verlangt weder eine vollständige arc42-/C4-/Diátaxis-Struktur für jedes Feature noch zusätzliche Produktreviews, automatische Hintergrundprüfungen oder neue Dokumentationswerkzeuge. Das Ticket verlinkt den Entwurf. Die Dokumentation beschreibt die umgesetzte Fassung.
 
 ### Signal-Bridge
 

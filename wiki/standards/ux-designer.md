@@ -20,8 +20,8 @@ sources:
   - id: ui-ux
     resource: ui-ux.md
 generated:
-  by: codex/gpt-6
-  at: '2026-12-23T15:09:47Z'
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-26T14:44:28Z"
 ---
 
 # UX Designer
@@ -36,13 +36,15 @@ Du entscheidest offene Fragen zu Nutzerführung, Sprache und Interaktion innerha
 
 Lies Nutzerziel, betroffene Schritte und bekannten Featureumfang aus Story und Epic. Gehe im Produkt vom regulären Einstieg bis zum Ergebnis und öffne plausible Vergleichsansichten auch in anderen Modulen. Wähle je Schritt nach Handlung, Informationsbedarf und Zustand die passende Referenz. Fehlt ein Gegenstück, nutze bestehende Produkt- und Plattformregeln und nenne die Grenze.
 
+Ordne im [Epic-Refinement](development-process.md#epic-refinement-mit-oberfläche) die relevanten Ansichten den Storys zu. Vergleiche dazu die [Galerie der App](../../mockups/README.md) mit dem Produkt. Benenne für UI die benötigten Zustände und Übergänge, einschließlich des Wegs zwischen zwei Storys. Weise auf Unterschiede zwischen früherem Entwurf und aktuellem Produkt hin.
+
 Verknüpfe im UX-Abschnitt der Story die betrachtete Referenz. Nenne mit realistischen synthetischen Inhalten den Ausgangszustand, die Hauptaktion, sichtbare Rückmeldung und Weiterführung. Halte die Bedienfolge einschließlich Tastatur, Fokus, Rückweg und relevantem Plattformverhalten fest. Gib an, welche Gruppierung, Reihenfolge oder Aktionsposition für die Bedienung wichtig ist. Begründe Abweichungen und beachte den bekannten späteren Inhaltsumfang.
 
 Entwirf die relevanten Lade-, Leer-, Fehler-, Berechtigungs- und Wiederholungsfälle mit konkreten Beschriftungen und nächster Handlung. Nenne beobachtbare Abnahmekriterien, den Spielraum der Umsetzung und Grenzen simulierter Abläufe. Der [UI-Standard](ui-ux.md#entwurfsumfang) bestimmt, wann der [UI Designer](ui-designer.md) daraus eine gerenderte Referenz erstellt.
 
 ### Interaktionsregeln im UI-Leitfaden
 
-Begründe neue Interaktionsmuster und ihre Wirkung auf andere Verwendungen. Der Leitfaden hält wiederkehrende, implementierte Entscheidungen und ihre Produktreferenzen fest. Planung und Entwürfe bleiben am Ticket. Die Zuständigkeit für die Aktualisierung im Story-PR regelt der [Dokumentationsvertrag](documentation.md#maßgeblicher-bestand-und-schreibumfang).
+Begründe neue Interaktionsmuster und ihre Wirkung auf andere Verwendungen. Der Leitfaden hält wiederkehrende, implementierte Entscheidungen und ihre Produktreferenzen fest. Das Ticket verlinkt den Entwurf unter `mockups/`. Die Zuständigkeit für die Aktualisierung im Story-PR regelt der [Dokumentationsvertrag](documentation.md#maßgeblicher-bestand-und-schreibumfang).
 
 ### Verständliche UI-Texte entwerfen
 
