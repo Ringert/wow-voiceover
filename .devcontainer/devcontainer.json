@@ -5,6 +5,7 @@
     "context": ".."
   },
   "features": {
+    "./opencode-shared-service": {},
     "ghcr.io/devcontainers/features/docker-in-docker:4.1.0": {
       "moby": false
     }
@@ -15,10 +16,17 @@
   "shutdownAction": "stopContainer",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/wow-voiceover,type=bind",
   "workspaceFolder": "/workspaces/wow-voiceover",
+  "postStartCommand": [
+    "sh",
+    "-c",
+    "/usr/local/bin/project-opencode-service-start /workspaces/wow-voiceover || :"
+  ],
+  "waitFor": "postStartCommand",
   "mounts": [
     "source=wow-voiceover-home-${devcontainerId},target=/home/vscode,type=volume"
   ],
   "containerEnv": {
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
     "CODEX_HOME": "/home/vscode/.codex",
     "GH_CONFIG_DIR": "/home/vscode/.config/gh"
   },
@@ -34,12 +42,16 @@
   "customizations": {
     "vscode": {
       "extensions": [
+        "fedaykindev.openchamber",
         "openai.chatgpt",
         "ms-python.python",
         "ms-python.vscode-pylance",
         "ms-python.debugpy"
       ],
       "settings": {
+        "openchamber.opencodeBinary": "/usr/local/bin/opencode",
+        "openchamber.useSharedOpenCodeService": true,
+        "openchamber.apiUrl": "",
         "files.eol": "\n",
         "terminal.integrated.defaultProfile.linux": "bash",
         "python.defaultInterpreterPath": "/opt/venv/bin/python",

@@ -1,0 +1,6 @@
+{
+  "id": "opencode-shared-service",
+  "version": "1.1.0",
+  "name": "Start the shared OpenCode service",
+  "entrypoint": "/usr/local/bin/project-opencode-container-start"
+}

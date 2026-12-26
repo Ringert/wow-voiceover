@@ -3,3 +3,4 @@
 *.png binary
 *.penpot binary
 mockups/**/README.md text eol=lf
+.devcontainer/opencode-shared-service/** text eol=lf

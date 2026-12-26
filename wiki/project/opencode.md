@@ -20,9 +20,11 @@ sources:
     resource: ../../.codex/config.toml
   - id: workflow
     resource: ../standards/development-process.md
+  - id: openchamber
+    resource: ../../.devcontainer/opencode-shared-service/configure-openchamber.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-26T16:15:38Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
@@ -31,7 +33,11 @@ Beim [Epic-Refinement](../standards/development-process.md#epic-refinement-mit-o
 
 ## Einstieg und Fast Mode
 
-Das Projekt setzt eine separate OpenCode-Installation im `PATH` voraus. Prüfe mit `opencode --version` die verwendete Version. Die Rollen wurden mit OpenCode 2.6.7 geprüft.
+Der [Dev Container](../../.devcontainer/devcontainer.json) liefert OpenCode 2.6.7. OpenChamber und das Terminal verwenden denselben Dienst. Prüfe ihn mit `opencode service status`. Außerhalb des Containers brauchst du eine eigene OpenCode-Installation im `PATH`.
+
+Nach dem Update wähle einmal **Dev Containers: Rebuild Container**. Der Container prüft beim Start die Remote-Einstellungen im vorhandenen Benutzer-Volume. Bei leerer oder fehlender `openchamber.apiUrl` setzt er `openchamber.useSharedOpenCodeService` auf `true` und `openchamber.opencodeBinary` auf `/usr/local/bin/opencode`. Eine eigene API-URL hat Vorrang. Um zum gemeinsamen Dienst zu wechseln, leere die URL in den Remote-Einstellungen und starte den Container neu.
+
+Fehlt OpenChamber, führe im integrierten Containerterminal `code --install-extension fedaykindev.openchamber` aus. War die Erweiterung während einer Änderung bereits geöffnet, wähle nach Abschluss laufender Chats **Developer: Reload Window**.
 
 Öffne das Projekt im Stammverzeichnis und wähle den Orchestrator im Hauptchat. Lade das Projekt nach einer Aktualisierung neu. Prüfe mit `opencode debug agents --standalone`, ob alle zehn [Projektrollen](../../.opencode/agents/) geladen sind. Für [OpenCode mit ChatGPT-Abo](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) muss die Nutzung des Plans beim Verbinden erlaubt sein. Prüfe die Verfügbarkeit für das verbundene Konto in `/models`. Melde fehlende Modelle mit der betroffenen Rolle. Wechsle weder Anbieter noch Abrechnungsart.
 

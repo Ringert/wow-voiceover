@@ -48,7 +48,9 @@ Rebuild the container to use [Penpot](../wiki/standards/penpot.md) with OpenCode
 Docker-in-Docker 4.1.0 requires a privileged dev container. It runs its own
 Docker daemon without mounting the host Docker socket. Only `penpot_open`
 starts the design services. Node 24 and the adapter dependencies are installed
-at build time under `/opt/penpot`. OpenCode itself is provided separately.
+at build time under `/opt/penpot`. The container feature installs OpenCode
+2.6.7. After updating, run **Dev Containers: Rebuild Container** once. OpenChamber
+and the terminal use the same local service. See the [setup guide](../wiki/project/opencode.md).
 The Signal bridge and standalone Codex CLI remain outside this image.
 
 Codex state directory reference:
