@@ -11,11 +11,10 @@ export function epicPolicy(repo, value) {
     value?.repo !== repo ||
     !["owner", "ralph"].includes(value.merge) ||
     !["required", "continue"].includes(value.feedback) ||
-    !["app", "ssh"].includes(value.git) ||
-    (value.merge === "ralph" && value.git !== "ssh")
+    value.git !== "app"
   ) {
     throw new Error(
-      "epicPolicy für das eigene Repo mit Git-Zugang, Merge und Testfreigabe einrichten. Für den Ralph-Merge einen getrennten SSH-Coding-Zugang verwenden.",
+      'Im Setup die Projekt-App (git: "app"), Merge und Testfreigabe für dieses Repo einrichten. Bestehende Läufe vor einer Umstellung prüfen.',
     );
   }
 
@@ -130,7 +129,9 @@ export function requireBranchProtection(branch, protection) {
   }
 }
 
-async function checkOwnerRule(gh, root, branch, updates, config) {
+async function checkOwnerRule(readRuleset, branch, updates, config) {
+  // Select the same owner rule if GitHub changes the order of the list.
+  updates.sort((a, b) => a.ruleset_id - b.ruleset_id);
   for (const rule of updates) {
     if (
       rule.ruleset_source_type !== "Repository" ||
@@ -138,7 +139,7 @@ async function checkOwnerRule(gh, root, branch, updates, config) {
     ) {
       continue;
     }
-    const data = await gh(`${root}/rulesets/${rule.ruleset_id}`);
+    const data = await readRuleset(rule.ruleset_id);
     const actors = data.bypass_actors;
     // GitHub hides bypass_actors from read-only administrators. In that case
     // match the owner-reviewed version, never ask the app for admin write.
@@ -166,6 +167,35 @@ async function checkOwnerRule(gh, root, branch, updates, config) {
   throw new Error(
     `${branch}: aktives Updates-Ruleset und alleinige PR-Ausnahme des Inhabers prüfen.`,
   );
+}
+
+// The list of active branch rules omits the app's bypass permission and
+// the ruleset revision. The repository endpoint also covers inherited rules.
+async function checkRulesets(readRuleset, rules, appId) {
+  for (const rule of rules) {
+    const data = await readRuleset(rule.ruleset_id);
+    if (
+      data?.id !== rule.ruleset_id ||
+      data.target !== "branch" ||
+      data.enforcement !== "active" ||
+      !["Repository", "Organization"].includes(data.source_type) ||
+      data.source_type !== rule.ruleset_source_type ||
+      !data.source ||
+      data.source !== rule.ruleset_source ||
+      typeof data.updated_at !== "string" ||
+      !Number.isFinite(Date.parse(data.updated_at)) ||
+      data.current_user_can_bypass !== "never" ||
+      data.bypass_actors?.some(
+        (actor) =>
+          actor.actor_type === "Integration" && actor.actor_id === appId,
+      ) ||
+      !data.rules?.some((entry) => entry.type === rule.type)
+    ) {
+      throw new Error(
+        "Aktive Branch-Rulesets, Version und fehlende Ausnahmerechte der Projekt-App prüfen.",
+      );
+    }
+  }
 }
 
 // Rulesets are additive to classic branch protection. Other required
@@ -219,10 +249,26 @@ function effectiveChecks(classic, rules) {
   return Array.from(checks, ([context, app_id]) => ({ context, app_id }));
 }
 
+// GitHub lists applied rules, checks and actors in no guaranteed order.
+// Keep their full settings in memory for comparison during this attempt.
+function protectionState(value) {
+  if (Array.isArray(value)) {
+    return new Set(value.map(protectionState));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, protectionState(item)]),
+    );
+  }
+
+  return value;
+}
+
 export async function checkBranchPolicy(gh, root, config, devProtection) {
   if (
     !config.restricted ||
-    (config.policy.git === "app" && config.contents !== "write")
+    config.policy.git !== "app" ||
+    config.contents !== "write"
   ) {
     throw new Error(
       "App-Profil erneut prüfen. Administration und Checks nur lesend, keine Schreibrechte für Actions oder Workflows und Contents: write für HTTPS-Pushes.",
@@ -234,6 +280,18 @@ export async function checkBranchPolicy(gh, root, config, devProtection) {
 
   if (!branches.some((entry) => entry.name === "dev")) {
     throw new Error("Unvollständige GitHub-Branchliste. dev fehlt.");
+  }
+
+  const applied = {};
+  // Share one detail read per ID across branches, never across preflights.
+  const details = {};
+
+  async function readRuleset(id) {
+    if (!Number.isSafeInteger(id) || id < 1) {
+      throw new Error("Branch-Regel ohne gültige Ruleset-ID.");
+    }
+
+    return (details[id] ??= await gh(`${root}/rulesets/${id}`));
   }
 
   let requiredChecks;
@@ -255,9 +313,13 @@ export async function checkBranchPolicy(gh, root, config, devProtection) {
       },
     );
 
+    applied[branch] = { protection, rules };
+    if (config.policy.merge === "ralph") {
+      await checkRulesets(readRuleset, rules, config.appId);
+    }
     const updates = rules.filter((entry) => entry.type === "update");
     if (branch !== "dev" || config.policy.merge === "owner") {
-      await checkOwnerRule(gh, root, branch, updates, config);
+      await checkOwnerRule(readRuleset, branch, updates, config);
       continue;
     }
     const checks = protection.required_status_checks;
@@ -265,8 +327,6 @@ export async function checkBranchPolicy(gh, root, config, devProtection) {
     const required = effectiveChecks(checks, rules);
     if (
       config.isolated !== true ||
-      config.policy.git !== "ssh" ||
-      config.contents !== "write" ||
       config.actions !== "read" ||
       config.checks !== "read" ||
       !protection.required_conversation_resolution?.enabled ||
@@ -307,5 +367,8 @@ export async function checkBranchPolicy(gh, root, config, devProtection) {
     requiredChecks = required;
   }
 
-  return requiredChecks;
+  return {
+    checks: requiredChecks,
+    protection: protectionState({ applied, details }),
+  };
 }

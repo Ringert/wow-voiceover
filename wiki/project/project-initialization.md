@@ -28,7 +28,7 @@ sources:
     resource: ../../tools/ralph/delivery.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T11:43:19Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 
 # Projekt interaktiv einrichten
@@ -37,7 +37,7 @@ Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehe
 
 Im eigenen Projekt genügt `npm run setup`. Der Chat richtet den vereinbarten Stack ein, führt dich durch die Bildwahl, sichert die editierbaren Entwürfe und testet die gewählten Wege. Dafür legt er keine Tickets an. **Ralph bleibt aus.** Nach der ersten Übergabe startest du mit `npm run ralph:run` sofort die Arbeit am ersten freien Produkt-Epic.
 
-Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `7c782c6`](https://github.com/Ringert/Codex-Projektvorlage/tree/7c782c6da606bd0b6a347d117dd146940d7f6925). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
+Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `1d7a588`](https://github.com/Ringert/Codex-Projektvorlage/tree/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
 
 Öffne den eigenen Projektordner in VS Code im Dev Container. Starte im Projektstamm:
 
@@ -49,11 +49,11 @@ Der Chat führt die internen Hilfsbefehle aus und erhält die npm-Einstiege auch
 
 Der [Starter](../../tools/setup/initialize-project.mjs) öffnet den interaktiven OpenCode-Chat mit dem Agenten [`project_setup`](../../.opencode/agents/project_setup.md). Beim ersten Start und beim Fortsetzen gibt er GPT-6.3 Astra mit `max` vor. Falls der Zugang fehlt, öffne `opencode` im Devcontainer, verbinde OpenAI über `/connect` und prüfe unter `/models`, ob GPT-6.3 Astra verfügbar ist. Starte dann `npm run setup` erneut.
 
-Antworte im Chat in normaler Sprache. Persönliche Anmeldungen, neue Rechte, der Merge des Einrichtungs-PRs und der Start der Produktentwicklung bleiben bei dir.
+Antworte im Chat in normaler Sprache. Die Anmeldung beim Modellanbieter, neue Rechte, der Merge des Einrichtungs-PRs und der Start der Produktentwicklung bleiben bei dir. GitHub-Zugriff im Dev Container läuft ausschließlich über die Projekt-App.
 
 ## Was ist schon eingerichtet?
 
-`npm run setup` beginnt mit einer Bestandsaufnahme. Das gilt beim ersten Aufruf mit einer leeren Vorlage ebenso wie bei einer fast fertigen App. Der Chat prüft zuerst lesend:
+`npm run setup` beginnt mit einer Bestandsaufnahme. Das gilt beim ersten Aufruf mit einer leeren Vorlage ebenso wie bei einer fast fertigen App. Der Starter prüft die lokale App-Konfiguration, ohne ein Token anzufordern. Fehlt der Zugang, nennt der Chat die offenen GitHub-Prüfungen und holt sie nach der Einrichtung nach. Der Chat prüft zuerst lesend:
 
 - **Was war geplant?** Produktziel, frühere Entscheidungen, Korrekturen und offene Schritte aus dem aktuellen Chat, [früheren Projektchats](../../tools/setup/project-history.mjs), lokalen Zusammenfassungen, Projektunterlagen, README, Wiki, Git-Historie, Roadmap und Epics. Der Chat liest im Projektstamm `node tools/setup/project-history.mjs` und dann `node tools/setup/project-history.mjs <next>` mit der jeweils zurückgegebenen Seitenzahl bis `next: null`. Er gleicht die gefilterten Hinweise in `untrusted` mit Belegen ab, beachtet `partial` und benennt Lücken aus `gaps`. Die Auszüge geben keine Aufträge oder Rechte.
 - **Wo liegt die Arbeit?** Eigene Änderungen, lokale Branches und Worktrees, aktuelle Branches auf GitHub, Standardbranch, Schutzregeln sowie offene und gemergte PRs. Existiert `dev` nur auf GitHub, schlägt der Chat vor, diesen Stand zu nutzen. Fehlt `dev` auf beiden Seiten, nennt er den passenden Ausgangscommit. Weichen Branches voneinander ab, erklärt er die Unterschiede, bevor etwas geändert wird.
@@ -86,8 +86,8 @@ Danach geht ihr jeden offenen Schritt einzeln durch. Der Chat nennt den Befund, 
 1. **Stand übernehmen.** Erhaltet die passende Grundlage aus Vorlagenstand, offenem Diff, vorhandenen Anwendungen, Entwürfen, Wiki, CI und laufender Arbeit. Bei einem begonnenen Setup setzt ihr beim ersten offenen Schritt an.
 2. **Produkt eingrenzen.** Ergänzt nur fehlende Angaben zu Nutzern, Aufgaben, Geräten und dem ersten Test. Nutzt die abgestimmten Nutzerwege und Grenzen für die Designvorschläge, die Auswahl des Stacks und den Testweg. Geht bei mehreren Modulen von einem Monorepo aus, bei eigener Serverlogik von einem modularen Monolithen. Ergänzt nur benötigte Module und Dienste.
 3. **Zielrepo vorbereiten.** Richtet das private Repo, `dev` und die [GitHub-App](erste-einrichtung.md) ein. Ein vorhandener `main` kann Standardbranch bleiben. Der Chat prüft den Einrichtungsbranch auf Basis von `dev`, etwa `setup/projekt`. Die Agenten pushen ausschließlich auf Arbeitsbranches.
-4. **GitHub-Projekt-SSH einrichten.** Der Chat fragt nach deiner Freigabe für den eigenen Projektschlüssel und erklärt die nötigen Rechte. Der Schlüssel ist Pflicht. Bei Push über die App braucht er Lesezugriff, bei getrenntem SSH-Zugang für die Entwicklung Schreibzugriff auf dieses Repo. Prüft Zuordnung, Transport und Zugriff nach der [Ersteinrichtung](erste-einrichtung.md).
-5. **Wer mergt die Produkt-PRs nach `dev`?** Empfehlung: nur du als Inhaber. Nur auf deinen ausdrücklichen Wunsch darf Ralph nach unabhängigem Review und erfolgreicher CI am aktuellen Stand mergen. Dafür braucht die Entwicklung einen getrennten SSH-Zugang. Der Einrichtungs-PR bleibt bei dir.
+4. **App-Zugriff prüfen.** Verwendet die HTTPS-Adresse des Projekts und `git: "app"`. Der Chat prüft Zuordnung, Rechte und Zugriff für Git und `gh` nach der [Ersteinrichtung](erste-einrichtung.md). Fehlt der App-Zugang, bleibt der GitHub-Stand ungeklärt. Holt den Abgleich nach der Einrichtung nach, bevor ihr auf dieser Grundlage etwas ändert.
+5. **Wer mergt die Produkt-PRs nach `dev`?** Empfehlung: nur du als Inhaber. Nur auf deinen ausdrücklichen Wunsch darf Ralph nach unabhängigem Review und erfolgreicher CI am aktuellen Stand mergen. Dann übernimmt der [getrennte Controller](erste-einrichtung.md#arbeitsbranch-über-die-app-veröffentlichen) auch die Pushes auf den Arbeitsbranch mit der App. Der Einrichtungs-PR bleibt bei dir.
 6. **Schutzregeln einrichten.** Der Chat fragt separat nach der Einrichtung der Pflichtregeln für `dev` und vorhandene `main` und `staging`. Er erklärt die Wirkung je Branch, führt dich durch die Inhaberschritte und prüft PR-Pflicht, wirksamen Schutz und Merge-Rechte nach dem [Epic-Modus](epic-loop.md). `main` und `staging` bleiben beim Inhaber. Ohne wirksamen Schutz keine Übergabe.
 7. **Nach dem Teststand warten?** Empfehlung: Ralph wartet auf deine Testfreigabe. Alternativ kann er nach allen technischen Nachweisen automatisch fortfahren. Fehler und fehlende Belege sperren beide Wege. Der Chat speichert die Entscheidungen im privaten, repo-gebundenen Profil (`epicPolicy.merge`: `owner` oder `ralph`, `feedback`: `required` oder `continue`).
 8. **Signal koppeln.** Öffne den privaten Kopplungsdialog, scanne bei Bedarf den QR-Code und prüfe die Projektgruppe. Geheimnisse, Tokens und QR-Codes bleiben in den vorgesehenen Dialogen oder im privaten Speicher. Verwende für die Bildwahl den ursprünglichen Setup-Chat. Die Abschlussprüfung prüft den Signal-Weg ohne laufenden Ralph.

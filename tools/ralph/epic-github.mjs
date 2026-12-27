@@ -1,9 +1,8 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { join, relative } from "node:path";
-import { promisify } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 import { evaluateReviewGate } from "./review-gate.mjs";
-import { excludedFromEpicQueue } from "./epic-state.mjs";
+import { epicProfile, excludedFromEpicQueue } from "./epic-state.mjs";
 import { checkBranchPolicy, policyId } from "./epic-policy.mjs";
 import {
   checkIntegratedPull,
@@ -11,6 +10,8 @@ import {
   reviewDescription,
 } from "./epic-merge.mjs";
 import { controllerProfile, controllerRequest } from "./controller-link.mjs";
+import { checkGitAccess } from "./git-access.mjs";
+import { workspaceApp } from "./workspace-app.mjs";
 import { replyToReview } from "./review-reply.mjs";
 import {
   acceptanceText,
@@ -110,6 +111,7 @@ export function createEpicGitHub({
   execute = exec,
   trustedProvider,
   request = controllerRequest,
+  workspace = workspaceApp,
 }) {
   const checkout = realpathSync(directory);
   const automatic = config.policy?.merge === "ralph";
@@ -122,25 +124,6 @@ export function createEpicGitHub({
     );
   }
   const remote = automatic && !trustedProvider;
-  const script = automatic ? null : realpathSync(config.appTokenCommand);
-  const local = script && relative(checkout, script);
-  if (script && !local.startsWith("../")) {
-    if (script !== join(checkout, ".secrets", "ralph-github-app-token")) {
-      throw new Error(
-        "App-Zugang muss im privaten Projektordner .secrets oder außerhalb des Checkouts liegen.",
-      );
-    }
-    try {
-      execFileSync("git", ["-C", checkout, "check-ignore", "-q", "--", local], {
-        stdio: "ignore",
-        timeout: 5000,
-      });
-    } catch {
-      throw new Error(
-        "Der App-Helfer in .secrets muss von Git ignoriert werden.",
-      );
-    }
-  }
   const root = "repos/" + repo;
   const context = "ralph/epic-review";
   const policyMarker =
@@ -156,16 +139,22 @@ export function createEpicGitHub({
     request(repo, action, { number: pr.number, head: pr.head.sha }, current);
 
   async function token() {
-    if (automatic) {
-      return remote ? request(repo, "workspace") : trustedProvider();
+    if (trustedProvider) {
+      return trustedProvider();
+    }
+    // Even the first API call must use the same binding as Git and gh.
+    // A previous appTokenCommand is profile data, never a command to run.
+    const binding = workspace();
+    if (
+      binding.repo !== repo ||
+      binding.checkout !== checkout ||
+      !isDeepStrictEqual(binding.profile, epicProfile(config)) ||
+      !isDeepStrictEqual(binding.policy, config.policy ?? null)
+    ) {
+      throw new AppAccessError("Projekt-App und Übergabe erneut prüfen.");
     }
 
-    return (
-      await execute(script, [repo], {
-        timeout: 15000,
-        maxBuffer: 4096,
-      })
-    ).stdout;
+    return binding.token();
   }
 
   async function app() {
@@ -192,13 +181,21 @@ export function createEpicGitHub({
         "Der Projekt-App-Zugang ist nur für die GitHub-API vorgesehen.",
       );
     }
+    const binary =
+      process.env.GH_CONFIG_DIR === "/etc/ralph-gh" ? "/usr/bin/gh" : name;
 
-    return execute(name, args, {
+    return execute(binary, args, {
       encoding: "utf8",
       timeout: 30000,
       maxBuffer: 24 * 1024 * 1024,
       ...options,
-      env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_TOKEN: await app() },
+      env: {
+        HOME: process.env.HOME,
+        PATH: process.env.PATH,
+        GH_CONFIG_DIR: "/etc/ralph-gh",
+        GH_PROMPT_DISABLED: "1",
+        GH_TOKEN: await app(),
+      },
     });
   }
 
@@ -692,7 +689,7 @@ export function createEpicGitHub({
         );
       }
       if (config.policy) {
-        const checks = await checkBranchPolicy(
+        const { checks, protection } = await checkBranchPolicy(
           gh,
           root,
           config,
@@ -700,9 +697,7 @@ export function createEpicGitHub({
         );
 
         if (access) {
-          const { checkGitAccess } = await import("../setup/github-ssh.mjs");
-
-          await checkGitAccess({ checkout, repo, config, gh });
+          checkGitAccess({ checkout, repo, config, dev: dev.commit.sha });
         }
         if (automatic) {
           const bot = await gh(`users/${encodeURIComponent(config.appLogin)}`);
@@ -735,6 +730,7 @@ export function createEpicGitHub({
           integration = {
             dev: dev.commit.sha,
             checks,
+            protection,
             policy: config.policy,
             method,
           };
@@ -979,6 +975,23 @@ export function createEpicGitHub({
       }
 
       return { state: "ready", requested: false };
+    },
+    async recheckMerge(pr) {
+      const expected = integration;
+      if (!trustedProvider || !expected) {
+        throw new Error("Geprüfte Controller-Konfiguration fehlt.");
+      }
+      await this.preflight();
+      if (
+        expected.dev !== integration.dev ||
+        expected.method !== integration.method ||
+        !isDeepStrictEqual(expected.protection, integration.protection)
+      ) {
+        return false;
+      }
+      await this.checkControllerFiles(pr);
+
+      return true;
     },
     async merge(item, pr, state, stillCurrent) {
       if (

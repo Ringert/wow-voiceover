@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 import { createHash, randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { repositoryFromRemote } from "../story-link/github.mjs";
 import { tick } from "./engine.mjs";
 import { epicProfile } from "./epic-state.mjs";
-import { checkPolicy, deliveryCategories, epicPolicy } from "./epic-policy.mjs";
+import { checkPolicy, epicPolicy } from "./epic-policy.mjs";
+import { git, locate, readConfig } from "./project-profile.mjs";
 import { recordDiagnosis } from "./epic-diagnosis.mjs";
 import { createEpicGitHub, epicBranch } from "./epic-github.mjs";
 import { branchPolicy, recoverRemote } from "./remote-recovery.mjs";
@@ -22,20 +22,11 @@ import {
   stageRalphRestart,
 } from "./restart-recovery.mjs";
 
-export { supervise };
+export { locate, readConfig, supervise };
 
 const filename = fileURLToPath(import.meta.url);
 const usage =
   "ralph run | arm <GitHub URL> --signal [--setup] | start <GitHub URL> [--goal <product goal>] [--signal] | status | pause | resume | stop | epic-check | epic-feedback-input <number> --session <id> --operation <key> | adopt-checkout | abort-checkout-move | claim | wait | progress | report";
-
-function git(cwd, ...args) {
-  return execFileSync("git", args, {
-    cwd,
-    encoding: "utf8",
-    timeout: 60000,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
 
 // Recover old Epic branches without changing the open checkout midway.
 function syncRecoveredEpic(
@@ -131,63 +122,6 @@ function syncRecoveredEpic(
     commit,
     candidate === branchRef ? epicHead : "0".repeat(40),
   );
-}
-
-export function locate(cwd, env = process.env) {
-  const checkout = realpathSync(git(cwd, "rev-parse", "--show-toplevel"));
-  const repo = repositoryFromRemote(
-    git(checkout, "remote", "get-url", "origin"),
-  ).toLowerCase();
-
-  if (repo.split("/").some((part) => part === "." || part === "..")) {
-    throw new Error("Invalid GitHub repository path.");
-  }
-  const previous = join(homedir(), ".local", "state", "ralph");
-  const base =
-    env.RALPH_STATE_DIR ||
-    join(env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "ralph");
-
-  if (!isAbsolute(base)) {
-    throw new Error("Ralph state requires an absolute directory.");
-  }
-  const directory = join(base, repo);
-  const pathFromCheckout = relative(checkout, directory);
-  const inProject =
-    !pathFromCheckout ||
-    (!pathFromCheckout.startsWith("../") && pathFromCheckout !== "..");
-
-  const projectBase = join(checkout, ".local", "ralph");
-  if (inProject && resolve(base) !== projectBase) {
-    throw new Error(
-      "Project Ralph state must use the ignored .local/ralph directory.",
-    );
-  }
-  if (inProject) {
-    for (const dir of [
-      join(checkout, ".local"),
-      projectBase,
-      join(projectBase, repo.split("/")[0]),
-      directory,
-    ]) {
-      if (existsSync(dir) && realpathSync(dir) !== dir) {
-        throw new Error("Ralph project state must not follow symlinks.");
-      }
-    }
-    git(
-      checkout,
-      "check-ignore",
-      "-q",
-      "--",
-      relative(checkout, join(directory, "journal.sqlite")),
-    );
-    if (existsSync(join(previous, repo, "journal.sqlite"))) {
-      throw new Error(
-        "Bestehendes Ralph-Journal im Container-Home gefunden. Nicht neu starten; zuerst den alten Lauf migrieren.",
-      );
-    }
-  }
-
-  return { repo, checkout, directory, worktree: join(directory, "worktree") };
 }
 
 // Check the same baseline at handoff and again when the owner starts Ralph.
@@ -627,37 +561,6 @@ export async function moveCheckout(
     endWorker?.();
     endSupervisor();
   }
-}
-
-function readConfig(directory) {
-  const path = join(directory, "config.json");
-  const value = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("config.json must contain an object.");
-  }
-
-  const generated = join(directory, "app-profile.json");
-  if (existsSync(generated)) {
-    const app = epicProfile(JSON.parse(readFileSync(generated, "utf8")));
-    if (!app) {
-      throw new Error(
-        "App-Profil fehlt oder ist ungültig. Ralph-Setup erneut ausführen.",
-      );
-    }
-    value.epicFlow = { ...value.epicFlow, ...app };
-  }
-  // Hash and use the same order at setup, start and each subsequent tick.
-  // Keep the file and all order-sensitive fields (such as argv) untouched.
-  if (value.epicFlow && value.epicPolicy) {
-    for (const kind of deliveryCategories) {
-      const choices = value.epicPolicy[kind];
-      if (Array.isArray(choices)) {
-        choices.sort();
-      }
-    }
-  }
-
-  return value;
 }
 
 async function integrations(info, config, { githubOnly = false } = {}) {

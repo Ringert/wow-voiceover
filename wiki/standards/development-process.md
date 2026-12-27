@@ -18,7 +18,7 @@ sources:
   resource: penpot.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 # Entwicklungsprozess und Rollen
 
@@ -59,7 +59,7 @@ Die Rollenprofile für [Codex](../../.codex/agents/) und [OpenCode](../../.openc
 
 ## Grunddesign im Projektsetup
 
-Der [Setup-Chat](../project/project-initialization.md) führt von der Vorlagenübernahme bis zum geprüften, startbaren Grundstand auf `dev`. Er koordiniert Projekt-SSH, GitHub-Schutz, die getrennten Entscheidungen über Merge und Testfreigabe, Signal, [Grunddesign](grunddesign.md), Stack, Entwicklungsumgebung und gewählte Beta-Builds, Beta-Releases und Deployments. Bei neuen Oberflächen wartet die Stack-Implementierung auf die ausdrückliche Bildauswahl, die vollständige bearbeitbare Vorlage, den fachlichen Abgleich und die unabhängige Designfreigabe. Der Einrichtungs-PR durchläuft das unabhängige Code Review und bei UI die visuelle Prüfung. Dafür gibt es keine neuen Einrichtungs- oder Testtickets. Ralph bleibt aus. Der Nutzer startet nach der Übergabe mit `npm run ralph:run` das erste fachliche Epic.
+Der [Setup-Chat](../project/project-initialization.md) führt von der Vorlagenübernahme bis zum geprüften, startbaren Grundstand auf `dev`. Er koordiniert die Projekt-App als einzigen GitHub-Zugang im Dev Container, GitHub-Schutz, die getrennten Entscheidungen über Merge und Testfreigabe, Signal, [Grunddesign](grunddesign.md), Stack, Entwicklungsumgebung und gewählte Beta-Builds, Beta-Releases und Deployments. Bei neuen Oberflächen wartet die Stack-Implementierung auf die ausdrückliche Bildauswahl, die vollständige bearbeitbare Vorlage, den fachlichen Abgleich und die unabhängige Designfreigabe. Der Einrichtungs-PR durchläuft das unabhängige Code Review und bei UI die visuelle Prüfung. Dafür gibt es keine neuen Einrichtungs- oder Testtickets. Ralph bleibt aus. Der Nutzer startet nach der Übergabe mit `npm run ralph:run` das erste fachliche Epic.
 
 Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
 

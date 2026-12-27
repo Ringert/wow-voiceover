@@ -7,15 +7,21 @@ import { isDeepStrictEqual } from "node:util";
 import { epicProfile } from "./epic-state.mjs";
 import { policyId } from "./epic-policy.mjs";
 
-function validResult(action, result, acknowledged) {
+function validResult(action, result, acknowledged, head) {
   switch (action) {
     case "profile":
       return (
         epicProfile(result)?.isolated === true &&
+        result.mergeRecheck === 1 &&
+        result.appPush === 1 &&
+        typeof result.setupOnly === "boolean" &&
         /^[a-f0-9]{64}$/.test(result.policyId)
       );
     case "workspace":
       return typeof result === "string" && /^[\x21-\x7e]+$/.test(result);
+    case "push":
+    case "setup-push":
+      return typeof head === "string" && result === head;
     case "seed":
       return isDeepStrictEqual(result, {
         context: "ralph/epic-review",
@@ -41,7 +47,7 @@ function validResult(action, result, acknowledged) {
 // The SSH endpoint accepts a single operation through a forced command. It
 // has neither a shell nor access to the developer's checkout. A merge waits
 // for one final, live acknowledgement from the foreground worker.
-export async function controllerRequest(repo, action, pull, current) {
+export async function controllerRequest(repo, action, pull, current, pack) {
   if (!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_-][a-z0-9_.-]*$/.test(repo)) {
     throw new Error("Unbekanntes Controller-Projekt.");
   }
@@ -59,6 +65,15 @@ export async function controllerRequest(repo, action, pull, current) {
     );
   }
   const { body: reply, ...fields } = pull ?? {};
+  const upload = action === "push" || action === "setup-push";
+  if (upload !== Buffer.isBuffer(pack)) {
+    throw new Error("Unvollständiger Controller-Auftrag.");
+  }
+  // Legacy controllers reject unknown fields before asking for permission.
+  // Require the new guard on each merge, even after a successful bootstrap.
+  if (action === "merge") {
+    fields.mergeRecheck = 1;
+  }
   const body = Buffer.from(
     JSON.stringify({ repo, action, ...fields }),
   ).toString("base64url");
@@ -90,7 +105,7 @@ export async function controllerRequest(repo, action, pull, current) {
     ],
     {
       cwd: "/",
-      timeout: 95000,
+      timeout: upload ? 300000 : 95000,
       stdio: ["pipe", "pipe", "ignore"],
     },
   );
@@ -103,6 +118,8 @@ export async function controllerRequest(repo, action, pull, current) {
   child.stdin.on("error", () => {});
   if (action === "reply") {
     child.stdin.end(JSON.stringify({ body: reply }));
+  } else if (upload) {
+    child.stdin.end(pack);
   }
   const replies = createInterface({ input: child.stdout });
   let acknowledged = false;
@@ -114,12 +131,10 @@ export async function controllerRequest(repo, action, pull, current) {
       }
       const message = JSON.parse(line);
       if (message?.confirm === true) {
-        if (
-          action !== "merge" ||
-          acknowledged ||
-          !current ||
-          !(await current())
-        ) {
+        if (action !== "merge" || acknowledged) {
+          throw new Error();
+        }
+        if (!current || !(await current())) {
           child.stdin.end("stop\n");
 
           return "waiting";
@@ -135,7 +150,7 @@ export async function controllerRequest(repo, action, pull, current) {
       !response ||
       response.action !== action ||
       response.repo !== repo ||
-      !validResult(action, response.result, acknowledged)
+      !validResult(action, response.result, acknowledged, fields.head)
     ) {
       throw new Error();
     }
@@ -151,12 +166,7 @@ export async function controllerRequest(repo, action, pull, current) {
   }
 }
 
-export async function controllerProfile(
-  checkout,
-  repo,
-  expected,
-  policy = expected?.policy,
-) {
+export function requireIsolated(checkout) {
   for (const file of [
     "ralph-github-app.pem",
     "ralph-github-app.json",
@@ -164,14 +174,24 @@ export async function controllerProfile(
   ]) {
     if (existsSync(join(checkout, ".secrets", file))) {
       throw new Error(
-        "Der automatische Merge erfordert einen getrennten Controller. App-Zugang im Coding-Container entfernen und alte Zugänge widerrufen.",
+        "Der automatische Merge erfordert einen getrennten Controller. Lokale App-Schlüssel und frühere Schreibzugänge beim Inhaber prüfen.",
       );
     }
   }
+}
+
+export async function controllerProfile(
+  checkout,
+  repo,
+  expected,
+  policy = expected?.policy,
+) {
+  requireIsolated(checkout);
   const result = await controllerRequest(repo, "profile");
   const profile = epicProfile(result);
   if (
     !policy ||
+    (expected && result.setupOnly) ||
     result.policyId !== policyId(policy) ||
     !profile?.isolated ||
     (expected && !isDeepStrictEqual(epicProfile(expected), profile))

@@ -24,7 +24,7 @@ sources:
     resource: ../../tools/ralph/foreground.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T11:43:19Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 
 # Ralph: Epic → Review → Beta → Testfreigabe
@@ -46,14 +46,14 @@ Klassische Läufe und Journale im Home-Volume bleiben im bisherigen Worktree. `a
 ## Einmal vorbereiten
 
 1. Öffne den Linux-Dev-Container mit dem vorhandenen Home-Volume. Melde OpenCode über `/connect` an. Ralph verwendet Node 24 und benötigt keine Paketinstallation unter `tools/`. Für den Betrieb müssen Host und Container laufen.
-2. Folge mit dem Chat der [Ersteinrichtung](erste-einrichtung.md): eigener Projektschlüssel nach Inhaberfreigabe, Projekt-App, Schutzregeln und bei Bedarf getrennter Controller. Kopple Signal über den privaten Dialog vor der [Bildwahl](../standards/grunddesign.md). Die Gruppe dient später der Kommunikation mit Ralph.
+2. Folge mit dem Chat der [Ersteinrichtung](erste-einrichtung.md): Projekt-App, Schutzregeln und bei Bedarf getrennter Controller. Kopple Signal über den privaten Dialog vor der [Bildwahl](../standards/grunddesign.md). Die Gruppe dient später der Kommunikation mit Ralph.
 3. Vereinbare mit dem PO das erste testbare Produktziel. Ralph wählt offene, freie Top-Level-Epics mit `type:epic` nach nativen GitHub-Abhängigkeiten und [Priorität](ralph.md#tickets-und-prioritäten-steuern). Als Autor kommen Nutzer mit Schreibrecht und die Projekt-App infrage. Für die Übergabe braucht das Epic Titel, Beschreibung und einen offenen Milestone. Prüft Zuweisungen, verknüpfte Branches und PRs. Offene Voraussetzungen, `Draft`, `release:manual`, `execution:manual` oder `<!-- ralph:manual -->` als erste Textzeile schließen ein Epic aus. Ein Bereitschaftslabel ist dafür nicht nötig.
 
 ## Testweg wählen
 
 Der Chat speichert die Entscheidungen in `.local/ralph/owner/repo/config.json` (privat, 600). `repo` muss zum kleingeschriebenen `origin` passen. Das erzeugte `app-profile.json` bleibt separat. Entscheide unabhängig, **wer mergt** und **ob Ralph nach dem Teststand wartet**.
 
-**Empfehlung: Inhaber mergt, testet lokal und gibt den Build frei.** Git pusht über HTTPS mit der Projekt-App. Der SSH-Deploy-Key ist nur lesbar. Für getrennten SSH-Schreibzugriff im Inhaberprofil ändere bei der Einrichtung `git` auf `ssh` und verwende den passenden [Git-Zugang](erste-einrichtung.md#1-repo-und-branches).
+**Empfehlung: Inhaber mergt, testet lokal und gibt den Build frei.** Git und `gh` verwenden im Dev Container ausschließlich die [Projekt-App über HTTPS](erste-einrichtung.md#1-repo-und-branches). Im Inhaberprofil darf sie auf Arbeitsbranches pushen. Die Schutzregeln sichern die Integration.
 
 ```json
 {
@@ -73,14 +73,14 @@ Der Chat speichert die Entscheidungen in `.local/ralph/owner/repo/config.json` (
 
 Ralph führt die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem eigenen Checkout der integrierten `dev`-Revision aus. Signal nennt die Buildkennung `dev-` mit den ersten zwölf Zeichen der SHA, den Pfad und die Startanleitung. Der Prüfstand ist kein dauerhaft laufender Server.
 
-**Beispiel: automatischer Merge nach `dev` und automatische Fortsetzung mit drei Testzielen.** Dafür braucht ihr den getrennten Controller, SSH-Schreibzugriff für Arbeitsbranches und den ausführbaren [externen Adapter](setup-infrastructure.md#beispiel-für-den-privaten-adapter).
+**Beispiel: automatischer Merge nach `dev` und automatische Fortsetzung mit drei Testzielen.** Dafür braucht ihr den [getrennten Controller für Push und Merge](erste-einrichtung.md#arbeitsbranch-über-die-app-veröffentlichen) und den ausführbaren [externen Adapter](setup-infrastructure.md#beispiel-für-den-privaten-adapter). Der Epic-Chat veröffentlicht seinen Stand mit `node tools/ralph/push-branch.mjs`. Nur der Controller erhält Schreibrechte für Git.
 
 ```json
 {
   "signal": true,
   "epicPolicy": {
     "repo": "owner/repo",
-    "git": "ssh",
+    "git": "app",
     "merge": "ralph",
     "feedback": "continue",
     "builds": ["android"],
@@ -125,7 +125,7 @@ Ohne App-Profil und ohne `epicFlow` gilt der [bisherige Ablauf auf `main`](ralph
 Ralph öffnet vom Feature-Branch einen gemeinsamen PR für das Epic nach `dev`. Kein Direktpush und kein Story-Linker für Story-PRs nach `main`. Das unabhängige Review gilt für den aktuellen Head. Sammle Änderungswünsche in GitHub und sende **Request changes**. Nach Änderungen wird der neue Head erneut geprüft.
 
 - **`merge: "owner"`:** Ralph meldet den geprüften PR per Signal und wartet. Nur der konfigurierte Inhaber mergt in GitHub. Eine zusätzlich vorgeschriebene Freigabe bleibt erforderlich.
-- **`merge: "ralph"`:** Der Controller liest das `APPROVED`-Review des getrennten Bots für genau diesen Head. Offene Einwände oder ungeklärte Threads sperren den Merge. Die Projekt-App setzt den Status `ralph/epic-review`. Der Controller prüft diesen Status, alle unabhängigen Pflichtchecks, den aktuellen Basisbranch, die Mergefähigkeit und die laufende Freigabe erneut. Erst dann darf die PR-App den exakten Head über GitHub nach `dev` mergen. Änderungen etwa an `.github/`, `.devcontainer/`, `.opencode/` oder `tools/ralph/` brauchen separate Pflege. [Prüfungen im Controller](../../tools/ralph/epic-github.mjs)
+- **`merge: "ralph"`:** Der Controller verlangt ein `APPROVED` des getrennten Review-Bots für genau diesen Head. Die Projekt-App setzt den Status `ralph/epic-review`. Sobald der laufende Ralph-Prozess den Merge freigibt, prüft der Controller Branchschutz, Dateiliste und Epic erneut. Ändert sich eine wirksame Schutzregel, etwa die Signaturpflicht, braucht es einen neuen Prüflauf. Unmittelbar vor dem Merge liest er den PR, den App-Status, alle Pflichtchecks und die Reviews noch einmal von GitHub. Eine zurückgezogene Freigabe, offene Einwände, ungeklärte Threads oder ein übersprungener Pflichtcheck sperren den Merge auch bei gleicher SHA. Nur den geprüften Head darf die App über GitHub nach `dev` mergen. Änderungen etwa an `.github/`, `.devcontainer/`, `.opencode/` oder `tools/ralph/` brauchen separate Pflege. [Prüfungen im Controller](../../tools/ralph/epic-merge.mjs)
 
 Nach dem Merge meldet Ralph über Signal Buildkennung, Revision und Testzugang. Die zweite Entscheidung gilt für beide Merge-Wege:
 

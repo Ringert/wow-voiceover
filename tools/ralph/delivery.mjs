@@ -13,6 +13,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { checkTestAccess } from "./epic-state.mjs";
 import { orderedTargets } from "./epic-policy.mjs";
+import { appGitOptions } from "./git-access.mjs";
 
 function digest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -207,89 +208,6 @@ async function readOptional(path) {
   }
 }
 
-// git clone does not inherit the checkout's includeIf. Pass only our
-// independently constructed helper for this one command, never any tokens.
-async function appCloneOptions(projectRoot, origin, repo, options) {
-  const prefix = "https://github.com/";
-  const name = repo.toLowerCase();
-  const helper = `!node ${projectRoot}/tools/ralph/git-app-credential.mjs`;
-  const key = "credential.https://github.com.";
-  const entries = await execute(["git", "config", "--null", "--list"], {
-    ...options,
-    cwd: projectRoot,
-    capture: true,
-    label: "Read project App binding",
-  });
-
-  const binding = entries
-    .split("\0")
-    .filter((entry) =>
-      /^credential(\..*)?\.(helper|usehttppath)(\n|$)/i.test(entry),
-    )
-    .slice(-3);
-
-  if (
-    !/^\/[\w./-]+$/.test(projectRoot) ||
-    !/^[a-z0-9][a-z0-9-]{0,38}\/[\w.-]+$/.test(name) ||
-    /\/\.{1,2}$/.test(name) ||
-    ![prefix + name, prefix + name + ".git"].includes(origin) ||
-    binding[0] !== key + "helper\n" ||
-    binding[1] !== key + "helper\n" + helper ||
-    binding[2] !== key + "usehttppath\ntrue"
-  ) {
-    throw new Error("App-Helfer für den integrierten Checkout erneut prüfen.");
-  }
-
-  return [
-    "-c",
-    key + "helper=",
-    "-c",
-    key + "helper=" + helper,
-    "-c",
-    key + "useHttpPath=true",
-  ];
-}
-
-// The setup preflight checks the key and origin. Clone runs outside the
-// source repository's Git config; bind only the exact project command.
-async function cloneSettings(projectRoot, remote, repo, options) {
-  const origin = remote.toLowerCase();
-  const prefix = ["git@github.com:", "ssh://git@github.com/"].find((value) =>
-    origin.startsWith(value),
-  );
-
-  if (!prefix) {
-    return [];
-  }
-  const name = repo.toLowerCase();
-  const home = homedir();
-  const expected = `/usr/bin/ssh -F ${home}/.project-github/${name}/config`;
-  const command = await execute(
-    ["git", "config", "--local", "--null", "--get-all", "core.sshCommand"],
-    {
-      ...options,
-      cwd: projectRoot,
-      capture: true,
-      label: "Read project SSH binding",
-    },
-  );
-
-  if (
-    !/^\/[\w./-]+$/.test(home) ||
-    !/^[a-z0-9][a-z0-9-]{0,38}\/[\w.-]+$/.test(name) ||
-    /\/\.{1,2}$/.test(name) ||
-    ![name, name + ".git"].includes(origin.slice(prefix.length)) ||
-    command !== expected + "\0" ||
-    ["GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT"].some(
-      (key) => key in process.env,
-    )
-  ) {
-    throw new Error("Projekt-SSH für den integrierten Checkout erneut prüfen.");
-  }
-
-  return ["--config", "core.sshCommand=" + expected];
-}
-
 async function accept(
   projectRoot,
   handoffRoot,
@@ -405,22 +323,16 @@ async function accept(
     capture: true,
   });
 
-  const appOptions =
-    projectAccess && /^https:/i.test(remote)
-      ? await appCloneOptions(projectRoot, remote.toLowerCase(), repo, options)
-      : [];
-
   const settings = projectAccess
-    ? await cloneSettings(projectRoot, remote, repo, options)
+    ? appGitOptions(projectRoot, repo.toLowerCase(), remote)
     : [];
 
   requireActive(item);
   await execute(
     [
       "git",
-      ...appOptions,
-      "clone",
       ...settings,
+      "clone",
       "--no-local",
       "--no-checkout",
       "--no-tags",

@@ -10,8 +10,8 @@ sources:
     resource: ../../tools/ralph/delivery.mjs
   - id: policy
     resource: ../../tools/ralph/epic-policy.mjs
-  - id: ssh
-    resource: ../../tools/setup/github-ssh.mjs
+  - id: access
+    resource: ../../tools/ralph/git-access.mjs
   - id: compose
     resource: ../../tools/setup/templates/compose-deploy.yml
   - id: mobile
@@ -20,21 +20,21 @@ sources:
     resource: ../../tools/setup/templates/store-distribute.yml
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 
 # Projekt-Infrastruktur einrichten
 
 Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
 
-Ralph läuft im Devcontainer und nutzt die GitHub-App des jeweiligen Projekts. Ein Deploy-Runner holt Code mit einem **anderen**, nur lesenden Deploy-Key. Ein Build-Runner braucht zum Auschecken des exakten CI-Commits nur den kurzlebigen Checkout-Zugang von GitHub Actions. Keine persönlichen GitHub-Zugangsdaten oder Schlüssel zwischen diesen Rollen teilen.
+Im Dev Container nutzen Ralph, Git und `gh` ausschließlich die GitHub-App des Projekts. Die Vorlagen für externe Deploy- und Build-Runner verwenden zum Auschecken den kurzlebigen, nur lesenden Zugang von GitHub Actions. Keine persönlichen GitHub-Zugangsdaten oder Schlüssel zwischen diesen Rollen teilen.
 
 ## Den Testweg im Setup festlegen
 
 1. Erprobe zuerst die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem frischen Checkout. Halte Start, Dateninitialisierung, Zugang und Aufräumen in `ralph.acceptance.json` und den [Projektbefehlen](local-development.md) fest. Plane verschiedene Ports und eigene Testdaten ein. Zusätzliche Host-Weiterleitungen bleiben beim Nutzer.
 2. `project_setup` fragt bei `npm run setup` für dieses Projekt getrennt: Welche **Beta-Builds** sollen auf `dev` entstehen? Welche **Beta-Releases** dürfen an welche Testgruppe gehen? Welche Dienste sollen automatisch in welche **Testumgebungen** deployen? Kläre je Ziel Auslöser, Freigabe und zuständige Rolle für Runner, Signierung, Veröffentlichung und Testzugriff. Eine Build-Freigabe erlaubt keinen Upload. Aktiviere jeden Weg erst nach ausdrücklicher Freigabe.
 3. Halte jede Auswahl im [privaten Profil](epic-loop.md#testweg-wählen) als eigene Liste fest. `[]` bedeutet ausdrücklich abgewählt. Bei drei leeren Listen verwende `"deployment": {"provider": "local"}`. Bei mindestens einem Ziel braucht das Projekt einen externen Adapter. Ein fehlendes Ziel hält das Setup offen; kein Wechsel auf lokal. Bestehende Profile ohne `epicPolicy` behalten ihren bisherigen Weg und die manuellen Freigaben.
-4. Der Software Developer richtet die gewählten Workflows, Runner und Zugänge ein. Prüft mit den vereinbarten Rollen am integrierten `dev`-Commit die benötigten Rechte und pro Ziel die Buildkennung, SHA und den Einstieg aus Testersicht. Im SSH-Modus übernimmt der frische Checkout die im [Zugangscheck](../../tools/setup/github-ssh.mjs) geprüfte Bindung `core.sshCommand` für den Projektschlüssel. Der Runner hat seinen eigenen Zugang.
+4. Der Software Developer richtet die gewählten Workflows, Runner und Zugänge ein. Prüft mit den vereinbarten Rollen am integrierten `dev`-Commit die benötigten Rechte und pro Ziel die Buildkennung, SHA und den Einstieg aus Testersicht. Für den frischen Checkout im Container bindet der [Zugangscheck](../../tools/ralph/git-access.mjs) den Git-Helfer der Projekt-App an die HTTPS-Adresse.
 5. Führe die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) nach dem Setup-Merge aus. Halte offene Schritte in `.local/tools/setup/TODO.md` fest. Nach erfolgreicher Übergabe startet der Nutzer selbst `npm run ralph:run`. Bei `feedback: "required"` wartet Ralph auf die manuelle Testfreigabe. Bei `feedback: "continue"` verlangt der Controller für jeden Testweg zusätzlich den lokalen Epic-Test derselben SHA und prüft, dass keine Fragen offen sind.
 
 ## Beispiel für den privaten Adapter
@@ -45,7 +45,7 @@ Ausschnitt aus `.local/ralph/example/app/config.json` mit einer freigegebenen in
 {
   "epicPolicy": {
     "repo": "example/app",
-    "git": "ssh",
+    "git": "app",
     "merge": "owner",
     "feedback": "required",
     "builds": ["android"],
@@ -122,7 +122,7 @@ Der [private Adapter](ralph.md#eigenen-testanbieter-oder-testflight-anbinden) er
 ## Compose auf einem privaten Testserver, nur wenn ausgewählt
 
 1. Pro Projekt und ausgewählter Umgebung einen separaten dauerhaften Checkout des richtigen Branches einrichten, z. B. `/srv/apps/example/dev` und `/srv/apps/example/staging`. Beide haben unterschiedliche Compose-Projektnamen, Ports und eigene Konfiguration/Secrets sowie persistente Volumes. Besonders Staging-Daten und Backup-/Migrationsregeln nicht durch einen Testlauf überschreiben. Ein reines Frontend kann ebenfalls ein eigener Compose-Stack sein.
-2. Unter der Identität des Runner-Dienstes einen auf genau dieses Repository begrenzten, **read-only** [Deploy-Key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) mit eigenem SSH-Alias konfigurieren. Beispiel: Alias `github-example`, URL `git@github-example:OWNER/REPO.git`, HostName `github.com`, User `git`, IdentitiesOnly `yes`, passendes IdentityFile. Den offiziellen Hostschlüssel vorab in die Hostschlüsseldatei aufnehmen. Dasselbe Projekt darf denselben Key auf einem Host für beide Checkouts verwenden; verschiedene Projekte nicht. Die private Datei bleibt beim Runner, nicht im Git-Checkout und nicht in Actions.
+2. Unter der Identität des Runner-Dienstes die direkte HTTPS-Adresse `https://github.com/OWNER/REPO.git` für `origin` einrichten. Keine anderen Anmeldungen, URL-Umschreibungen oder gespeicherten Zugangsdaten verwenden. Die Vorlage übergibt den [kurzlebigen Actions-Zugang](https://docs.github.com/en/actions/concepts/security/github_token) mit `contents: read` ausschließlich an den Abruf. Bei bestehenden Runnern eine Umstellung vorab separat abstimmen.
 3. Pro Projekt und Umgebung einen passenden Linux-Runner samt eindeutigem Projekt-/Umgebungslabel bereitstellen. Bei gemeinsamem Docker-Host mindestens getrennte Benutzer, Checkouts, Compose-Namen und Ports einplanen. Der Zugriff auf die Docker-Gruppe gibt umfassenden Zugriff auf den Docker-Daemon einschließlich der Container und Volumes anderer Benutzer. Wo echte Isolation nötig ist, getrennte VMs bzw. Docker-Daemons verwenden. Die Vorlage ist für private, vertrauenswürdige Projekte; [unvertrauenswürdiger Workflow-Code darf keinen Zugriff auf diese Runner haben](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners). Repository-Labels sind keine Sicherheitsgrenze. Wenn Rechte/Runner-Zuordnung die nötige Trennung nicht hergeben, Setup als offen in `.local/tools/setup/TODO.md` lassen.
 4. [GitHub Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) `dev` bzw. `staging` vorab erstellen, nur den passenden Branch als Deployment-Branch einlassen. Variablen je Environment, keine Secrets:
 

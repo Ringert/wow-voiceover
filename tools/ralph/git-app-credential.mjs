@@ -1,14 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { repositoryFromRemote } from "../story-link/github.mjs";
-
-const project = fileURLToPath(new URL("../../", import.meta.url));
-const tokenHelper = fileURLToPath(
-  new URL("../../.secrets/ralph-github-app-token", import.meta.url),
-);
-
-const quiet = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] };
+import { clearGitDirectory } from "./git-access.mjs";
+import { workspaceApp } from "./workspace-app.mjs";
 
 function credential() {
   const request = new Map();
@@ -39,38 +31,24 @@ function credential() {
   if (!/^[\w.-]+\/[\w.-]+$/.test(path)) {
     return;
   }
-  const remote = execFileSync(
-    "git",
-    ["-C", project, "remote", "get-url", "origin"],
-    quiet,
-  );
-
-  const repo = repositoryFromRemote(remote).toLowerCase();
-  if (path.replace(/\.git$/i, "").toLowerCase() !== repo) {
-    return;
-  }
-  const token = execFileSync(process.execPath, [tokenHelper, repo], {
-    ...quiet,
-    timeout: 35000,
-    maxBuffer: 4096,
-  }).trim();
-
-  if (!/^[\x21-\x7e]+$/.test(token)) {
+  clearGitDirectory();
+  const app = workspaceApp();
+  if (path.replace(/\.git$/i, "").toLowerCase() !== app.repo) {
     return;
   }
 
-  return token;
+  return app.token();
 }
 
 // Never persist installation credentials via Git's store/erase operations.
 if (process.argv[2] === "get") {
   let token;
   try {
-    token = credential();
+    token = await credential();
   } catch {
     // Do not leak Git configuration, helper output, or credential material.
     process.stderr.write(
-      "GitHub-App-Zugang für den Dev Container nicht verfügbar. Projekt-App und .secrets/ prüfen.\n",
+      "GitHub-App-Zugang für den Dev Container nicht verfügbar. Projekt-App im Setup prüfen.\n",
     );
   }
   process.stdout.write(

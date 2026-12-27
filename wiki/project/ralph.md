@@ -19,14 +19,14 @@ sources:
   - id: process
     resource: ../standards/development-process.md
   - id: sources
-    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/7c782c6da606bd0b6a347d117dd146940d7f6925/wiki/sources/ralph.md
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6/wiki/sources/ralph.md
   - id: epic
     resource: epic-loop.md
   - id: adapter
     resource: setup-infrastructure.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T11:43:19Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -39,9 +39,9 @@ Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehe
 
 ## Projekt vorbereiten
 
-Für neue Epic-Projekte folge der [Ersteinrichtung mit Projektschlüssel und GitHub-App](erste-einrichtung.md). Die folgenden vier Schritte gelten für den bisherigen Ablauf auf `main`.
+Für neue Epic-Projekte folge der [Ersteinrichtung mit GitHub-App](erste-einrichtung.md). Die folgenden vier Schritte gelten für den bisherigen Ablauf auf `main`.
 
-1. Öffne den Projektcontainer und melde Modellanbieter und GitHub-Konto an. Prüfe `gh auth status --hostname github.com`, `git remote get-url origin` und Push-Zugriff. Für Dauerbetrieb braucht der Container diese Zugänge auch bei geschlossenem Editor. Dieser ältere Ablauf setzt `main` als Standardbranch voraus. Verlangt sein Branchschutz oder die Testumgebung eine persönliche Freigabe, wartet dieser Schritt auf die berechtigte Person. Für autonome Lieferungen müssen das Projektkonto und der Testworkflow die eingerichteten Regeln erfüllen können. [Projekteinstieg](project-initialization.md) · [GitHub-Rechte](github-workflow.md)
+1. Öffne den Projektcontainer und melde den Modellanbieter an. Richte die [Projekt-App](erste-einrichtung.md) im Container ein. Ohne `epicPolicy` oder vorhandenes Epic-Profil prüft `sh .devcontainer/setup-ralph.sh` die App und erhält den klassischen Ablauf. Prüfe `gh auth status --hostname github.com`, die HTTPS-Adresse von `origin` und Push-Zugriff. Für Dauerbetrieb braucht der Container diese Zugänge auch bei geschlossenem Editor. Dieser ältere Ablauf setzt `main` als Standardbranch voraus. Verlangt sein Branchschutz oder die Testumgebung eine persönliche Freigabe, wartet dieser Schritt auf die berechtigte Person. [Projekteinstieg](project-initialization.md) · [GitHub-Rechte](github-workflow.md)
 2. Beim ausdrücklichen Start richtet Ralph fehlende GitHub-Labels für Roadmap, Epic, Story, Bug und Umsetzungsbereitschaft im Zielrepository ein. Möchtest du die Formulare vorher verwenden, lege `type:epic` und `type:bug` dort an. Unter **Issues → New issue → Funktion oder Gestaltung wünschen** beschreibst du das gewünschte Nutzerergebnis. Wähle **Fehler melden** für einen Bug mit beobachtetem und erwartetem Verhalten. [GitHub-Einrichtung](../standards/development-process.md#github-einrichtung)
 3. Für die lokale Abnahme liest Ralph am integrierten Commit die Datei `ralph.acceptance.json` aus dem Projektstamm. Nur beim bisherigen Ablauf auf `main` hat eine private Einstellung unter `acceptance` Vorrang. Bei einem eingerichteten Testserver oder TestFlight-Ziel ergänze dessen Anbindung im privaten Profil.
 4. Möchtest du Signal verwenden, bitte beim Start um Meldungen über Signal, verwende im Terminal `--signal` oder setze `"signal": true` im privaten Profil. Bei der ersten Einrichtung öffne den regulären Projektchat. Die Bridge zeigt dort bei Bedarf den privaten QR-Code und richtet die Projektgruppe ein. Ralph bindet seine Sitzung an diese Gruppe auch dann, wenn das Projekt noch auf das erste Ticket wartet. Antworten im Ralph-Chat stehen ebenfalls zur Verfügung. [Signal einrichten](../standards/signal-integration.md#neues-projekt-und-optionale-kopplung)
@@ -169,7 +169,7 @@ Für ein schon vorhandenes Testdeployment nach jedem Merge auf `main` kannst du 
 
 ### GitHub-Testdeployment nach der lokalen Abnahme auslösen
 
-Ergänze im obigen `deployment`-Objekt `"trigger": "tag"`, wenn Ralph den Testworkflow selbst starten soll. Ralph legt beim Anbieter einen Tag für die geprüfte Commit-ID an. Für `staging` hat er die Form `ralph-test/staging/<ticket>/<schlüssel>`. Nach einem Neustart gleicht Ralph denselben Tag und sein GitHub-Deployment ab. Das GitHub-Konto braucht Schreibrecht für die Referenz. Die verwendete GitHub-App oder persönliche Anmeldung muss Folgeworkflows auslösen können. [GitHub-Referenzen](https://docs.github.com/en/rest/git/refs) · [Auslöser und Zugangsdaten](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+Ergänze im obigen `deployment`-Objekt `"trigger": "tag"`, wenn Ralph den Testworkflow selbst starten soll. Ralph legt beim Anbieter einen Tag für die geprüfte Commit-ID an. Für `staging` hat er die Form `ralph-test/staging/<ticket>/<schlüssel>`. Nach einem Neustart gleicht Ralph denselben Tag und sein GitHub-Deployment ab. Die Projekt-App braucht Schreibrecht für die Referenz und muss Folgeworkflows auslösen können. [GitHub-Referenzen](https://docs.github.com/en/rest/git/refs) · [Auslöser und Zugangsdaten](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 
 Beispiel für das abgeleitete Projekt unter `.github/workflows/ralph-staging.yml`. Richte in GitHub die Testumgebung `staging`, die Repositoryvariable `STAGING_URL` und die Testzugänge ein. Die beiden Projektskripte liefern den ausgecheckten Stand auf diese Umgebung und prüfen dort den Nutzerweg sowie die ausgelieferte Revision. Bestehende Release-Workflows sollten ausschließlich ihre eigenen Release-Tags auswählen. [GitHub-create-Ereignis](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#create) · [Checkout-Action](https://github.com/actions/checkout)
 
@@ -220,4 +220,4 @@ Im privaten Projektverzeichnis liegen Konfiguration, SQLite-Journal und der Arbe
 
 Verwende einen aktiven Projektcontainer pro Repository. Windows und Handy können parallel diese Instanz öffnen. Bei „wartet“ prüfe im Status das aktive Ticket, die offene Frage und den zuletzt gemeldeten Fehler. Bei gestopptem oder pausiertem Lauf verwende die oben genannten Steuerbefehle. Bei einem verschobenen Checkout oder einem anderen Benutzer-Volume kläre zuerst, wo die zugehörigen privaten Daten liegen. Eine Sicherung umfasst den zusammengehörigen Zustand von Ralph, OpenCode und der Signal-Bridge. [Container-Persistenz](../standards/local-development.md#persistenter-zustand)
 
-Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](https://github.com/Ringert/Codex-Projektvorlage/blob/7c782c6da606bd0b6a347d117dd146940d7f6925/wiki/sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.
+Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](https://github.com/Ringert/Codex-Projektvorlage/blob/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6/wiki/sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.

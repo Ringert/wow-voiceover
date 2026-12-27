@@ -199,8 +199,8 @@ function instructions(run, reason = "") {
         : " auf Basis von aktuellem origin/dev. Bevor du einen neuen Branch anlegst, prüfe, ob er bereits auf GitHub existiert, und übernimm dessen Arbeit; niemals force-pushen oder fremde Arbeit überschreiben.") +
       " Push nur den Epic-Branch und niemals mit Force. Ralph öffnet genau einen PR. " +
       (run.epicLifecycle.policy?.merge === "ralph"
-        ? "Nur der Controller darf den aktuellen, unabhängig geprüften Head nach erfolgreichen Pflichtchecks über GitHub nach dev mergen. "
-        : "Der Inhaber mergt in GitHub. ") +
+        ? "Veröffentliche jede Änderung mit node tools/ralph/push-branch.mjs aus dem Projektstamm. Der Controller pusht mit der Projekt-App. Nur er darf den aktuellen, unabhängig geprüften Head nach erfolgreichen Pflichtchecks über GitHub nach dev mergen. "
+        : "Verwende für Git und gh nur die Projekt-App im Dev Container über HTTPS. Der Inhaber mergt in GitHub. ") +
       "OpenCode fordert keine Ausnahmen an. Erstelle selbst keinen PR, führe keinen Merge oder Direktpush nach dev/main aus und schließe keine Tickets vor der Abnahme. Das alte Story-Link-/Ralph-main-Verfahren gilt für diesen Auftrag nicht.",
     "Nutze den eingerichteten Stack, die Projektbefehle und bei Oberflächen die geprüften Entwürfe unter mockups/ für den fachlichen Nutzerweg. Aktualisiere die Vorlage und ralph.acceptance.json bei neuen Anforderungen. Erzeuge keine Vorbereitungs-Epics.",
     run.epicLifecycle.policy?.feedback === "continue" &&

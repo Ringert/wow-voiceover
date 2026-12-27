@@ -12,7 +12,12 @@ class SetupError extends Error {}
 
 async function privateFile(path, label) {
   const stat = await lstat(path).catch(() => null);
-  if (!stat?.isFile() || stat.mode & 0o077) {
+  if (
+    !stat?.isFile() ||
+    stat.mode & 0o077 ||
+    stat.uid !== process.getuid() ||
+    stat.nlink !== 1
+  ) {
     throw new SetupError(
       label + " fehlt, ist ein Link oder ist nicht privat (600).",
     );
@@ -62,14 +67,15 @@ async function main() {
   const flag = process.argv[3];
   const check = flag === "--check";
   const limited = flag === "--workspace";
+  const push = flag === "--push";
   if (
     !repository ||
     !/^[\w.-]+\/[\w.-]+$/.test(repository) ||
-    (flag !== undefined && !check && !limited) ||
+    (flag !== undefined && !check && !limited && !push) ||
     process.argv.length > 4
   ) {
     throw new SetupError(
-      "Aufruf: ralph-github-app-token OWNER/REPO [--check|--workspace].",
+      "Aufruf: ralph-github-app-token OWNER/REPO [--check|--workspace|--push].",
     );
   }
   const script = fileURLToPath(import.meta.url);
@@ -89,6 +95,7 @@ async function main() {
   if (
     !positive(config?.appId) ||
     !positive(entry?.installationId) ||
+    Object.keys(config.repositories).length !== 1 ||
     (entry.repositoryId !== undefined && !positive(entry.repositoryId))
   ) {
     throw new SetupError(
@@ -129,20 +136,21 @@ async function main() {
     );
   }
   const installationPath = "/app/installations/" + entry.installationId;
-  if (limited) {
-    // The coding container never gets the installation's write permissions
-    // for commits, statuses or pull requests. GitHub must echo the narrowed
-    // scope; fail closed if an installation cannot issue a restricted token.
-    const permissions = {
-      metadata: "read",
-      actions: "read",
-      administration: "read",
-      checks: "read",
-      contents: "read",
-      issues: "write",
-      pull_requests: "read",
-      statuses: "read",
-    };
+  if (limited || push) {
+    // Only the controller uses the push credential, never the workspace.
+    // GitHub must echo the narrowed scope for the exact repo and operation.
+    const permissions = push
+      ? { metadata: "read", contents: "write" }
+      : {
+          metadata: "read",
+          actions: "read",
+          administration: "read",
+          checks: "read",
+          contents: "read",
+          issues: "write",
+          pull_requests: "read",
+          statuses: "read",
+        };
 
     if (!positive(entry.repositoryId)) {
       throw new SetupError(
@@ -152,7 +160,7 @@ async function main() {
     const result = await github(
       installationPath + "/access_tokens",
       jwt,
-      "Arbeitszugang prüfen",
+      "Eingeschränkten App-Zugang prüfen",
       { repository_ids: [entry.repositoryId], permissions },
     );
 
@@ -177,35 +185,27 @@ async function main() {
 
     return;
   }
-  if (!check && !positive(entry.repositoryId)) {
-    // Let GitHub scope the runtime token by the configured repository name.
-    const result = await github(
-      installationPath + "/access_tokens",
-      jwt,
-      "Token erstellen",
-      { repositories: [repository.split("/")[1]] },
-    );
-
-    if (!opaque(result?.token)) {
-      throw new SetupError(
-        "GitHub hat keinen gültigen Installationstoken geliefert.",
-      );
-    }
-    process.stdout.write(result.token + "\n");
-
-    return;
-  }
   if (!check) {
     const result = await github(
       installationPath + "/access_tokens",
       jwt,
       "Token erstellen",
-      { repository_ids: [entry.repositoryId] },
+      positive(entry.repositoryId)
+        ? { repository_ids: [entry.repositoryId] }
+        : { repositories: [repository.split("/")[1]] },
     );
 
-    if (!opaque(result?.token)) {
+    if (
+      !opaque(result?.token) ||
+      (result.repository_selection !== undefined &&
+        result.repository_selection !== "selected") ||
+      result.repositories?.length !== 1 ||
+      result.repositories[0].full_name?.toLowerCase() !== repository ||
+      (entry.repositoryId !== undefined &&
+        result.repositories[0].id !== entry.repositoryId)
+    ) {
       throw new SetupError(
-        "GitHub hat keinen gültigen Installationstoken geliefert.",
+        "GitHub hat keinen auf das Projekt beschränkten Installationstoken geliefert.",
       );
     }
     process.stdout.write(result.token + "\n");

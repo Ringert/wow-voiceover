@@ -26,10 +26,27 @@
     "source=wow-voiceover-home-${devcontainerId},target=/home/vscode,type=volume"
   ],
   "containerEnv": {
+    "GIT_CONFIG_COUNT": "6",
+    "GIT_CONFIG_KEY_0": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_0": "",
+    "GIT_CONFIG_KEY_1": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_1": "!node /workspaces/wow-voiceover/tools/ralph/git-app-credential.mjs",
+    "GIT_CONFIG_KEY_2": "credential.https://github.com.useHttpPath",
+    "GIT_CONFIG_VALUE_2": "true",
+    "GIT_CONFIG_KEY_3": "protocol.ssh.allow",
+    "GIT_CONFIG_VALUE_3": "never",
+    "GIT_CONFIG_KEY_4": "http.https://github.com.proactiveAuth",
+    "GIT_CONFIG_VALUE_4": "basic",
+    "GIT_CONFIG_KEY_5": "http.https://github.com.followRedirects",
+    "GIT_CONFIG_VALUE_5": "false",
+    "GIT_EXEC_PATH": "/opt/ralph-git",
+    "GIT_TERMINAL_PROMPT": "0",
+    "GIT_ASKPASS": "/bin/false",
+    "GH_CONFIG_DIR": "/etc/ralph-gh",
+    "GH_PROMPT_DISABLED": "1",
     "RALPH_STATE_DIR": "/workspaces/wow-voiceover/.local/ralph",
     "OPENCODE_DISABLE_AUTOUPDATE": "1",
-    "CODEX_HOME": "/home/vscode/.codex",
-    "GH_CONFIG_DIR": "/home/vscode/.config/gh"
+    "CODEX_HOME": "/home/vscode/.codex"
   },
   "forwardPorts": [1455],
   "portsAttributes": {
@@ -39,7 +56,9 @@
       "requireLocalPort": true
     }
   },
-  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
   "customizations": {
     "vscode": {
       "extensions": [
@@ -57,7 +76,9 @@
         "terminal.integrated.defaultProfile.linux": "bash",
         "python.defaultInterpreterPath": "/opt/venv/bin/python",
         "remote.autoForwardPorts": false,
-        "remote.restoreForwardedPorts": false
+        "remote.restoreForwardedPorts": false,
+        "git.terminalAuthentication": false,
+        "git.useIntegratedAskPass": false
       }
     }
   }
