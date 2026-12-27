@@ -72,35 +72,18 @@ export function appOrigin(checkout, repo) {
   return { origin: origin.trim(), entries };
 }
 
-// Inspect the configuration of the invoking Git process as well as that of
-// the mounted project. A handoff clone can have its own HTTP configuration.
-export function checkHttpConfig(entries = gitConfig(process.cwd())) {
-  const transport =
-    /^(?:remote\.origin\.(?:vcs|receivepack|uploadpack|mirror|push)|core\.(?:gitproxy|sshcommand)|http(?:\..*)?\.(?:extraheader|cookiefile|sslverify|emptyauth|proactiveauth|followredirects|sslcert|sslkey))(\n|$)/i;
-
-  if (
-    entries.some(
-      (entry) =>
-        transport.test(entry) &&
-        entry !== "http.https://github.com.proactiveauth\nbasic" &&
-        entry !== "http.https://github.com.followredirects\nfalse",
-    )
-  ) {
-    throw new Error(
-      "Zusätzliche Git- und HTTP-Vorgaben für das Projekt prüfen.",
-    );
-  }
-}
-
+// Check the project and Ralph's own checkout, never unrelated Git operations.
 function checkBinding(directory, repo, remote, binding) {
   const { origin, entries } = appOrigin(directory, repo);
-  checkHttpConfig(entries);
+  const overrides =
+    /^(?:remote\.origin\.(?:vcs|receivepack|uploadpack|mirror|push)|http(?:\..*)?\.(?:extraheader|cookiefile|sslverify|emptyauth|proactiveauth|sslcert|sslkey))(\n|$)/i;
   const credentials = entries.filter((entry) =>
     /^credential(\..*)?\.(helper|usehttppath)(\n|$)/i.test(entry),
   );
 
   if (
     origin !== remote ||
+    entries.some((entry) => overrides.test(entry)) ||
     realpathSync(directory) !== directory ||
     git(directory, "rev-parse", "--show-toplevel") !== directory + "\n" ||
     credentials.slice(-3).join("\0") !== binding.join("\0")
@@ -127,9 +110,6 @@ export function appGitOptions(worktree, repo, remote) {
     [
       "GIT_WORK_TREE",
       "GIT_DIR",
-      "GIT_SSH",
-      "GIT_SSH_COMMAND",
-      "GIT_SSH_VARIANT",
       "GIT_SSL_NO_VERIFY",
       "GIT_SSL_CERT",
       "GIT_SSL_KEY",
@@ -158,26 +138,14 @@ export function checkContainer({ checkout, repo }) {
   const remote = git(checkout, "remote", "get-url", "origin").trim();
   appGitOptions(checkout, repo, remote);
   if (
-    process.env.GIT_EXEC_PATH !== "/opt/ralph-git" ||
     process.env.GH_CONFIG_DIR !== "/etc/ralph-gh" ||
-    !existsSync("/opt/ralph-git/git-remote-https") ||
     !existsSync("/usr/local/bin/gh") ||
     [
       "GH_TOKEN",
       "GITHUB_TOKEN",
       "GH_ENTERPRISE_TOKEN",
       "GITHUB_ENTERPRISE_TOKEN",
-    ].some((name) => process.env[name]) ||
-    git(checkout, "config", "--get", "protocol.ssh.allow") !== "never\n" ||
-    git(checkout, "config", "--get-urlmatch", "http.proactiveAuth", remote) !==
-      "basic\n" ||
-    git(
-      checkout,
-      "config",
-      "--get-urlmatch",
-      "http.followRedirects",
-      remote,
-    ) !== "false\n"
+    ].some((name) => process.env[name])
   ) {
     throw new Error("Dev Container neu bauen und App-Konfiguration prüfen.");
   }

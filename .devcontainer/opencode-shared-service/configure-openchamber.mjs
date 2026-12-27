@@ -71,12 +71,54 @@ function configure(file) {
   }
 }
 
+// Dev Containers writes the marker before installing extensions. After an
+// interrupted start, let VS Code retry its own list on the next connection.
+// postStartCommand can overlap the installer and must leave the marker alone.
+function retryInstallation(server) {
+  const marker = join(server, "data", "Machine", ".installExtensionsMarker");
+  const stat = fs.lstatSync(marker, { throwIfNoEntry: false });
+  if (
+    !stat?.isFile() ||
+    stat.size !== 0 ||
+    stat.uid !== process.getuid() ||
+    fs.realpathSync(marker) !== marker
+  ) {
+    return;
+  }
+
+  const registry = join(server, "extensions", "extensions.json");
+  const extensions = fs.existsSync(registry)
+    ? JSON.parse(fs.readFileSync(registry, "utf8"))
+    : [];
+  if (
+    extensions.some(
+      (entry) =>
+        entry.identifier?.id?.toLowerCase() === "fedaykindev.openchamber",
+    )
+  ) {
+    return;
+  }
+
+  fs.unlinkSync(marker);
+  console.log(
+    "OpenChamber fehlt. VS Code richtet die Erweiterungen erneut ein.",
+  );
+}
+
 for (const folder of [".vscode-server", ".vscode-server-insiders"]) {
+  const server = join(homedir(), folder);
   try {
-    configure(join(homedir(), folder, "data", "Machine", "settings.json"));
+    configure(join(server, "data", "Machine", "settings.json"));
   } catch {
     console.warn(
       `OpenChamber: ${folder}/data/Machine/settings.json prüfen. Datei unverändert.`,
     );
+  }
+  if (process.argv[2] === "--container-start") {
+    try {
+      retryInstallation(server);
+    } catch {
+      console.warn(`OpenChamber: Erweiterungen in ${folder} prüfen.`);
+    }
   }
 }

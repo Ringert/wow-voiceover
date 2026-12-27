@@ -23,7 +23,7 @@ exec 9> "$lockdir/start.lock"
 flock --exclusive --wait 30 9
 
 # VS Code seeds remote settings only once per home volume.
-node /usr/local/lib/project-opencode/configure-openchamber.mjs \
+node /usr/local/lib/project-opencode/configure-openchamber.mjs "${2:-}" \
   || printf '%s\n' 'OpenChamber: Remote-Einstellungen im Container prüfen.' >&2
 
 # Keep both the service descriptor and the lock out of the background process.
