@@ -7,6 +7,7 @@ Die gemeinsame Wissensbasis verbindet vollständige Regeln, belegten Projektkont
 
 ## Einstieg
 
+- [Projekt einrichten](project/project-initialization.md) – Vorhandene Arbeit, Designwahl und Testwege.
 - [wow-voiceover im Zusammenhang](overview.md) - Verbindet Addon, Audiogenerierung, Rollen, Entwicklung und Wissenspflege.
 - [Aufbau und Pflege des LLM Wikis](schema.md) - Lokale Regeln für OKF-Seiten, Quellenaufnahme, belegte Antworten und die Pflege zusammenhängenden Wissens.
 

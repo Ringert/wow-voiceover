@@ -4,6 +4,9 @@
   "scripts": {
     "mockups:check": "node penpot/gallery.mjs",
     "penpot:stop": "node penpot/workspace.mjs stop",
+    "setup:check": "node setup/check.mjs",
+    "ralph": "cd .. && node tools/ralph/cli.mjs",
+    "ralph:run": "cd .. && node tools/ralph/cli.mjs run",
     "setup": "node setup/initialize-project.mjs"
   }
 }

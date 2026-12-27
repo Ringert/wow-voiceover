@@ -2,3 +2,5 @@
 **/.local
 # Gestaltungsreferenzen bleiben außerhalb des Produktimages.
 /mockups
+.secrets
+**/.secrets

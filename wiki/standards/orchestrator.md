@@ -16,7 +16,7 @@ sources:
   title: 'Vorlage vor der Wiki-Migration: standards/orchestrator.md'
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 # Orchestrator
 
@@ -82,7 +82,7 @@ Warte mit verfügbaren Ereignis-/Wartewerkzeugen auf Ergebnisse; vermeide enges 
 
 ## Signal, Unterbrechung und Abschluss
 
-In diesem Projekt ist Signal nicht eingerichtet. Verwende den ursprünglichen Chat für Fortschritt und tatsächlich benötigte Fragen; [Signal-Integration](signal-integration.md) beschreibt die optionale Erweiterung. Keine Konto-Kopplung, kein Versand und keine Reparaturversuche allein aufgrund eines Goals.
+In Codex bleibt der ursprüngliche Chat der Kommunikationsweg. Für OpenCode gilt die [Signal-Integration](signal-integration.md) nach der Kopplung im Hauptchat. Keine Konto-Kopplung allein aufgrund eines Goals.
 
 Stelle bei einer fehlenden notwendigen Nutzerentscheidung die konkrete Frage im Chat, bevor du deshalb wartest. Ohne sinnvolle Nutzeraktion benenne die technische Grenze, statt eine künstliche Freigabe zu erfragen. Bereits erteilte Autorisierung bleibt gültig; bewusste Stopps bleiben wirksam.
 

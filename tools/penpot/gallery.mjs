@@ -20,7 +20,7 @@ const { strFromU8, unzipSync } = createRequire("/opt/penpot/package.json")(
 const root = resolve(import.meta.dirname, "../../mockups");
 const maxFileSize = 32 * 1024 * 1024;
 const maxLayerBytes = 128 * 1024 * 1024;
-const topic = /^(system|epic-[1-9]\d*|bug-[1-9]\d*|direct)$/;
+const topic = /^(system|setup|epic-[1-9]\d*|bug-[1-9]\d*|direct)$/;
 // Keep paths portable to Windows checkouts.
 const slug = /^(?!(?:con|prn|aux|nul|com\d|lpt\d)$)[a-z][a-z0-9-]{0,79}$/;
 const filename = "design.penpot";
@@ -84,10 +84,7 @@ function boards(source) {
     }
 
     const shape = JSON.parse(strFromU8(bytes));
-    if (
-      shape.type !== "frame" ||
-      shape.parentId !== "00000000-0000-0000-0000-000000000000"
-    ) {
+    if (shape.type !== "frame") {
       continue;
     }
 
@@ -95,7 +92,16 @@ function boards(source) {
       .split("/")
       .map((part) => part.trim());
 
-    if (!topic.test(group)) {
+    // The .penpot archive also contains boards omitted from the PNG gallery.
+    if (group.toLowerCase() === "vorschlag" && name !== undefined) {
+      throw new Error(
+        "Vor dem Speichern die gewählte Variante übernehmen und alle Vorschlagsboards aus der App-Datei entfernen.",
+      );
+    }
+    if (
+      shape.parentId !== "00000000-0000-0000-0000-000000000000" ||
+      !topic.test(group)
+    ) {
       continue;
     }
 
@@ -138,6 +144,9 @@ function boards(source) {
 function sectionTitle(group) {
   if (group === "system") {
     return "Designsystem";
+  }
+  if (group === "setup") {
+    return "Grunddesign";
   }
   if (group === "direct") {
     return "Direktauftrag";
@@ -385,6 +394,19 @@ export async function publish({
   }
 }
 
+export async function checkGallery(app) {
+  const { dir, source, screens } = snapshot(app);
+  if (!source) {
+    throw new Error(`Keine Galerie unter mockups/${app}.`);
+  }
+  checkGroup(screens, "system");
+  for (const file of screens) {
+    await checkPixels(file, read(resolve(dir, file)));
+  }
+
+  return { screens, digest: hash(source) };
+}
+
 if (import.meta.main) {
   checkStaging();
   const apps = process.argv.slice(2);
@@ -393,16 +415,7 @@ if (import.meta.main) {
   }
 
   for (const app of apps) {
-    const { dir, source, screens } = snapshot(app);
-    if (!source) {
-      throw new Error(`Keine Galerie unter mockups/${app}.`);
-    }
-    checkGroup(screens, "system");
-    for (const file of screens) {
-      await checkPixels(file, read(resolve(dir, file)));
-    }
-    console.log(
-      `mockups/${app}: ${screens.length} PNGs, Quelle ${hash(source)}`,
-    );
+    const { screens, digest } = await checkGallery(app);
+    console.log(`mockups/${app}: ${screens.length} PNGs, Quelle ${digest}`);
   }
 }

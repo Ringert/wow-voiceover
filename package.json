@@ -2,6 +2,9 @@
   "name": "project-entrypoints",
   "private": true,
   "scripts": {
+    "setup:check": "node tools/setup/check.mjs",
+    "ralph": "node tools/ralph/cli.mjs",
+    "ralph:run": "node tools/ralph/cli.mjs run",
     "setup": "node tools/setup/initialize-project.mjs"
   }
 }

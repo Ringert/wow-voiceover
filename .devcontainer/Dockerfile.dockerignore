@@ -10,3 +10,10 @@ tools/*
 tools/penpot/*
 !tools/penpot/package.json
 !tools/penpot/package-lock.json
+!tools/signal-bridge/
+tools/signal-bridge/*
+!tools/signal-bridge/package.json
+!tools/signal-bridge/package-lock.json
+!tools/signal-bridge/src/
+tools/signal-bridge/src/*
+!tools/signal-bridge/src/*.mjs

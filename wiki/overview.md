@@ -18,9 +18,11 @@ sources:
     resource: "sources/repository-baseline.md"
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: '2026-12-26T14:56:24Z'
+  at: "2026-12-27T10:48:08Z"
 ---
 # wow-voiceover im Zusammenhang
+
+[Projekt einrichten](project/project-initialization.md) · [Grunddesign](standards/grunddesign.md) · [Epic-Modus](project/epic-loop.md)
 
 **wow-voiceover** erzeugt vertonte WoW-Dialoge und spielt sie als Addon ab. Die [Python-Generierung](project/architecture.md) liest MySQL-/VMaNGOS-Daten, ordnet NPC-Stimmen zu und ruft den getrennten TTS-Dienst auf. Das Vanilla-Datenmodul verbindet erzeugte Audiodateien und Lua-Lookups mit dem Player. Das [Benutzerhandbuch](project/user-manual.md) erklärt Einstieg und Bedienung.
 
@@ -36,7 +38,7 @@ Der Python-3.10-Devcontainer behält sein Benutzer-Volume. Nach dem Rebuild stel
 
 Starte MySQL über die bestehende Compose-Datei am Host. Der TTS-Server läuft separat. Feste Dienstadressen verhindern derzeit eine allein durch `.env` konfigurierbare Verbindung aus dem Container. [Projektentwicklung](project/local-development.md) beschreibt Befehle, Seiteneffekte und Prüfgrenzen.
 
-Die optionale Signal-Bridge der Vorlage ist nicht integriert. [Umgebungssynthese](concepts/development-environment.md) und [Übernahmegrundlage](sources/repository-baseline.md) erklären diese bewusste Anpassung an den Bestand.
+OpenCode enthält die [Signal-Anbindung](standards/signal-integration.md). Die [Umgebungssynthese](concepts/development-environment.md) beschreibt den Einsatz im Dev Container.
 
 ## Wissen und Evidenz
 

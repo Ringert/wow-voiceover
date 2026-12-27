@@ -26,6 +26,7 @@
     "source=wow-voiceover-home-${devcontainerId},target=/home/vscode,type=volume"
   ],
   "containerEnv": {
+    "RALPH_STATE_DIR": "/workspaces/wow-voiceover/.local/ralph",
     "OPENCODE_DISABLE_AUTOUPDATE": "1",
     "CODEX_HOME": "/home/vscode/.codex",
     "GH_CONFIG_DIR": "/home/vscode/.config/gh"

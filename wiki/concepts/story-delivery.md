@@ -14,9 +14,11 @@ sources:
     resource: ../standards/documentation.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 # Eine Story vollständig abschließen
+
+Für neue Oberflächen entsteht das [Grunddesign](../standards/grunddesign.md) im Setup vor dem Produktstack. Im Refinement verwenden UX und UI die geprüfte Penpot-Datei weiter und ergänzen die für den Nutzerweg fehlenden Ansichten.
 
 Der [Entwicklungsprozess](../standards/development-process.md#ablauf-einer-story) bündelt alle Beiträge in einer Story und genau einem PR. Technische Schritte stehen im Storytext. Bearbeite jeweils eine Story eines Epics. In Codex arbeiten Fachrollen seriell. In [OpenCode](../project/opencode.md) dürfen unabhängige Beiträge zur Story parallel entstehen. Der [Orchestrator](../standards/orchestrator.md) koordiniert im Hauptchat und ersetzt keine Fachrolle.
 

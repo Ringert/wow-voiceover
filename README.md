@@ -490,3 +490,9 @@ See [OpenCode and Codex](wiki/project/opencode.md) for the ten OpenCode roles, F
 ## Design during epic refinement
 
 The OpenCode UI Designer uses [self-hosted Penpot](wiki/standards/penpot.md) in the Python dev container. Rebuild the container to enable Docker-in-Docker, which requires a privileged container. The editor runs on demand without host ports, a browser tab or a cloud account. The first export creates the editable design and PNG gallery in [mockups/](mockups/README.md). Link the reviewed revision in the epic and its stories. The MySQL setup on the host stays separate.
+
+## Projekteinrichtung in OpenCode
+
+`npm run setup` öffnet im Dev Container die [Projekteinrichtung](wiki/project/project-initialization.md). Nach einem Update den Container mit erhaltenem Home-Volume neu bauen. Der Chat gleicht bei jedem Start frühere Entscheidungen, lokale Änderungen, Branches, PRs und Epics ab. Vor Änderungen fragt er nach offenen Einrichtungstickets und deinen Korrekturen. Für jeden offenen Schritt bleibt eine lokale Zusammenfassung erhalten. Für neue Oberflächen wählst du das [Grunddesign](wiki/standards/grunddesign.md) anhand von Bildern über Signal. Nach deiner Wahl entstehen die editierbaren Penpot-Mockups. Builds, Beta-Releases und Deployments vereinbarst du einzeln. Ralph bleibt während des Setups aus.
+
+Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.

@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-27
+
+- Das [Projektsetup](project/project-initialization.md) aus der [Vorlage `7c782c6`](https://github.com/Ringert/Codex-Projektvorlage/tree/7c782c6da606bd0b6a347d117dd146940d7f6925) prüft beim Einstieg den vorhandenen Stand, sichert jeden offenen Schritt lokal und verbindet die [Bildwahl](standards/grunddesign.md) mit Penpot, Projektzugängen, Schutzregeln und den gewählten Testwegen. Die Übergabe startet Ralph nicht. Der [Epic-Abschluss](project/epic-loop.md#steuerung-und-freigaben) prüft erneut die Abhängigkeiten. Klassische Läufe behalten ihren Arbeitsstand auch beim Chatwechsel während einer Rückfrage.
+
 ## 2026-12-26
 
 - [Epic-Refinement](standards/development-process.md#epic-refinement-mit-oberfläche) mit [lokalem Penpot](standards/penpot.md): Für neue oder geänderte Ansichten liegen die gemeinsame App-Datei und die PNG-Galerie unter `mockups/`. Epic und Storys verweisen auf die geprüfte Fassung.
