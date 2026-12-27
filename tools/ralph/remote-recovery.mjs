@@ -9,7 +9,7 @@ const pullRecord = (pr) => ({
   head: pr.head.sha,
 });
 
-// A branch can exist before a PR, hence before any App status is available.
+// A branch can exist before its PR and profile marker are available.
 // Keep a private receipt alongside the journal for that interval.
 export function branchPolicy(directory, item, policy, create = false) {
   const key = `${item.number}-${item.cycle ?? 0}`;
@@ -83,7 +83,6 @@ export async function recoverRemote(deps, branch, directory) {
           " ist offen. Prüfe seine Review-Threads und den aktuellen Head, bevor du Arbeit wiederholst."
         : "Der Epic-Branch hat noch keinen PR. Prüfe seine Commits und lokale Änderungen und vervollständige nur offene Arbeit.",
       handledReviewIds: [],
-      ownerReviewRequested: false,
     };
     break;
   }

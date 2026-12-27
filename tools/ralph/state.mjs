@@ -84,7 +84,7 @@ export class Journal {
             epicLifecycle: {
               armedAt,
               ...(!recovery?.active ? { setupPending: true } : {}),
-              ...(policy ? { policy, profile: recovery?.profile } : {}),
+              ...(policy ? { policy } : {}),
               started: Boolean(recovery?.active),
               signalCursor: 0,
               beta: null,
@@ -301,15 +301,13 @@ export function view(run) {
 
 function reviewEvidence(values = []) {
   return values.map((value) => {
-    const match = /^([1-9]\d*):([a-f0-9]{40}):(ses_[A-Za-z0-9_-]{1,150})$/.exec(
-      value,
-    );
+    const match = /^([1-9]\d*):([a-f0-9]{40})$/.exec(value);
 
     if (!match || !Number.isSafeInteger(Number(match[1]))) {
-      throw new Error("Supply --review <PR>:<40-hex-head>:<reviewer-session>.");
+      throw new Error("Supply --review <PR>:<40-hex-head>.");
     }
 
-    return { number: Number(match[1]), head: match[2], sessionID: match[3] };
+    return { number: Number(match[1]), head: match[2] };
   });
 }
 

@@ -66,11 +66,7 @@ export function diagnosisPrompt(run, cli) {
   return [
     `Diagnose für ${run.repo} #${item.number} nach dem Merge ${sha}. ${diagnosis.reason}`,
     "Prüfe den lokalen Testweg, den Anbieter, offene Storys und GitHub für genau diese Revision. Erhalte Arbeit und offene Entscheidungen. Kein Branchwechsel, Produktcode, Merge, Ticketabschluss oder Release in diesem Schritt.",
-    ...(run.epicLifecycle.policy?.merge === "ralph"
-      ? [
-          "Nutze für GitHub den eingeschränkten Projektzugang: node tools/ralph/project-api.mjs GET 'issues?state=all&per_page=100' --paginate, POST issues mit JSON über stdin.",
-        ]
-      : []),
+    "Verwende gh mit der Projekt-App im Dev Container.",
     "Bei vorübergehendem Ausfall nur die fehlenden Nachweise derselben Revision prüfen, den bestehenden Auftrag erhalten. Keine abweichende Revision freigeben. Bei einem externen Hindernis genau den nötigen Handgriff ohne private Daten melden.",
     retriedDelivery
       ? "Die gezielte Wiederholung ist fehlgeschlagen. Jetzt nur mit konkreter neuer Abhilfe oder nach Klärung wiederholen."

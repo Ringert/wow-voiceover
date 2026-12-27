@@ -9,7 +9,7 @@ Signal ist ein optionaler Kanal. Nutze ihn bei erteilter Freigabe für die Proje
 
 ## Arbeitsbeginn und Aufgabenabschluss
 
-Im [Setup](../../../wiki/project/project-initialization.md) gehört die Kopplung zur Einrichtung. Bei einem reinen Verbindungsauftrag des Epic-Controllers binde die Ralph-Sitzung an dieselbe Gruppe und gib den Turn frei. Der Controller meldet die Bereitschaft. Er ordnet frei formuliertes Testfeedback und Freigaben mit OpenCode ein. Für gebündeltes Buildfeedback im Epic-Modus folge seinem [Feedbackauftrag](../../../wiki/project/epic-loop.md#steuerung-und-freigaben). Lege dafür keine zusätzlichen Einzelmeldungen als Tickets an.
+Im [Setup](../../../wiki/project/project-initialization.md) gehört die Kopplung zur Einrichtung. Bei einem reinen Verbindungsauftrag von Ralph binde die Sitzung an dieselbe Gruppe und gib den Turn frei. Ralph meldet die Bereitschaft. Er ordnet frei formuliertes Testfeedback und Freigaben mit OpenCode ein. Für gebündeltes Buildfeedback im Epic-Modus folge seinem [Feedbackauftrag](../../../wiki/project/epic-loop.md#steuerung-und-freigaben). Lege dafür keine zusätzlichen Einzelmeldungen als Tickets an.
 
 Ohne andere Angabe bezieht sich Feedback auf den neuesten `dev`-Build. Die Erlaubnis weiterzumachen beendet die Runde. Verlange keinen bestimmten Wortlaut, keine Buildnummer und keine eigene Nachricht zum Start oder Abschluss. Die Freigabe kann schon nach dem Merge vorliegen. Frage nur nach offenen Sachentscheidungen. Bei einem ausdrücklich anderen Teststand behalte diesen Bezug im Chat, prüfe die passende Lieferung und lasse die aktuelle Freigabe unverändert. Eine Frage oder die bloße Nachricht über einen Merge gibt die Weiterarbeit nicht frei.
 
@@ -43,7 +43,7 @@ Der Schlüssel `grunddesign:<app>:<runde>:<anzahl>` gehört zur geöffneten App 
 
 Beim [Neustart des Setups](../../../wiki/standards/grunddesign.md#fortsetzen) gilt zuerst die gemeinsame Rückfrage im Setup-Chat. Warte auf die neue Antwort. Nur nach Löschung des Originals und Zustimmung zur Übernahme der benannten Bildrunde darf ein neuer `project_setup`-Chat mit `signal_signal_bridge_resume_design` denselben Vorgang übernehmen. Prüfe danach mit `wait` alle Seiten neu. Eine Übernahme erlaubt keine erneute Anwendung einer bereits angenommenen Antwort.
 
-Zum [Setup-Abschluss](../../../wiki/project/project-initialization.md#wann-ralph-starten-kann) prüft die Bridge Konto, Absender und Projektgruppe ohne laufenden Ralph-Prozess. Erst der anschließende Aufruf von `npm run ralph` durch den Nutzer bindet die Ralph-Sitzung und startet das erste Epic. Fordere dafür keinen Signal-Befehl an. Reservierte Ralph-Nachrichten verarbeitet der Controller; sie erteilen keine Designfreigabe.
+Zum [Setup-Abschluss](../../../wiki/project/project-initialization.md#wann-ralph-starten-kann) prüft die Bridge Konto, Absender und Projektgruppe ohne laufenden Ralph-Prozess. Erst der anschließende Aufruf von `npm run ralph` durch den Nutzer bindet die Ralph-Sitzung und startet das erste Epic. Fordere dafür keinen Signal-Befehl an. Ralph verarbeitet die für ihn reservierten Nachrichten; sie erteilen keine Designfreigabe.
 
 ## Signal-Fehler beheben
 

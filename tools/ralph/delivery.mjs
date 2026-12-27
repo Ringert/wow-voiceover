@@ -13,7 +13,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { checkTestAccess } from "./epic-state.mjs";
 import { orderedTargets } from "./epic-policy.mjs";
-import { appGitOptions } from "./git-access.mjs";
+import { appOrigin } from "./git-access.mjs";
 
 function digest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -323,15 +323,14 @@ async function accept(
     capture: true,
   });
 
-  const settings = projectAccess
-    ? appGitOptions(projectRoot, repo.toLowerCase(), remote)
-    : [];
+  if (projectAccess && appOrigin(projectRoot, repo.toLowerCase()) !== remote) {
+    throw new Error("Projektadresse für die Abnahme prüfen.");
+  }
 
   requireActive(item);
   await execute(
     [
       "git",
-      ...settings,
       "clone",
       "--no-local",
       "--no-checkout",

@@ -1,22 +1,14 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  copyFile,
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  rename,
-  rm,
-} from "node:fs/promises";
+import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { constants } from "node:fs";
 import { locate } from "./project-profile.mjs";
 import { epicProfile } from "./epic-state.mjs";
-import { controllerProfile } from "./controller-link.mjs";
 import { epicPolicy } from "./epic-policy.mjs";
 import { appOrigin } from "./git-access.mjs";
+import { projectAccess, SetupError } from "./github-app-token.mjs";
 
 const exec = promisify(execFile);
 
@@ -96,21 +88,13 @@ async function main() {
   });
 
   const settings = JSON.parse(config);
-  const policy = epicPolicy(info.repo, settings?.epicPolicy);
-  const profile =
-    policy?.merge === "ralph"
-      ? await controllerProfile(project, info.repo, undefined, policy).catch(
-          (error) => {
-            throw new BootstrapError(error.message);
-          },
-        )
-      : await localProfile(project, info);
+  const policy = epicPolicy(
+    info.repo,
+    settings?.epicPolicy,
+    settings?.deployment,
+  );
+  const profile = await localProfile(project, info);
 
-  if (policy && (!profile.restricted || profile.contents !== "write")) {
-    throw new BootstrapError(
-      "Projekt-App: Contents zum Schreiben und ausschließlich vereinbarte Rechte erforderlich.",
-    );
-  }
   if (!policy) {
     console.log(
       "GitHub-App für den bestehenden klassischen Ablauf geprüft. Kein Epic-Profil angelegt.",
@@ -146,12 +130,7 @@ async function localProfile(project, info) {
       ".secrets/ fehlt oder ist ein Link. Lege ralph-github-app.json und ralph-github-app.pem dort ab.",
     );
   }
-  const ids = [
-    "ralph-github-app.json",
-    "ralph-github-app.pem",
-    "ralph-github-app-token",
-  ];
-
+  const ids = ["ralph-github-app.json", "ralph-github-app.pem"];
   for (const file of ids) {
     try {
       await exec("git", [
@@ -170,57 +149,18 @@ async function localProfile(project, info) {
       );
     }
   }
-  for (const file of ids.slice(0, 2)) {
+  for (const file of ids) {
     await makePrivate(join(secrets, file));
   }
-  const helper = join(secrets, ids[2]);
-  const copy = join(secrets, ".setup-" + randomUUID());
-  try {
-    await copyFile(
-      join(project, "tools", "ralph", "github-app-token.mjs"),
-      copy,
-      constants.COPYFILE_EXCL,
-    );
-    const f = await open(copy, "r+");
-    try {
-      await f.chmod(0o700);
-    } finally {
-      await f.close();
-    }
-    await rename(copy, helper);
-  } finally {
-    await rm(copy, { force: true }).catch(() => {});
-  }
 
-  let profile;
-  try {
-    const { stdout } = await exec(
-      process.execPath,
-      [helper, info.repo, "--check"],
-      {
-        timeout: 35000,
-        maxBuffer: 4096,
-      },
-    );
-
-    profile = JSON.parse(stdout);
-    epicProfile(profile);
-  } catch (error) {
-    // The setup helper reports only constant labels and HTTP status codes.
-    const message = error.stderr?.trim();
-    throw new BootstrapError(
-      message || "GitHub-App konnte nicht geprüft werden.",
-    );
-  }
-
-  return profile;
+  return epicProfile(await projectAccess(project, info.repo, { check: true }));
 }
 
 if (process.argv[2]) {
   main().catch((error) => {
     console.error(
       "Ralph-Setup-Fehler: " +
-        (error instanceof BootstrapError
+        (error instanceof BootstrapError || error instanceof SetupError
           ? error.message
           : "Workspace-Profil nicht eingerichtet. origin, Dateisystem und bestehenden Ralph-Zustand prüfen."),
     );

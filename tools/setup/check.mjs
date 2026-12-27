@@ -168,7 +168,6 @@ async function prepareStart(info, deps, journal, waiting, expected, sha) {
     );
     delete flow.setupPending;
     flow.policy = deps.epic.config.policy;
-    flow.profile = deps.profile;
     flow.setupReady = {
       signalRoute: route,
       sha,
@@ -237,7 +236,7 @@ export async function checkSetup([stage, ...args]) {
     );
     requireValue(
       deps.epic.config.policy,
-      "Git-Zugang, Merge-Schutz und Testfreigabe im privaten Profil festlegen.",
+      "Git-Zugang, Merge und Testfreigabe im privaten Profil festlegen.",
     );
     const design = await checkDesign(args, true);
     const sha = setupHead(info);
@@ -247,7 +246,7 @@ export async function checkSetup([stage, ...args]) {
     );
     requireValue(
       await deps.epic.github.preflight({ access: true }),
-      "Git-Zugang und Branchschutz für dev prüfen.",
+      "Projekt-App und Git-Zugang zu dev prüfen.",
     );
     const result = await deps.delivery.checkDev({ repo: info.repo, sha });
     requireValue(

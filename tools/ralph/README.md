@@ -16,21 +16,18 @@ Lass das Terminal offen. `npm run ralph -- status` zeigt den aktuellen Stand.
 
 ## Zugänge und Freigaben
 
-Der Inhaber richtet die GitHub-App des Projekts und den
-Branchschutz ein. Die [Ersteinrichtung](../../wiki/project/erste-einrichtung.md)
-beschreibt den App-Zugang über HTTPS und den optionalen
-[getrennten Controller](../../wiki/project/erste-einrichtung.md#getrennten-controller-einrichten).
-Im Dev Container verwenden Git und `gh` nur diese App. Bei automatischem
-Merge übernimmt der Controller den Push des Epic-Branches über
-`node tools/ralph/push-branch.mjs`. Sein Schreibzugang bleibt auf dem Host.
-Der Inhaber mergt den Einrichtungs-PR vor der Registrierung eines neuen
-Pflichtstatus `ralph/epic-review`.
+Im Dev Container verwenden Git, `gh`, OpenCode und Ralph dieselbe
+[Projekt-App über HTTPS](../../wiki/project/erste-einrichtung.md).
+Arbeitsbranches lassen sich direkt mit `git push` veröffentlichen.
+Für Änderungen an `.github/workflows/` erteilst du der App in GitHub
+**Workflows: Read and write**. GitHub setzt die Branchregeln durch.
 
 Das [private Profil](../../wiki/project/epic-loop.md#testweg-wählen) regelt
 Merge und Testfreigabe unabhängig. Im Inhaberprofil mergst du den geprüften
-Epic-PR. Nur bei `merge: "ralph"` darf der Controller nach Freigabe durch den
-separaten Review-Bot und erfolgreicher Pflicht-CI den geprüften Head nach
-`dev` mergen. Bei `feedback: "required"` wartet Ralph auf deine
+Epic-PR. Bei `merge: "ralph"` prüft ein anderer Agent als der Developer
+den aktuellen Head. Der Orchestrator meldet die Freigabe mit
+`progress --review <PR>:<SHA>`. Ralph mergt genau diesen Stand über
+GitHub nach `dev`. Bei `feedback: "required"` wartet Ralph auf deine
 [Testfreigabe](../../wiki/project/epic-loop.md#steuerung-und-freigaben).
 Bei `continue` braucht er die lokale Abnahme und alle
 [Testnachweise](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter)
@@ -99,10 +96,9 @@ bei einem nachgewiesenen Merge den exakten Beta-Build abwarten. Die
 Projektkonfiguration, GitHub-App und Signal-Einrichtung müssen verfügbar sein.
 Bei manueller Testfreigabe prüft Ralph den GitHub-Beleg für genau diesen Build.
 Er enthält die Zuordnung zu Epic, Commit und Build ohne den Feedbacktext.
-Im Epic-Modus enthält der Review-Status der Projekt-App am geprüften
-Head die PR-Nummer, die Freigabeart und einen Fingerabdruck der vereinbarten
-Git-, Merge- und Testoptionen. Der Wiederanlauf prüft diese Angaben, den
-Merge-Akteur und die Integration auf `dev`. Bei einer Abweichung zuerst das
+Der Epic-PR enthält die Epic-Nummer und einen Fingerabdruck der vereinbarten
+Git-, Merge- und Testoptionen. Der Wiederanlauf prüft diese Angaben und
+die Integration des Merge-Commits auf `dev`. Bei einer Abweichung zuerst das
 ursprüngliche Profil wiederherstellen und die offene Freigabe prüfen.
 Bei einem unklaren jüngsten Merge bleibt der Wiederanlauf stehen.
 Für wiederhergestellte externe Testziele mit `epicPolicy` führt Ralph

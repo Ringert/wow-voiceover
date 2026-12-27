@@ -1,9 +1,8 @@
 name: Deploy Compose
 
-# Copy to .github/workflows only for projects with a deployed Compose stack.
 on:
   push:
-    branches: [dev, staging]
+    branches: [dev, staging, main]
 
 permissions: {}
 
@@ -16,19 +15,14 @@ jobs:
     permissions:
       contents: read
     if: >-
-      github.event.repository.private == true &&
-      github.ref_protected == true &&
-      github.repository == vars.DEPLOY_REPOSITORY &&
-      ((github.ref == 'refs/heads/dev' && vars.DEPLOY_DEV_ENABLED == 'true' &&
-        vars.DEPLOY_DEV_RUNNER_LABEL != '') ||
-       (github.ref == 'refs/heads/staging' && vars.DEPLOY_STAGING_ENABLED == 'true' &&
-        vars.DEPLOY_STAGING_RUNNER_LABEL != ''))
+      github.event.deleted == false &&
+      ((github.ref_name == 'dev' && vars.DEPLOY_DEV_ENABLED == 'true') ||
+       (github.ref_name == 'staging' && vars.DEPLOY_STAGING_ENABLED == 'true') ||
+       (github.ref_name == 'main' && vars.DEPLOY_MAIN_ENABLED == 'true'))
     runs-on:
-      [
-        self-hosted,
-        Linux,
-        "${{ github.ref_name == 'dev' && vars.DEPLOY_DEV_RUNNER_LABEL || vars.DEPLOY_STAGING_RUNNER_LABEL }}",
-      ]
+      - self-hosted
+      - Linux
+      - "${{ github.event.repository.name }}-compose-${{ github.ref_name }}"
     environment: ${{ github.ref_name }}
     timeout-minutes: 30
     defaults:
@@ -45,14 +39,10 @@ jobs:
           CHECKOUT_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          checkout_token=$CHECKOUT_TOKEN
+          fetch_token=$CHECKOUT_TOKEN
           unset CHECKOUT_TOKEN
           fail() { printf '%s\n' "$1" >&2; exit 1; }
-          case "$GITHUB_REF" in
-            refs/heads/dev) branch=dev ;;
-            refs/heads/staging) branch=staging ;;
-            *) fail 'Nur dev und staging dürfen automatisch deployen.' ;;
-          esac
+          branch=$GITHUB_REF_NAME
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || fail 'GitHub-Revision ungültig.'
           [[ "$DEPLOY_CHECKOUT" == /* && "$DEPLOY_CHECKOUT" != / ]] || fail 'Absoluten Deploy-Checkout konfigurieren.'
           [[ "$DEPLOY_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Eigenen Compose-Projektnamen konfigurieren.'
@@ -68,12 +58,14 @@ jobs:
           shopt -s nocasematch
           [[ "$origin" == "$expected" && "$(git config --get-all remote.origin.url)" == "$expected" ]] || fail 'Direkte HTTPS-Adresse des Zielrepos für origin einrichten.'
           shopt -u nocasematch
-          [[ -n "$checkout_token" && ! -e "$HOME/.netrc" ]] || fail 'Exklusiven Actions-Zugang prüfen.'
-          CHECKOUT_TOKEN="$checkout_token" git -c credential.helper= \
+          [[ -n "$fetch_token" && ! -e "$HOME/.netrc" ]] || fail 'Exklusiven Actions-Zugang prüfen.'
+          # Only the credential helper should expand CHECKOUT_TOKEN.
+          # shellcheck disable=SC2016
+          CHECKOUT_TOKEN="$fetch_token" git -c credential.helper= \
             -c 'credential.helper=!f() { if test "$1" = get; then printf "username=x-access-token\npassword=%s\n\n" "$CHECKOUT_TOKEN"; fi; }; f' \
             -c http.extraHeader= -c http.followRedirects=false -c core.hooksPath=/dev/null \
             fetch --no-tags --no-recurse-submodules origin "refs/heads/$branch"
-          unset checkout_token
+          unset fetch_token
           if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
             echo 'Ein neuerer Push liegt bereits vor. Dieser Lauf deployt nichts.'
             exit 0

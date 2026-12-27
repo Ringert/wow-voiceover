@@ -1,67 +1,62 @@
-import { allowedMerge, policyId } from "./epic-policy.mjs";
+import { policyId } from "./epic-policy.mjs";
 
-const reviewContext = "ralph/epic-review";
 const oid = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
 
-export function reviewDescription(number, policy) {
-  if (!Number.isSafeInteger(number) || number < 1) {
-    throw new Error("Review ohne PR-Nummer.");
+// GitHub decides which checks are required. Only diagnose a blocked PR to
+// distinguish failed CI (send it back for repair) from pending checks/reviews.
+const requiredChecks = `query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      headRefOid
+      statusCheckRollup {
+        contexts(first: 100, after: $after) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            ... on CheckRun { isRequired(pullRequestId: $id) status conclusion }
+            ... on StatusContext { isRequired(pullRequestId: $id) state }
+          }
+        }
+      }
+    }
   }
+}`;
 
-  return `Ralph: PR #${number} geprüft · ${policy.feedback} · ${policyId(policy)}`;
-}
-
-async function reviewed(gh, root, pr, policy) {
-  const statuses = await gh(
-    `${root}/commits/${pr.head.sha}/statuses?per_page=100`,
-    [],
-    { pages: true },
-  );
-
-  const status = statuses.find((entry) => entry.context === reviewContext);
+function failedRequiredCheck(check) {
+  if (!check?.isRequired) {
+    return false;
+  }
+  if (check.state) {
+    return ["ERROR", "FAILURE"].includes(check.state);
+  }
 
   return (
-    status?.state === "success" &&
-    status.creator?.type === "Bot" &&
-    Number.isSafeInteger(pr.user?.id) &&
-    pr.user.id > 0 &&
-    status.creator.id === pr.user.id &&
-    status.description === reviewDescription(pr.number, policy)
+    check.status === "COMPLETED" &&
+    !["SUCCESS", "NEUTRAL", "SKIPPED"].includes(check.conclusion)
   );
 }
 
-// GitHub also permits skipped/neutral checks. Automatic integration requires
-// a successful check run from every configured CI app on this exact revision.
-async function checkCI(gh, root, pr, checks) {
-  const runs = await gh(
-    `${root}/commits/${pr.head.sha}/check-runs?filter=latest&per_page=100`,
-    [],
-    { pages: true, checkRuns: true },
-  );
-
-  for (const { context, app_id: appId } of checks) {
-    if (context === reviewContext) {
-      continue;
-    }
-    const required = runs.filter(
-      (run) =>
-        run.head_sha === pr.head.sha &&
-        run.name === context &&
-        run.app?.id === appId,
-    );
-
-    if (
-      !required.length ||
-      required.some((run) => run.status !== "completed")
-    ) {
+async function blockedPull(gh, pr) {
+  let after;
+  do {
+    const result = await gh("graphql", [
+      "-f",
+      `query=${requiredChecks}`,
+      "-f",
+      `id=${pr.node_id}`,
+      ...(after ? ["-f", `after=${after}`] : []),
+    ]);
+    const pull = result.data?.node;
+    if (pull?.headRefOid !== pr.head.sha) {
       return "waiting";
     }
-    if (required.some((run) => run.conclusion !== "success")) {
+    const page = pull.statusCheckRollup?.contexts;
+    if (page?.nodes.some(failedRequiredCheck)) {
       return "failed";
     }
-  }
+    after = page?.pageInfo.hasNextPage && page.pageInfo.endCursor;
+  } while (after);
 
-  return "success";
+  return "waiting";
 }
 
 // A lost response is reconciled from GitHub on the next poll. No ticket,
@@ -70,9 +65,7 @@ export async function mergeEpic({
   gh,
   root,
   pr,
-  checks,
   policy,
-  dev,
   method,
   readPull,
   readReview,
@@ -80,65 +73,36 @@ export async function mergeEpic({
 }) {
   if (
     !method ||
-    !oid(dev) ||
-    !checks?.length ||
+    !oid(pr.head.sha) ||
     pr.base.ref !== "dev" ||
     policy?.merge !== "ralph"
   ) {
     throw new Error("Merge nach dev: geprüfte GitHub-Konfiguration fehlt.");
   }
+  const [fresh, review] = await Promise.all([readPull(), readReview()]);
   if (
-    pr.base.sha !== dev ||
-    pr.mergeable_state === "behind" ||
-    pr.mergeable === false
+    fresh.number !== pr.number ||
+    fresh.head.sha !== pr.head.sha ||
+    fresh.base.ref !== "dev" ||
+    fresh.state !== "open" ||
+    fresh.merged !== false ||
+    fresh.draft !== false ||
+    review.state !== "ready"
   ) {
-    return "update";
-  }
-
-  // Read all decisions for the pinned head together. The PR lookup also
-  // validates the repository, author, branches and assignment markers.
-  async function checkReady() {
-    const [fresh, status, ci, review] = await Promise.all([
-      readPull(),
-      reviewed(gh, root, pr, policy),
-      checkCI(gh, root, pr, checks),
-      readReview(),
-    ]);
-
-    if (
-      fresh.number !== pr.number ||
-      fresh.head.sha !== pr.head.sha ||
-      fresh.base.ref !== "dev" ||
-      fresh.base.sha !== dev ||
-      fresh.state !== "open" ||
-      fresh.merged !== false ||
-      fresh.draft !== false ||
-      !status ||
-      review.state !== "ready"
-    ) {
-      return "waiting";
-    }
-    if (ci !== "success") {
-      return ci;
-    }
-
-    return fresh.mergeable === true && fresh.mergeable_state === "clean"
-      ? "ready"
-      : "waiting";
-  }
-
-  const before = await checkReady();
-  if (before !== "ready") {
-    return before;
-  }
-  if (!(await stillCurrent())) {
     return "waiting";
   }
-  // The foreground may take seconds to reply. Even an unchanged head can
-  // lose its review or get a new, unsuccessful CI run in that interval.
-  const after = await checkReady();
-  if (after !== "ready") {
-    return after;
+  if (fresh.mergeable_state === "behind" || fresh.mergeable === false) {
+    return "update";
+  }
+  if (fresh.mergeable_state === "blocked") {
+    return blockedPull(gh, fresh);
+  }
+  if (
+    fresh.mergeable !== true ||
+    !["clean", "unstable"].includes(fresh.mergeable_state) ||
+    !(await stillCurrent())
+  ) {
+    return "waiting";
   }
   const result = await gh(`${root}/pulls/${pr.number}/merge`, [
     "-X",
@@ -157,18 +121,15 @@ export async function mergeEpic({
 }
 
 export async function checkIntegratedPull(gh, root, pr, config) {
-  if (!allowedMerge(pr, config) || !oid(pr.merge_commit_sha)) {
-    throw new Error("Epic-Merge: Akteur oder Merge-Commit stimmt nicht.");
+  if (!pr.merged || pr.base?.ref !== "dev" || !oid(pr.merge_commit_sha)) {
+    throw new Error("Epic-Merge: Zielbranch oder Merge-Commit stimmt nicht.");
   }
   const comparison = await gh(`${root}/compare/${pr.merge_commit_sha}...dev`);
   if (
     comparison.merge_base_commit?.sha !== pr.merge_commit_sha ||
-    !["identical", "ahead"].includes(comparison.status) ||
-    !(await reviewed(gh, root, pr, config.policy))
+    !["identical", "ahead"].includes(comparison.status)
   ) {
-    throw new Error(
-      "Epic-Merge: Review, ursprüngliche Testfreigabe, Testziele oder Integration auf dev prüfen.",
-    );
+    throw new Error("Epic-Merge: Integration auf dev prüfen.");
   }
 
   return {

@@ -109,11 +109,9 @@ export function lifecycleRoute(binding, input, replyIdentity) {
     return null;
   }
   const beta = flow.beta;
-  const pr = a?.mergeIntent ?? a?.pr;
+  const pr = a?.pr;
   const deploying = a?.phase === "deploy";
-  const merging =
-    pr && (a.mergeIntent || ["merge", "owner-merge"].includes(a.phase));
-
+  const merging = pr && ["merge", "owner-merge"].includes(a.phase);
   if (!deploying && !merging && (!beta || a)) {
     return null;
   }

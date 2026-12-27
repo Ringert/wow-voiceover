@@ -43,19 +43,10 @@ export function epicProfile(value) {
     !Number.isSafeInteger(value.ownerId) ||
     value.ownerId < 1 ||
     !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$/.test(value.owner ?? "") ||
-    (value.isolated === true
-      ? value.appTokenCommand != null ||
-        !Number.isSafeInteger(value.reviewer?.id) ||
-        value.reviewer.id <= 0 ||
-        !/^[a-z0-9][a-z0-9-]{0,90}\[bot\]$/.test(value.reviewer.login) ||
-        value.reviewer.login === "github-actions[bot]" ||
-        value.reviewer.login === value.appLogin?.toLowerCase()
-      : typeof value.appTokenCommand !== "string" ||
-        !value.appTokenCommand.startsWith("/")) ||
     !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,90}\[bot\]$/.test(value.appLogin ?? "")
   ) {
     throw new Error(
-      "Epic-Modus: dev, Review-Modus, GitHub-Inhaber und App-Zugang konfigurieren.",
+      "Epic-Modus: Projekt-App im Dev Container mit npm run setup einrichten.",
     );
   }
 
@@ -65,16 +56,6 @@ export function epicProfile(value) {
     ownerId: value.ownerId,
     owner: value.owner.toLowerCase(),
     appLogin: value.appLogin.toLowerCase(),
-    ...(value.isolated === true
-      ? {
-          isolated: true,
-          reviewer: { id: value.reviewer.id, login: value.reviewer.login },
-        }
-      : { appTokenCommand: value.appTokenCommand }),
-    ...(value.contents ? { contents: value.contents } : {}),
-    ...(value.actions ? { actions: value.actions } : {}),
-    ...(value.checks ? { checks: value.checks } : {}),
-    ...(value.restricted === true ? { restricted: true } : {}),
   };
 }
 
@@ -141,15 +122,13 @@ export function epicStatus(run) {
           : "wartet auf Rückmeldung" +
             (run.active.pr ? " und prüft GitHub" : ""),
         dispatch: "übergibt den nächsten Schritt an OpenCode",
-        "independent-review": "wartet auf das unabhängige GitHub-Review",
-        "owner-review": "wartet auf dein GitHub-Review",
         deploy: run.active.testResponse?.approvalId
           ? "Freigabe liegt vor, der Teststand wird noch geprüft"
           : "wartet auf die verfügbare Beta",
         diagnosis: run.active.diagnosis?.blocked
           ? "Abnahme pausiert. Bitte den gemeldeten Schritt im Projektchat klären"
           : "prüft die Ursache der fehlenden Abnahme",
-        merge: "prüft den PR und die Pflichtchecks für den Merge nach dev",
+        merge: "wartet auf den Merge nach dev durch GitHub",
         "owner-merge": run.error
           ? "Merge-Status offen; Ralph prüft erneut"
           : "wartet auf deinen Merge in GitHub",

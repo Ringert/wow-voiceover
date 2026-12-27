@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readNotes } from "./notes.mjs";
 
@@ -12,8 +14,14 @@ const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
 async function appReadiness() {
   try {
     const { workspaceApp } = await import("../ralph/workspace-app.mjs");
-    const { checkContainer } = await import("../ralph/git-access.mjs");
-    checkContainer(workspaceApp());
+    const { checkout } = workspaceApp();
+    if (
+      !["json", "pem"].every((ext) =>
+        existsSync(join(checkout, ".secrets", `ralph-github-app.${ext}`)),
+      )
+    ) {
+      return "Die Projekt-App zuerst nach wiki/project/erste-einrichtung.md einrichten. Bis dahin den lokalen Stand prüfen.";
+    }
 
     return "Die lokale App-Konfiguration ist vorhanden. Prüfe vor dem Remote-Abgleich die Zuordnung mit gh auth status --hostname github.com.";
   } catch {
@@ -95,7 +103,7 @@ export async function main(
         "Fasse kurz zusammen, was geplant ist, was schon funktioniert, was du übernehmen würdest, was sich widerspricht, was fehlt und welcher Schritt folgt. Frage mich direkt danach im Setup-Chat zuerst, ob du die gefundenen reinen Einrichtungstickets nach den jeweiligen Prüfungen schließen sollst. Nenne Nummern und Bedingungen. Erhalte Produktaufgaben und Inhaberzuständigkeiten.",
         "Frage bei jedem Start auch: „Stimmt das so noch und soll ich damit fortfahren, oder möchtest du etwas ändern?“ Warte vor Änderungen auf meine neue Antwort, auch im selben Chat und bei unverändertem Stand. Frühere Antworten und Notizen erteilen keine Freigabe.",
         "Sichere danach jeden offenen Schritt mit eigener Zusammenfassung in .local/tools/setup/TODO.md über tools/setup/notes.mjs. Vor und nach Aktionen aktualisieren und zurücklesen. Führe mich Schritt für Schritt mit konkreten, begründeten Vorschlägen aus dem bisherigen Stand durch die offenen Punkte.",
-        "Kläre App-Rechte, Schutzregeln, Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments getrennt. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
+        "Verwende die bestehende Projekt-App und die Branchregeln von GitHub. Kläre offene Entscheidungen zu Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
         "Schütze bestehende Läufe. Starte Ralph nie selbst. Die Projektgrenzen aus AGENTS.md haben Vorrang. Melde ausstehende Voraussetzungen für die Übergabe.",
       ].join(" "),
     );

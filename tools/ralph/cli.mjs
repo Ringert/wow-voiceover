@@ -21,7 +21,7 @@ export { locate, readConfig, supervise };
 
 const filename = fileURLToPath(import.meta.url);
 const usage =
-  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --signal --setup | start <GitHub URL> [--goal <product goal>] [--signal] | epic-check | epic-feedback-input <number> --session <id> --operation <key> | claim | wait | progress | report";
+  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --signal --setup | start <GitHub URL> [--goal <product goal>] [--signal] | epic-feedback-input <number> --session <id> --operation <key> | claim | wait | progress | report";
 
 // Check the same baseline at handoff and again when the owner starts Ralph.
 // A pre-existing feature branch would resume different work in the checkout.
@@ -234,7 +234,7 @@ export function prepareEpicCheckout(
     );
   }
   // The next foreground tick loads this checkout's code again. Do not silently
-  // switch to an older controller, and never rebase or rewrite a user's branch.
+  // switch to an older Ralph version or rewrite a user's branch.
   try {
     git(
       cwd,
@@ -267,16 +267,16 @@ export function prepareEpicCheckout(
   );
 }
 
-async function integrations(info, config, { githubOnly = false } = {}) {
+async function integrations(info, config) {
   const { createGitHub } = await import("./github.mjs");
   const epic = epicProfile(config.epicFlow);
   if (epic) {
-    epic.policy = epicPolicy(info.repo, config.epicPolicy);
+    epic.policy = epicPolicy(info.repo, config.epicPolicy, config.deployment);
     if (!epic.policy) {
       throw new Error("Merge und Testweg zuerst mit npm run setup einrichten.");
     }
   }
-  if (epic && !githubOnly && config.signal !== true) {
+  if (epic && config.signal !== true) {
     throw new Error("Im Epic-Profil signal auf true setzen.");
   }
   const epicGitHub =
@@ -286,10 +286,6 @@ async function integrations(info, config, { githubOnly = false } = {}) {
       repo: info.repo,
       config: epic,
     });
-
-  if (githubOnly) {
-    return { epic: epic && { config: epic, github: epicGitHub } };
-  }
   const github = createGitHub({
     directory: info.checkout,
     repo: info.repo,
@@ -392,7 +388,7 @@ async function checkFirstStart(info, journal, run, adapters) {
   ) {
     throw new Error(changed);
   }
-  checkPolicy(flow, deps.epic.config.policy, deps.profile);
+  checkPolicy(flow, deps.epic.config.policy);
   if (!(await deps.epic.github.preflight({ access: true }))) {
     throw new Error(changed);
   }
@@ -448,7 +444,7 @@ function feedbackRound(run, { session, operation }) {
 }
 
 function readFeedbackPoint(info, target, values) {
-  // Read only the assigned feedback while the controller owns the journal.
+  // Read only the assigned feedback while Ralph owns the journal.
   const db = new DatabaseSync(join(info.directory, "journal.sqlite"), {
     readOnly: true,
     timeout: 5000,
@@ -528,7 +524,6 @@ export async function main(
       ![
         "start",
         "arm",
-        "epic-check",
         "epic-feedback-input",
         "epic-feedback-report",
         "epic-diagnosis-report",
@@ -553,18 +548,6 @@ export async function main(
     throw new Error("Supply a product goal with start.");
   }
   const info = locate(cwd, env);
-  if (command === "epic-check") {
-    const deps = await adapters(info, readConfig(info.directory), {
-      githubOnly: true,
-    });
-
-    if (!deps.epic) {
-      throw new Error("Epic-Modus ist nicht eingerichtet.");
-    }
-    output(JSON.stringify(await deps.epic.github.seed()));
-
-    return;
-  }
   const missingJournal = !existsSync(join(info.directory, "journal.sqlite"));
   let recovery;
   if (launch && missingJournal) {
@@ -604,7 +587,6 @@ export async function main(
       active,
       checkoutMove,
       policy: deps.epic.config?.policy,
-      profile: deps.profile,
     };
   }
   if (!recovery && !["start", "arm"].includes(command) && missingJournal) {

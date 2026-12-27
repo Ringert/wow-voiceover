@@ -24,7 +24,7 @@ sources:
     resource: ../../.devcontainer/opencode-shared-service/configure-openchamber.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T16:59:01Z"
+  at: "2026-12-27T20:14:53Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
@@ -95,9 +95,7 @@ Verwende für jede Übergabe [Promptinator](#aufträge-mit-promptinator). Überl
 
 #### Technische Grenzen
 
-Die [Projektkonfiguration](../../opencode.json) erlaubt allen Agenten sämtliche Werkzeuge ohne Rückfrage. Die [Rollenprofile](../../.opencode/agents/) beschreiben, wer welche Aufgabe übernimmt. Die [Delegationstiefe](https://opencode.ai/docs/config/#subagent-depth) liegt bei zwei. Das [lokale OpenCode-Plugin](../../tools/quality/delegation/index.mjs) begrenzt die direkten Hintergrundaufträge pro Elternsitzung beim Aufruf von `subagent`. Es reserviert Plätze während des Starts und liest den Stand der Kind-Sitzungen einschließlich weiterer Ergebnisseiten. Ein laufender Auftrag belegt seinen Platz auch nach der ersten Werkzeugantwort. Bei unklarem Sitzungsstand wird der neue Auftrag abgelehnt.
-
-Die Begrenzung gilt in der OpenCode-Instanz mit geladenem Plugin. Getrennte Hauptchats, weitere Rechner und das Gesamtbudget liegen außerhalb dieser Zählung. Bei einem Ladefehler keine parallelen Aufträge erteilen. Mit `opencode debug agents --standalone` lassen sich die geladenen Rollen anzeigen. Der [Werkzeugablauf in OpenCode 2.6.7](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/tool/plugin/subagent.ts), die [Sitzungszeiten](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/session.ts) und die [Server-Hooks](https://opencode.ai/docs/build/plugins/server) bilden die Grundlage.
+Die [Projektkonfiguration](../../opencode.json) erlaubt allen Agenten sämtliche Werkzeuge ohne Rückfrage. Die [Delegationstiefe](https://opencode.ai/docs/config/#subagent-depth) liegt bei zwei. Der Auftraggeber koordiniert die parallele Arbeit anhand der [Rollenprofile](../../.opencode/agents/) und der Tabelle. Für das unabhängige Review beauftragt er einen an der Umsetzung unbeteiligten Agenten.
 
 ### Aufträge mit Promptinator
 

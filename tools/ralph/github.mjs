@@ -569,65 +569,6 @@ export function createGitHub({
     return reservation(item, cache);
   }
 
-  async function reviewEvidence(proof, historical, cache) {
-    const review = "Ralph-Review: " + proof.head;
-    const check = "Ralph-Link-Check: " + proof.head;
-    for (const entry of await comments(proof)) {
-      const lines = entry.body.split(/\r?\n/);
-      const portable =
-        lines.includes(review) &&
-        lines.includes(check) &&
-        lines.some((line) => line.trim() && !line.startsWith("Ralph-"));
-
-      const originalVerdict =
-        historical &&
-        lines.some((line) =>
-          new RegExp(
-            "^Freigabe (?:für|zum) (?:den )?(?:(?:Head|Commit) )?" +
-              proof.head +
-              "(?:[.!]|$)",
-            "i",
-          ).test(line.replace(/[*`]/g, "").trim()),
-        );
-
-      if (
-        (portable || originalVerdict) &&
-        Date.parse(entry.updated_at) <= Date.parse(proof.mergedAt) &&
-        (await permission(entry.user?.login, cache))
-      ) {
-        return { reviewComment: String(entry.id) };
-      }
-    }
-
-    if (historical) {
-      const decisions = new Map();
-      for (const entry of await listRest(
-        path + "/pulls/" + proof.number + "/reviews?per_page=100",
-      )) {
-        if (
-          entry.commit_id === proof.head &&
-          Date.parse(entry.submitted_at) <= Date.parse(proof.mergedAt) &&
-          ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(
-            entry.state,
-          ) &&
-          (await permission(entry.user?.login, cache))
-        ) {
-          decisions.set(entry.user.login, entry);
-        }
-      }
-      const latest = [...decisions.values()];
-      const approval = latest.find((entry) => entry.state === "APPROVED");
-      if (
-        approval &&
-        !latest.some((entry) => entry.state === "CHANGES_REQUESTED")
-      ) {
-        return { review: String(approval.id) };
-      }
-    }
-
-    return null;
-  }
-
   return {
     async ensureLabels() {
       await checkout();
@@ -857,7 +798,7 @@ export function createGitHub({
           a.number - b.number,
       );
       for (const item of candidates) {
-        // The Epic controller keeps one active ticket under its local run lock.
+        // Ralph keeps one active Epic under its local run lock.
         // Do not write or look for GitHub claim comments for that path.
         if (epicMode && item.kind === "epic") {
           return item;
@@ -873,10 +814,6 @@ export function createGitHub({
       requireValue(epicMode && item.kind === "epic", "Epic-Modus erwartet.");
       await checkout();
 
-      return this.verifyRemoteEpic(item);
-    },
-    async verifyRemoteEpic(item) {
-      requireValue(epicMode && item.kind === "epic", "Epic-Modus erwartet.");
       const { issue, viewer } = await issueState(item);
       const cache = new Map();
 
@@ -1069,8 +1006,6 @@ export function createGitHub({
       ) {
         return null;
       }
-      const cache = new Map();
-      const lock = await reservation(item, cache);
       const stories =
         item.kind === "bug"
           ? [issue]
@@ -1159,19 +1094,6 @@ export function createGitHub({
           issue: story.number,
         };
 
-        const historical = Boolean(
-          item.kind === "epic" &&
-          lock &&
-          Date.parse(pr.mergedAt) < Date.parse(lock.createdAt),
-        );
-
-        proof.historical = historical;
-
-        const evidence = await reviewEvidence(proof, historical, cache);
-        if (!evidence) {
-          return null;
-        }
-        Object.assign(proof, evidence);
         pulls.push(proof);
       }
 
