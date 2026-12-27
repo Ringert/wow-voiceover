@@ -43,6 +43,16 @@ Ein erneuter Startauftrag ist dafür nicht nötig. Ein archivierter oder
 pausierter Chat und ein vorübergehender Verbindungsausfall lösen keinen
 Wechsel aus.
 
+Bei einer offenen Rückfrage prüft der Ersatzchat eines klassischen Laufs
+zuerst nur die Frage und die zugehörigen Antworten. Bei Signal müssen die
+Auflösung der Frage und die Übernahme im Chat vorliegen. Erst danach erhält
+der neue Chat den Arbeitsauftrag mit dem gesicherten Fortschritt und einer
+eventuell laufenden Reparatur. Eine Abschlussmeldung führt zur Prüfung.
+Geht die Zustellquittung vor einer weiteren Frage verloren, prüft Ralph
+die Übernahme durch den Chat oder liest den Auftrag anhand seiner Kennung
+in der Warteschlange und im Verlauf nach. Einen bereits angenommenen
+Auftrag sendet Ralph nach der Antwort kein zweites Mal.
+
 Im laufenden Epic prüft Ralph auch während `waiting` den bestehenden PR.
 Ein abgesendetes Änderungsreview oder ein inhaltliches Kommentarreview
 des Inhabers löst einen Arbeitsauftrag in derselben OpenCode-Sitzung aus.
@@ -108,6 +118,14 @@ Dateien beim Branchwechsel. OpenCode entscheidet anhand des Diffs, welche
 Änderungen passend, unvollständig oder überholt sind.
 
 ## Einen bestehenden Lauf einmalig umstellen
+
+`adopt-checkout` wechselt nur den Arbeitsordner eines Epic-Laufs mit
+`epicLifecycle` und Journal unter `.local/ralph/owner/repo`. Ein klassischer
+Lauf oder ein Journal im Home-Volume bleibt im bisherigen Worktree. Prüfe mit
+`npm run ralph -- status` den Pfad und die Betriebsart. Behalte das bestehende
+Profil, den Worktree und das Home-Volume. Ein Wechsel zum neuen Epic-Modus
+braucht nach Abschluss des alten Laufs eine eigene Vereinbarung im Setup.
+Verschiebe oder lösche kein Journal und lege kein zweites Profil daneben an.
 
 Lass das aktuelle Epic einschließlich Review, Merge und Build-Benachrichtigung
 im bisherigen Ordner abschließen. Wenn Ralph auf das Beta-Feedback wartet,

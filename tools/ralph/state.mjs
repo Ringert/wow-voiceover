@@ -382,6 +382,16 @@ function reviewEvidence(values = []) {
   });
 }
 
+export function recordClassicDispatch(active, now) {
+  delete active.recoveryProgress;
+  delete active.dispatch.recovery;
+  if (active.phase === "dispatch") {
+    active.phase = active.repair ? "repair" : "working";
+  }
+  active.nativePause = null;
+  active.nextNudge = now + 60000;
+}
+
 export function receive(journal, input) {
   const { action, operation, session, receipt, message, request } = input;
   if (
@@ -449,6 +459,20 @@ export function receive(journal, input) {
       run.failures = 0;
       run.retryAt = 0;
     }
+    // A claim or a work receipt proves admission. A wait can arrive before
+    // submission, so keep its key for a read-only check by the worker.
+    if (
+      !run.epicLifecycle &&
+      a.dispatch?.recovery &&
+      (action === "claim" ||
+        action === "report" ||
+        (a.phase === "dispatch" && action === "progress"))
+    ) {
+      recordClassicDispatch(a, Date.now());
+      run.error = null;
+      run.failures = 0;
+      run.retryAt = 0;
+    }
     if (action === "wait" && a.phase !== "waiting") {
       a.question = {
         reference: randomUUID(),
@@ -459,6 +483,15 @@ export function receive(journal, input) {
       a.phase = "waiting";
     }
     if (action === "progress" || action === "report") {
+      // The replacement chat has only seen the question. Keep the work
+      // evidence separate from the answer until its assignment is delivered.
+      if (
+        !run.epicLifecycle &&
+        a.phase === "waiting" &&
+        (a.dispatch === null || a.dispatch?.recovery)
+      ) {
+        a.recoveryProgress ??= a.progress?.slice(0, 2000) ?? "";
+      }
       a.progress = message;
       if (a.reviewTask) {
         a.reviewTask.responded = true;

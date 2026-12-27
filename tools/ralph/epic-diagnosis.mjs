@@ -14,7 +14,7 @@ export function holdDelivery(active, error) {
       RALPH_DELIVERY_RECOVERY:
         "Journal fehlt. Beim Anbieter den ursprünglichen Auftrag für diese SHA und alle Ziele zuordnen. Kein neuer Upload. Erst nach erfolgreichem Abgleich erneut nachschlagen.",
       RALPH_TICKETS:
-        "Die Storys oder ihre Abnahmekriterien sind nicht vollständig belegt.",
+        "Prüfe Epic, offene Abhängigkeiten und Abnahmebelege der Storys.",
       RALPH_TIMEOUT:
         "Der Teststand bleibt seit über einer Stunde unvollständig.",
     }[error.code] ??

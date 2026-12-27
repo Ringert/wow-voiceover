@@ -28,7 +28,7 @@ sources:
     resource: ../../tools/ralph/delivery.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T11:43:19Z"
 ---
 
 # Projekt interaktiv einrichten
@@ -37,7 +37,7 @@ Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehe
 
 Im eigenen Projekt genügt `npm run setup`. Der Chat richtet den vereinbarten Stack ein, führt dich durch die Bildwahl, sichert die editierbaren Entwürfe und testet die gewählten Wege. Dafür legt er keine Tickets an. **Ralph bleibt aus.** Nach der ersten Übergabe startest du mit `npm run ralph:run` sofort die Arbeit am ersten freien Produkt-Epic.
 
-Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `d21b2a9`](https://github.com/Ringert/Codex-Projektvorlage/tree/d21b2a99ed83c780c9b5c70c06e61a466f9ba4f6). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
+Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `7c782c6`](https://github.com/Ringert/Codex-Projektvorlage/tree/7c782c6da606bd0b6a347d117dd146940d7f6925). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
 
 Öffne den eigenen Projektordner in VS Code im Dev Container. Starte im Projektstamm:
 

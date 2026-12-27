@@ -2,7 +2,7 @@
 
 ## 2026-12-27
 
-- Das [Projektsetup](project/project-initialization.md) aus der [Vorlage `d21b2a9`](https://github.com/Ringert/Codex-Projektvorlage/tree/d21b2a99ed83c780c9b5c70c06e61a466f9ba4f6) prüft beim Einstieg den vorhandenen Stand, sichert jeden offenen Schritt lokal und verbindet die [Bildwahl](standards/grunddesign.md) mit Penpot, Projektzugängen, Schutzregeln und den gewählten Testwegen. Die Übergabe startet Ralph nicht.
+- Das [Projektsetup](project/project-initialization.md) aus der [Vorlage `7c782c6`](https://github.com/Ringert/Codex-Projektvorlage/tree/7c782c6da606bd0b6a347d117dd146940d7f6925) prüft beim Einstieg den vorhandenen Stand, sichert jeden offenen Schritt lokal und verbindet die [Bildwahl](standards/grunddesign.md) mit Penpot, Projektzugängen, Schutzregeln und den gewählten Testwegen. Die Übergabe startet Ralph nicht. Der [Epic-Abschluss](project/epic-loop.md#steuerung-und-freigaben) prüft erneut die Abhängigkeiten. Klassische Läufe behalten ihren Arbeitsstand auch beim Chatwechsel während einer Rückfrage.
 
 ## 2026-12-26
 

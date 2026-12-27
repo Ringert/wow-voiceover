@@ -19,14 +19,14 @@ sources:
   - id: process
     resource: ../standards/development-process.md
   - id: sources
-    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/d21b2a99ed83c780c9b5c70c06e61a466f9ba4f6/wiki/sources/ralph.md
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/7c782c6da606bd0b6a347d117dd146940d7f6925/wiki/sources/ralph.md
   - id: epic
     resource: epic-loop.md
   - id: adapter
     resource: setup-infrastructure.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T11:43:19Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -220,4 +220,4 @@ Im privaten Projektverzeichnis liegen Konfiguration, SQLite-Journal und der Arbe
 
 Verwende einen aktiven Projektcontainer pro Repository. Windows und Handy können parallel diese Instanz öffnen. Bei „wartet“ prüfe im Status das aktive Ticket, die offene Frage und den zuletzt gemeldeten Fehler. Bei gestopptem oder pausiertem Lauf verwende die oben genannten Steuerbefehle. Bei einem verschobenen Checkout oder einem anderen Benutzer-Volume kläre zuerst, wo die zugehörigen privaten Daten liegen. Eine Sicherung umfasst den zusammengehörigen Zustand von Ralph, OpenCode und der Signal-Bridge. [Container-Persistenz](../standards/local-development.md#persistenter-zustand)
 
-Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](https://github.com/Ringert/Codex-Projektvorlage/blob/d21b2a99ed83c780c9b5c70c06e61a466f9ba4f6/wiki/sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.
+Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](https://github.com/Ringert/Codex-Projektvorlage/blob/7c782c6da606bd0b6a347d117dd146940d7f6925/wiki/sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.

@@ -164,6 +164,47 @@ export function queueMessageId(sessionID, attemptId) {
   );
 }
 
+// An interrupted submission can already be in the inbox or in chat history.
+// Only absence of this exact message permits a fresh attempt.
+export async function queueAccepted(client, sessionID, id, text, options) {
+  const inbox = await client.session.inbox.list({ sessionID }, options);
+  const queued = inbox.find((item) => item.id === id);
+  if (queued) {
+    requireValue(
+      queued.sessionID === sessionID &&
+        queued.type === "user" &&
+        queued.payload.text === text,
+      "queue_receipt_mismatch",
+    );
+
+    return true;
+  }
+  try {
+    const delivered = await client.session.message.get(
+      { sessionID, messageID: id },
+      options,
+    );
+
+    requireValue(
+      delivered.id === id &&
+        delivered.type === "user" &&
+        delivered.text === text,
+      "queue_receipt_mismatch",
+    );
+
+    return true;
+  } catch (error) {
+    if (
+      isMessageNotFoundError(error) &&
+      error.sessionID === sessionID &&
+      error.messageID === id
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 function sessionMethods(client, pid) {
   const getSession = (sessionID) => client.session.get({ sessionID });
 
@@ -229,32 +270,8 @@ function sessionMethods(client, pid) {
             (!expectedCwd || expectedCwd === session.location.directory),
           "queue_target_changed",
         );
-        const inbox = await client.session.inbox.list({ sessionID }, options);
-        const queued = inbox.find((item) => item.id === id);
-        if (queued) {
-          requireValue(
-            queued.type === "user" && queued.payload.text === text,
-            "queue_receipt_mismatch",
-          );
-
+        if (await queueAccepted(client, sessionID, id, text, options)) {
           return { queueId: id };
-        }
-        try {
-          const delivered = await client.session.message.get(
-            { sessionID, messageID: id },
-            options,
-          );
-
-          requireValue(
-            delivered.type === "user" && delivered.text === text,
-            "queue_receipt_mismatch",
-          );
-
-          return { queueId: id };
-        } catch (error) {
-          if (!isMessageNotFoundError(error)) {
-            throw error;
-          }
         }
         const goal = await getGoal(sessionID, session.location.directory);
         const current = await getSession(sessionID);

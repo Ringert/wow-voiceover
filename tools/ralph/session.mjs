@@ -10,6 +10,7 @@ import {
 } from "../signal-bridge/src/contracts.mjs";
 import {
   projectOpenCode,
+  queueAccepted,
   queueMessageId,
 } from "../signal-bridge/src/opencode.mjs";
 import { defaultStateDir } from "../signal-bridge/src/service.mjs";
@@ -236,6 +237,17 @@ export function connectSessions({
       }
 
       return status;
+    },
+    async promptAccepted({ directory, sessionID, key, text }) {
+      const service = await connect(true);
+      await original(service, realpathSync(directory), sessionID);
+
+      return queueAccepted(
+        service.client,
+        sessionID,
+        queueMessageId(sessionID, identifier(key)),
+        checkedText(text, 32000),
+      );
     },
     async prompt({ directory, sessionID, key, text, stillCurrent }) {
       directory = realpathSync(directory);

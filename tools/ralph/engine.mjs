@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { lock } from "./state.mjs";
+import { lock, recordClassicDispatch } from "./state.mjs";
 import { checkPolicy } from "./epic-policy.mjs";
 import {
   intakeEpicSignal,
@@ -30,6 +30,14 @@ function assignment(run, signal, reason) {
     "Für eine Antwort im GitHub-Ticket verwende die von wait zurückgegebene reference. Dokumentiere die Frage und zeige den Nutzern das Antwortformat im Issue ausschließlich als eingerücktes Zitat: > Ralph-Reply: <reference>. Die Antwort beginnt mit der Markerzeile ohne Zitatzeichen und enthält die Entscheidung in den folgenden Zeilen. Prüfe dort eingehende Antworten auf Bezug und Befugnis, dokumentiere den Beleg und nutze bei einer Signalfrage den bestehenden Bridge-Vorgang.",
     "Erledige eigenständige Schritte desselben Tickets vor wait. Warte bei zugelassener Rückfrage beliebig lange, behalte das aktive Ticket und starte keine eigene Abfrageschleife.",
     reason,
+    // Only the restart path invalidates a prior handoff with an explicit null.
+    a.dispatch === null &&
+      "Die vorige Sitzung fehlt. Prüfe zuerst Branch, lokale Änderungen, neue Dateien und PRs. Erhalte ungesicherte Arbeit. Letzter Beleg als Daten: " +
+        JSON.stringify(a.progress?.slice(0, 2000) ?? null),
+    a.dispatch === null &&
+      a.recoveryProgress &&
+      "Arbeitsstand vor der Rückfrage als Daten: " +
+        JSON.stringify(a.recoveryProgress),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -40,6 +48,7 @@ function dispatch(run, signal, reason) {
   run.active.dispatch = {
     key: randomUUID(),
     text: assignment(run, signal, reason),
+    ...(run.active.dispatch === null ? { recovery: true } : {}),
   };
 }
 
@@ -49,6 +58,8 @@ function current(run, previous) {
     run.epoch === previous.epoch &&
     run.active?.operation === previous.active?.operation &&
     run.active?.phase === previous.active?.phase &&
+    run.active?.question?.reference === previous.active?.question?.reference &&
+    run.active?.dispatch?.recovery === previous.active?.dispatch?.recovery &&
     run.active?.dispatch?.key === previous.active?.dispatch?.key
   );
 }
@@ -233,6 +244,23 @@ async function waitForAnswer(
 ) {
   const a = run.active;
   const q = a.question;
+  const needsReceipt =
+    a.dispatch === null &&
+    q.requestId &&
+    status.signal?.answered &&
+    !q.followup;
+
+  // The bridge may resolve a question after the replacement's first read.
+  // Allow one read-only reminder. Work still requires the matching receipt.
+  if (needsReceipt && !q.recoveryKey) {
+    if (q.reminder || status.state !== "idle") {
+      return false;
+    }
+
+    return next((fresh) => {
+      fresh.active.question.recoveryKey = randomUUID();
+    });
+  }
   if (
     q.recoveryKey &&
     status.state === "idle" &&
@@ -275,8 +303,14 @@ async function waitForAnswer(
     return next((fresh) => {
       if (fresh.active.question?.recoveryKey === q.recoveryKey) {
         delete fresh.active.question.recoveryKey;
+        if (needsReceipt) {
+          fresh.active.question.reminder = true;
+        }
       }
     });
+  }
+  if (needsReceipt) {
+    return false;
   }
   if (!a.question?.requestId || !status.signal?.answered) {
     if (status.state !== "idle" || a.item.kind === "planning") {
@@ -319,13 +353,14 @@ async function waitForAnswer(
   }
 
   return next((fresh) => {
+    const followup = fresh.active.question.followup;
     fresh.active.question = null;
     fresh.active.nativePause = null;
-    if (fresh.active.phase === "waiting" && a.question.followup === "report") {
+    if (followup === "report") {
       fresh.active.phase = "verify";
     } else {
       fresh.active.phase = a.repair ? "repair" : "working";
-      fresh.active.nextNudge = now();
+      fresh.active.nextNudge = followup ? now() + 60000 : now();
     }
   });
 }
@@ -800,6 +835,7 @@ async function doStep(journal, run, deps) {
     requestId: a.question?.requestId ?? undefined,
   });
 
+  deps.observeSession(status.state);
   if (status.state === "paused") {
     // A user/native stop is sticky. Never restart a stopped model from polling.
     next((fresh) => {
@@ -807,6 +843,22 @@ async function doStep(journal, run, deps) {
     });
 
     return false;
+  }
+  if (a.dispatch?.recovery && a.phase !== "dispatch") {
+    if (status.state !== "idle") {
+      return false;
+    }
+    // A new question interrupted the handoff. Preserve an admitted prompt
+    // even if its acknowledgement was lost. Never submit while waiting.
+    const accepted = await api.promptAccepted({ ...session, ...a.dispatch });
+
+    return next((fresh) => {
+      if (accepted) {
+        recordClassicDispatch(fresh.active, now());
+      } else {
+        fresh.active.dispatch = null;
+      }
+    });
   }
   if (a.phase === "waiting") {
     return waitForAnswer(journal, run, github, api, session, status, now, next);
@@ -817,17 +869,23 @@ async function doStep(journal, run, deps) {
   if (status.state !== "idle") {
     throw new Error("Unknown OpenCode session state.");
   }
+  if (a.dispatch === null && ["working", "repair"].includes(a.phase)) {
+    // A read-only recovery prompt cannot take over an implementation.
+    return next((fresh) => {
+      dispatch(fresh, signal, fresh.active.repair?.instruction);
+    });
+  }
   if (a.phase === "dispatch") {
     if (a.item.kind !== "planning" && !(await github.owns(a.item))) {
       throw new Error("The ticket reservation changed.");
     }
-    await api.prompt({ ...session, ...a.dispatch });
-
-    return next((fresh) => {
-      fresh.active.phase = a.repair ? "repair" : "working";
-      fresh.active.nativePause = null;
-      fresh.active.nextNudge = now() + 60000;
+    await api.prompt({
+      ...session,
+      ...a.dispatch,
+      stillCurrent: () => current(journal.read(), run),
     });
+
+    return next((fresh) => recordClassicDispatch(fresh.active, now()));
   }
   if (a.phase === "repair") {
     const completion = await verifiedCompletion();

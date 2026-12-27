@@ -14,6 +14,7 @@ import { controllerProfile, controllerRequest } from "./controller-link.mjs";
 import { replyToReview } from "./review-reply.mjs";
 import {
   acceptanceText,
+  checkEpicForClosure,
   closeAcceptedStories,
   correctionSource,
   findCorrection,
@@ -1064,17 +1065,12 @@ export function createEpicGitHub({
         throw new Error("Merge-Commit fehlt.");
       }
       const issue = await gh(root + "/issues/" + item.number);
-      if (issue.state === "closed" && issue.state_reason === "completed") {
+      checkEpicForClosure(item, issue);
+      if (issue.state === "closed") {
         return;
       }
-      if (
-        !current() ||
-        issue.state !== "open" ||
-        issue.pull_request ||
-        (item.id && issue.node_id !== item.id) ||
-        excludedFromEpicQueue(issue)
-      ) {
-        throw new Error("Epic-Zustand vor dem Abschluss erneut prüfen.");
+      if (!current()) {
+        throw new Error("Lauf vor dem Epic-Abschluss angehalten.");
       }
       const updated = await gh(root + "/issues/" + item.number, [
         "-X",

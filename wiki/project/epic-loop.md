@@ -24,7 +24,7 @@ sources:
     resource: ../../tools/ralph/foreground.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T11:43:19Z"
 ---
 
 # Ralph: Epic → Review → Beta → Testfreigabe
@@ -41,7 +41,7 @@ Der [Setup-Chat](project-initialization.md) richtet Zugänge, Signal, Design, St
 
 Prüft zuerst Status, Journal, Profil, Branch, PR und wartende Testfreigaben. Der Setup-Chat startet, stoppt oder reaktiviert keinen bestehenden Lauf. Auch bei einer Pause kein neues `arm`, keine Erststartprüfung und kein Umschreiben des Profils. Ein begonnenes Setup vor dem ersten Start lässt sich mit `npm run setup` fortsetzen.
 
-Ein laufendes Epic bleibt bis zum Testbuild im bisherigen Ordner. Der [Wechsel in den Projektordner](../../tools/ralph/README.md#einen-bestehenden-lauf-einmalig-umstellen) erhält die wartende Beta und dieselbe Signal-Gruppe. Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen.
+Klassische Läufe und Journale im Home-Volume bleiben im bisherigen Worktree. `adopt-checkout` setzt ein projektlokales Journal mit `epicLifecycle` voraus. Nur dann ist nach dem Testbuild der [Wechsel in den Projektordner](../../tools/ralph/README.md#einen-bestehenden-lauf-einmalig-umstellen) mit der wartenden Beta und derselben Signal-Gruppe möglich. Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen.
 
 ## Einmal vorbereiten
 
@@ -131,6 +131,8 @@ Nach dem Merge meldet Ralph über Signal Buildkennung, Revision und Testzugang. 
 
 - **`feedback: "required"`:** Teste die gemeldete Version. Für Build `42` etwa `Ralph, Feedback 42: Der Export schließt die App.` senden, weitere Punkte ebenso, dann `Ralph, Feedback fertig 42`. Ralph gleicht die Runde mit dem Backlog ab. Ein gebündeltes Folgeepic hat Vorrang. Nach einer Korrektur verwende die neue Buildkennung. `Ralph, OK 42` gibt nur die wartende Beta 42 ohne unbearbeitetes Feedback frei. Statusabfrage, Neustart und `resume` heben die Testsperre nicht auf.
 - **`feedback: "continue"`:** Ralph prüft nach erfolgreicher lokaler Abnahme und Verfügbarkeit aller gewählten Testziele derselben Merge-SHA das nächste freie Epic. Es braucht kein OK per Signal. Offene Fragen und wartende Testfreigaben bleiben verbindlich.
+
+Vor dem Schließen liest Ralph das Epic in beiden Profilen erneut. Bei neuer Sperre, geänderter Zuordnung, offenen Abhängigkeiten oder fehlender Auskunft dazu bleibt das Epic offen. Prüfe die Blockade am Ticket. Eine erfolgreiche Auslieferung allein hebt sie nicht auf.
 
 ## Automatische Abnahme und Korrekturen
 

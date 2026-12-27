@@ -112,6 +112,24 @@ export function acceptanceText(
   return lines.join("\n");
 }
 
+// The issue can change during delivery or while we record the acceptance.
+// Check it again at the final write, including for manual test approval.
+export function checkEpicForClosure(item, issue) {
+  requireTicket(
+    item.id &&
+      issue.node_id === item.id &&
+      issue.number === item.number &&
+      !issue.pull_request &&
+      type(issue, "epic") &&
+      !excludedFromEpicQueue(issue) &&
+      (completed(issue) ||
+        (issue.state === "open" &&
+          !issue.locked &&
+          issue.issue_dependencies_summary?.blocked_by === 0)),
+    `Identität, Zustand und offene Abhängigkeiten von Epic #${item.number} vor dem Abschluss prüfen.`,
+  );
+}
+
 // Validate the full set before closing the first ticket. A changed parent,
 // new child, manual hold or missing test coverage must keep the Epic open.
 export async function closeAcceptedStories(gh, root, item, stories, current) {
@@ -121,18 +139,10 @@ export async function closeAcceptedStories(gh, root, item, stories, current) {
     const parent = await gh(path);
     const total = parent.sub_issues_summary?.total;
 
+    checkEpicForClosure(item, parent);
     requireTicket(
-      parent.node_id === item.id &&
-        parent.number === item.number &&
-        !parent.pull_request &&
-        type(parent, "epic") &&
-        !excludedFromEpicQueue(parent) &&
-        (completed(parent) ||
-          (parent.state === "open" &&
-            parent.issue_dependencies_summary?.blocked_by === 0)) &&
-        Number.isSafeInteger(total) &&
-        total >= 0,
-      `Zustand und Unteraufgaben von Epic #${item.number} prüfen.`,
+      Number.isSafeInteger(total) && total >= 0,
+      `Unteraufgaben von Epic #${item.number} prüfen.`,
     );
     const children = total
       ? await gh(`${path}/sub_issues?per_page=100`, [], { pages: true })

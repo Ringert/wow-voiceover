@@ -18,7 +18,10 @@ const digest = (x) =>
   createHash("sha256").update(String(x)).digest("hex").slice(0, 40);
 
 function queue(journal, run, key, text, now) {
-  const messageKey = "ralph-epic-" + digest(key);
+  return queueNotice(journal, run, "ralph-epic-" + digest(key), text, now);
+}
+
+function queueNotice(journal, run, messageKey, text, now) {
   journal.saveNotice(
     {
       messageKey,
@@ -36,30 +39,43 @@ function queue(journal, run, key, text, now) {
 }
 
 export function queueForegroundNotice(journal, run, foregroundId, now) {
-  if (
-    !/^[a-f0-9-]{36}$/.test(foregroundId ?? "") ||
-    !run.epicLifecycle ||
-    !run.sessionID ||
-    !run.signalReady ||
-    run.signalConnection !== "ready" ||
-    run.mode !== "running" ||
-    run.control ||
-    run.epicLifecycle.foregroundNotice === foregroundId
-  ) {
+  // Classic journals store the process ID at the root and use a distinct
+  // receipt key. Keep both when resuming an existing run after an upgrade.
+  const ready = (state) =>
+    state.sessionID &&
+    state.sessionID === run.sessionID &&
+    state.signalReady &&
+    state.signalConnection === "ready" &&
+    state.mode === "running" &&
+    !state.control &&
+    (state.epicLifecycle ?? state).foregroundNotice !== foregroundId;
+
+  if (!/^[a-f0-9-]{36}$/.test(foregroundId ?? "") || !ready(run)) {
     return;
   }
   journal.edit((fresh) => {
-    if (fresh.epicLifecycle?.foregroundNotice === foregroundId) {
+    if (!ready(fresh)) {
       return;
     }
-    const text = fresh.epicLifecycle.setupPending
+    const flow = fresh.epicLifecycle;
+    const text = flow?.setupPending
       ? "Die Abschlussprüfung im Setup ist noch offen."
-      : fresh.epicLifecycle.started
+      : !flow || flow.started
         ? "Ralph läuft im Terminal, und Signal ist verbunden."
         : "Bereit. Sende „Ralph, Start“, um die Entwicklung zu starten.";
 
-    queue(journal, fresh, "foreground:" + foregroundId, text, now);
-    fresh.epicLifecycle.foregroundNotice = foregroundId;
+    if (flow) {
+      queue(journal, fresh, "foreground:" + foregroundId, text, now);
+    } else {
+      queueNotice(
+        journal,
+        fresh,
+        "ralph-foreground-" + foregroundId,
+        text,
+        now,
+      );
+    }
+    (flow ?? fresh).foregroundNotice = foregroundId;
   });
 }
 
