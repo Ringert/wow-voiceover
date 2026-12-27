@@ -20,8 +20,6 @@ sources:
     resource: ../../tools/ralph/git-access.mjs
   - id: workspace
     resource: ../../tools/ralph/workspace-app.mjs
-  - id: transport
-    resource: ../../tools/ralph/git-http.mjs
   - id: installation
     resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation
   - id: cli
@@ -36,7 +34,7 @@ sources:
     resource: ../../tools/ralph/controller-link.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T14:38:07Z"
+  at: "2026-12-27T15:36:50Z"
 ---
 
 # Ersteinrichtung für Ralph und OpenCode
@@ -57,7 +55,9 @@ Die folgenden Beispiele verwenden `owner/repo`. Ersetze beide Namen durch den kl
 
 Der [gemeinsame App-Zugang](../../tools/ralph/workspace-app.mjs) prüft auch für die erste API-Abfrage das Projekt und das private Profil. Ein älterer `appTokenCommand` außerhalb von `.secrets/` oder eine veraltete Helferkopie sperrt den lokalen Weg. Der Setup-Chat erneuert den Helfer über `sh .devcontainer/setup-ralph.sh` nach dem Abgleich und deiner Freigabe. Bei automatischem Merge bleibt der App-Helfer auf dem getrennten Host.
 
-Lege keinen SSH-Schlüssel für GitHub an. Verwende weder persönliche Tokens noch die GitHub-Anmeldung des Hosts. Der Inhaber prüft frühere Schlüssel und Anmeldungen, widerruft nicht mehr benötigte Berechtigungen und entfernt alte Zugangsdaten kontrolliert. Das Setup löscht keine Schlüssel, fremden Git-Einstellungen oder gespeicherten Konten. Der [Transportschutz](../../tools/ralph/git-http.mjs) prüft die Git-Konfiguration vor der Verbindung, auch beim Abnahme-Checkout. Zusätzliche HTTP-Header, Cookies und eine `.netrc` im Container-Home können den Zugriff sperren. Der [Zugangscheck](../../tools/ralph/git-access.mjs) vergleicht `dev` über Git mit der API.
+**Öffentliche Abhängigkeiten:** Git verwendet seinen normalen HTTPS-Transport. Ein öffentliches SDK lässt sich schon vor der App-Einrichtung klonen. Erst wenn GitHub eine Anmeldung verlangt, fragt Git den Helfer nach Zugangsdaten. Dieser gibt das App-Token nur für das Projekt aus.
+
+Lege keinen SSH-Schlüssel für GitHub an. Verwende weder persönliche Tokens noch die GitHub-Anmeldung des Hosts. Der Inhaber prüft frühere Schlüssel und Anmeldungen, widerruft nicht mehr benötigte Berechtigungen und entfernt alte Zugangsdaten kontrolliert. Das Setup löscht keine Schlüssel, fremden Git-Einstellungen oder gespeicherten Konten. Prüfe bei einem bestehenden Home auch hinterlegte HTTP-Header und `.netrc`. Der [Zugangscheck für Ralph](../../tools/ralph/git-access.mjs) prüft den Projektzugang und vergleicht `dev` über Git mit der API.
 
 ## 2. Eine GitHub-App pro Repo
 

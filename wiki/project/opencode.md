@@ -24,7 +24,7 @@ sources:
     resource: ../../.devcontainer/opencode-shared-service/configure-openchamber.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T15:36:50Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
@@ -37,7 +37,7 @@ Der [Dev Container](../../.devcontainer/devcontainer.json) liefert OpenCode 2.6.
 
 Nach dem Update wähle einmal **Dev Containers: Rebuild Container**. Der Container prüft beim Start die Remote-Einstellungen im vorhandenen Benutzer-Volume. Bei leerer oder fehlender `openchamber.apiUrl` setzt er `openchamber.useSharedOpenCodeService` auf `true` und `openchamber.opencodeBinary` auf `/usr/local/bin/opencode`. Eine eigene API-URL hat Vorrang. Um zum gemeinsamen Dienst zu wechseln, leere die URL in den Remote-Einstellungen und starte den Container neu.
 
-Fehlt OpenChamber, führe im integrierten Containerterminal `code --install-extension fedaykindev.openchamber` aus. War die Erweiterung während einer Änderung bereits geöffnet, wähle nach Abschluss laufender Chats **Developer: Reload Window**.
+VS Code vermerkt den ersten Installationsversuch schon vor dem Download. Fehlt OpenChamber danach in der Erweiterungsliste, entfernt der [Containerstart](../../.devcontainer/opencode-shared-service/configure-openchamber.mjs) beim nächsten Start nur den leeren Installationsmarker. Beim Verbinden holt VS Code die in `devcontainer.json` vorgesehenen Erweiterungen nach. Installierte Erweiterungen und das Benutzer-Volume bleiben erhalten. Bei einem abgebrochenen Erststart behebe die gemeldete Ursache und wähle **Dev Containers: Rebuild Container**. Prüfe danach OpenChamber unter den Erweiterungen im Container und `opencode service status` im Terminal.
 
 Öffne das Projekt im Stammverzeichnis und wähle den Orchestrator im Hauptchat. Lade das Projekt nach einer Aktualisierung neu. Prüfe mit `opencode debug agents --standalone`, ob alle zehn [Projektrollen](../../.opencode/agents/) geladen sind. Für [OpenCode mit ChatGPT-Abo](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) muss die Nutzung des Plans beim Verbinden erlaubt sein. Prüfe die Verfügbarkeit für das verbundene Konto in `/models`. Melde fehlende Modelle mit der betroffenen Rolle. Wechsle weder Anbieter noch Abrechnungsart.
 

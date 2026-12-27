@@ -43,7 +43,7 @@ async function main(args) {
   const env = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(([name]) =>
-        /^(?:GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)|GIT_EXEC_PATH|GIT_TERMINAL_PROMPT|GIT_ASKPASS|RALPH_STATE_DIR|XDG_STATE_HOME)$/.test(
+        /^(?:GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)|RALPH_STATE_DIR|XDG_STATE_HOME)$/.test(
           name,
         ),
       ),

@@ -4,9 +4,9 @@ project=/workspaces/wow-voiceover
 starter=/usr/local/bin/project-opencode-service-start
 if [ -d "$project" ]; then
   if [ "$(id -u)" -eq 0 ]; then
-    runuser -u vscode -- "$starter" "$project" || :
+    runuser -u vscode -- "$starter" "$project" --container-start || :
   else
-    "$starter" "$project" || :
+    "$starter" "$project" --container-start || :
   fi
 fi
 exec "$@"

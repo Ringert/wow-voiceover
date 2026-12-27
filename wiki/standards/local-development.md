@@ -14,9 +14,11 @@ sources:
     resource: "../../.devcontainer/devcontainer.json"
   - id: penpot
     resource: ../sources/penpot.md
+  - id: git-credentials
+    resource: ../../tools/ralph/git-app-credential.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T14:38:07Z"
+  at: "2026-12-27T15:36:50Z"
 ---
 # Lokale Entwicklung
 
@@ -26,9 +28,11 @@ Für dieses Projekt gelten die [Python-Umgebung und ihre Startwege](../project/l
 
 Die Vorlage trennt Arbeitscontainer und Produktdienste. Für dieses bestehende Projekt bleibt der bereits vorhandene Python-Devcontainer die feste Basis. Sein tatsächlicher Aufbau ist in [Projektentwicklung](../project/local-development.md) und der [Containeranleitung](../../.devcontainer/README.md) beschrieben. Die Debian-/Docker-in-Docker-Basis der Vorlage wird nicht als vorhandene Infrastruktur behauptet oder darüberkopiert.
 
-**`.devcontainer/` bleibt während normaler Projektentwicklung unverändert.** Änderungen daran benötigen einen ausdrücklich passenden Einrichtungs-/Pflegeauftrag. Keine Umgehung über alternative Containerdateien, Shellprofile, Editor-Tasks oder Lifecycle-Hooks. Der normale Containerstart installiert und prüft nichts, koppelt kein Konto und startet weder Anwendung, Datenbank, Generierung noch Kommunikationsdienste. Vorhandene Abhängigkeiten werden im Imagebuild reproduzierbar bereitgestellt.
+**`.devcontainer/` bleibt während normaler Projektentwicklung unverändert.** Änderungen daran benötigen einen ausdrücklich passenden Einrichtungs-/Pflegeauftrag. Keine Umgehung über alternative Containerdateien, Shellprofile, Editor-Tasks oder Lifecycle-Hooks. VS Code richtet die Editor-Erweiterungen ein. Der Containerstart koppelt kein Konto und startet weder Anwendung, Datenbank noch Generierung. Vorhandene Abhängigkeiten werden im Imagebuild reproduzierbar bereitgestellt.
 
 ## Vertrag für das Projektsetup
+
+- Der erste Containerstart muss `npm run setup` auch ohne eingerichtete Projekt-App ermöglichen. Git lädt öffentliche Abhängigkeiten über HTTPS ohne Anmeldung. Fordert GitHub für das Projekt eine Anmeldung an, liefert der [Git-Helfer](../../tools/ralph/git-app-credential.mjs) das kurzlebige App-Token für dieses Repo. Teste beim Übernehmen eines Projekts die vorhandenen Startbefehle mit separatem leerem Home und danach beim Wiederöffnen. Erhalte das Home des Nutzers.
 
 Produktabhängigkeiten gehören in nachvollziehbare Manifeste und das beauftragte Projektsetup. Keine zufällig installierte persönliche Umgebung als Projektvoraussetzung darstellen. Die tatsächlichen Befehle und Grenzen stehen in [Projektentwicklung](../project/local-development.md); ein nicht vorhandener Compose-Dienst wird nicht als nutzbarer Einstieg dokumentiert.
 
@@ -51,7 +55,7 @@ Für das [Epic-Refinement mit Penpot](penpot.md) startet `penpot_open` ein separ
 
 Werkzeuge dürfen im laufenden Container bei konkretem Bedarf manuell installiert werden. Erforderliche Prüfwerkzeuge und ihre Versionen werden im Änderungsnachweis benannt. Ein Rebuild kann manuell installierte Systempakete entfernen; daraus entsteht kein Auftrag zur heimlichen Änderung der Containerbasis. Sprachabhängigkeiten bleiben im Projektmanifest beziehungsweise in einer ausdrücklich vorgesehenen Werkzeugumgebung.
 
-Git und die GitHub CLI nutzen ausschließlich die [Projekt-App über HTTPS](../project/erste-einrichtung.md). `GH_CONFIG_DIR` zeigt auf ein leeres Verzeichnis im Image. Die [Projektkonfiguration](../../.codex/config.toml) und [Agentenrollen](../../.codex/agents/) benötigen eine passende Codex-Laufzeit. Prüfe ihre Erkennung nach dem Rebuild. Der [GitHub-Leitfaden](../project/github-workflow.md) nennt die Aktivierung und Prüfgrenzen.
+Für die GitHub-Anmeldung nutzen Git und die GitHub CLI die [Projekt-App über HTTPS](../project/erste-einrichtung.md). `GH_CONFIG_DIR` zeigt auf ein leeres Verzeichnis im Image. Die [Projektkonfiguration](../../.codex/config.toml) und [Agentenrollen](../../.codex/agents/) benötigen eine passende Codex-Laufzeit. Prüfe ihre Erkennung nach dem Rebuild. Der [GitHub-Leitfaden](../project/github-workflow.md) nennt die Aktivierung und Prüfgrenzen.
 
 Zusätzliche Skills folgen [skills.md](skills.md): konkrete Fähigkeitslücke, geprüfte Quelle, vollständige Installation und tatsächliche Erkennung. Projektlokale Skills, ignorierter Prüfstatus und Suchpfad-Verweise bleiben getrennt. Ohne Lücke keine Skillinstallation auf Vorrat. Signal ist nach [signal-integration.md](signal-integration.md) hier nicht eingerichtet.
 
@@ -61,7 +65,7 @@ Nur Login-Port **1455** ist fest in VS Code weitergeleitet. Automatische Porterk
 
 ## Persistenter Zustand
 
-Quelltext ist der eingebundene Checkout. Das bestehende projektspezifische Home-Volume enthält Codex- und VS-Code-Zustand; Datenbankdateien liegen im benannten Compose-Volume. Mountpfad und Volumename sind vor einer Migration zu prüfen. Andere Checkout-Pfade oder ein anderer Docker-Daemon können andere Volumes verwenden.
+Quelltext ist der eingebundene Checkout. Das bestehende projektspezifische Home-Volume enthält Codex- und VS-Code-Zustand; Datenbankdateien liegen im benannten Compose-Volume. Mountpfad und Volumename sind vor einer Migration zu prüfen. Unter Windows kann schon die Schreibweise des Laufwerksbuchstabens zu einem zweiten Container mit eigenem Home-Volume führen.
 
 Persistenz ist kein Backup. Vor gezielten Datenmigrationen passende zusammengehörige Daten außerhalb des Repositorys sichern. Keine privaten Home-Dateien übernehmen und keinen vorhandenen Benutzerzustand überschreiben. `docker compose down -v`, Volume-Löschung und Pruning sind keine normalen Start- oder Diagnosebefehle.
 
