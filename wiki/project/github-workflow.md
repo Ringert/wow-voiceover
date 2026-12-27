@@ -20,7 +20,7 @@ sources:
     resource: "https://learn.chatgpt.com/docs/config-file/config-reference"
 generated:
   by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  at: 2026-12-27T20:20:00Z
 ---
 # GitHub-Workflow
 
@@ -49,7 +49,7 @@ Die vollständigen Rollen- und Nachweisregeln stehen im [Entwicklungsprozess](..
 
 [link-issue-branch.yml](../../.github/workflows/link-issue-branch.yml) reagiert auf `implementation-ready` oder einen manuellen Aufruf mit Storynummer. Es prüft offene Story, direkten Parent, gemeinsamen Milestone und bereits vorhandene Verknüpfungen. Es erstellt den Branch über `createLinkedBranch` am tatsächlichen Default-Branch und prüft die native Zuordnung. Ein bereits existierender unverbundener Branch wird als Fehler gemeldet. Rechte: `contents: write`, `issues: write`.
 
-[link-issue-pr.yml](../../.github/workflows/link-issue-pr.yml) prüft PRs aus demselben Repository bei Öffnen, Wiederöffnen, Bearbeiten, neuem Head und Reviewbereitschaft. Es prüft Branchkürzel, genau eine Story-Schließreferenz, genau ein Parent-Epic, Zielbranch, gemeinsamen Milestone und native PR-Verknüpfung. Ein zweiter zugeordneter PR wird abgelehnt. Der Workflow hat nur Leserechte und führt keinen ausgecheckten PR-Code aus. Externe Fork-PRs werden von dieser Zuordnungsprüfung nicht erfasst.
+[link-issue-pr.yml](../../.github/workflows/link-issue-pr.yml) prüft interne PRs zum Standardbranch bei Öffnen, Wiederöffnen, Bearbeiten, neuem Head und Reviewbereitschaft. Für `issue/`-Branches sowie PRs mit Schließverweis, `Refs`, `Implements` oder `Documents` zu einem Ticket prüft es Branchkürzel, genau eine Story-Schließreferenz, genau ein Parent-Epic, Zielbranch, gemeinsamen Milestone und native PR-Verknüpfung. Ein zweiter zugeordneter PR wird abgelehnt. Vorlagenpflege ohne Story-Bezug braucht keine Zuordnung. Der Workflow hat nur Leserechte und führt keinen ausgecheckten PR-Code aus. Externe Fork-PRs werden von dieser Zuordnungsprüfung nicht erfasst.
 
 Die [PR-Vorlage](../../.github/pull_request_template.md) enthält Ergebnis, relevante Prüfevidenz und beide Dokumentationsbereiche. Interne Rollenmarker gehören nicht in den PR-Text. Die Workflows erstellen weder Backlog noch Produktbuilds, Tests, Releases oder automatische Merges. Der bestehende Tag-Releaseworkflow bleibt separat.
 
