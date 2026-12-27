@@ -77,11 +77,22 @@ async function bindResponse(run, message, deps, api) {
   const { beta, policy } = run.epicLifecycle;
   const a = run.active;
 
+  const round = a ? a.testResponse : beta;
+  const sameRound =
+    round &&
+    (!target.sha || target.sha === round.sha) &&
+    (target.kind === "beta"
+      ? !a && target.build === beta.build && target.issue === beta.issue
+      : target.operation === (a ?? beta).operation);
+
   const action = await api.interpretSignal({
     directory: run.worktree,
     sessionID: run.sessionID,
     message,
-    clarification: beta?.clarification,
+    clarification: sameRound ? round.clarification : undefined,
+    previousFeedback: sameRound
+      ? round.feedback.slice(-2).map((point) => point.text.slice(-1200))
+      : [],
   });
 
   if (action === "chat") {

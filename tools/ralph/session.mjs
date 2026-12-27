@@ -278,7 +278,13 @@ export function connectSessions({
         readTestMessages(db, { directory, sessionID, after, since }),
       );
     },
-    async interpretSignal({ directory, sessionID, message, clarification }) {
+    async interpretSignal({
+      directory,
+      sessionID,
+      message,
+      clarification,
+      previousFeedback,
+    }) {
       const service = await connect(true);
       const session = await original(
         service,
@@ -304,6 +310,7 @@ export function connectSessions({
         },
         message,
         clarification,
+        previousFeedback,
       );
     },
     async settleSignal({ bindingId, requestId, sessionID, destination }) {

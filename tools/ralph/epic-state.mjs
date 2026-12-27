@@ -200,6 +200,8 @@ export function applyEpicSignal(run, command) {
   }
   if (hold) {
     beta.hold = true;
+    beta.phase = "waiting";
+    delete beta.triage;
   }
   if (approval || action === "fix") {
     delete beta.hold;
@@ -216,7 +218,7 @@ export function applyEpicSignal(run, command) {
     }
     beta.feedback.push({ id, text: text.trim() });
     beta.feedbackRevision++;
-    beta.phase = "waiting";
+    // An addition invalidates the old report, not the request to evaluate.
     delete beta.triage;
   }
 
@@ -224,7 +226,12 @@ export function applyEpicSignal(run, command) {
     beta.approvalId = id;
   }
   const evaluate =
-    beta.approvalId || action === "fix" || (beta.clarification && !beta.hold);
+    !beta.hold &&
+    (beta.approvalId ||
+      action === "fix" ||
+      beta.phase === "triage" ||
+      beta.clarification ||
+      beta.pendingFollowup);
 
   if (evaluate && beta.feedbackRevision !== beta.processedRevision) {
     beta.phase = "triage";
