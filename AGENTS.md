@@ -29,7 +29,7 @@ Arbeite bei reversiblen Entscheidungen im Auftrag mit der naheliegenden Lösung 
 
 Ist am Ende ein Pflichtnachweis nicht möglich, dokumentiere Prüfung, Fehlermeldung, Versuche und verbleibende Hilfe. Ist ein PR beauftragt und der Zwischenstand teilbar, verwende einen Entwurfs-PR; andernfalls sichere den Stand ohne PR. Markiere fehlende Prüfungen nicht als bestanden und keinen Entwurf als merge-bereit. Ein nicht bestandener Test ist ein Befund zur Bearbeitung, keine Freigabefrage.
 
-Nur wenn eine konkrete Entscheidung, Freigabe oder Aktion des Nutzers den nächsten Schritt verhindert, eskaliere einmal mit Kontext, Empfehlung und benötigtem Schritt. Fachrollen melden an den Hauptchat. Signal bleibt in diesem Projekt ohne eingerichtete Laufzeit deaktiviert. Stelle notwendige Fragen hier als normale Nachricht im Hauptchat. Nach einer späteren Einrichtung des Signal-Wegs gelten die Regeln des Signal-Skills aus der Vorlage. Keine native OpenCode-Fragekarte und keine parallele Rückfrage auf beiden Kanälen. Technische Freigaben, Sicherheitsgrenzen und ausdrückliche Stopps bleiben unverändert.
+Nur wenn eine konkrete Entscheidung, Freigabe oder Aktion des Nutzers den nächsten Schritt verhindert, eskaliere einmal mit Kontext, Empfehlung und benötigtem Schritt. Fachrollen melden an den Hauptchat. In OpenCode prüft der ursprüngliche Hauptchat den [Signal-Weg](.opencode/skills/signal-communication/SKILL.md). Fehlt die Kopplung, stelle gewöhnliche Fragen als Nachricht im Hauptchat. In Codex gilt die eigene Konfiguration. Keine native OpenCode-Fragekarte und keine parallele Rückfrage auf beiden Kanälen. Technische Freigaben, Sicherheitsgrenzen und ausdrückliche Stopps bleiben unverändert.
 
 ## Auf PR-Review-Kommentare im Thread antworten
 
@@ -49,7 +49,7 @@ Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Qu
 
 ## Kontext gezielt laden
 
-Falls das Projekt Ralph oder andere Vorlagenwerkzeuge übernimmt, bleiben diese in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; eine Root-Manifestdatei ist nur für echte Produktkoordination vorgesehen. Ralph ruft vorhandene Projektbefehle auf. Produktbuilds bleiben unabhängig von den Vorlagenwerkzeugen. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
+Ralph und die Vorlagenwerkzeuge bleiben in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; das Root-Manifest bietet die Projektbefehle für Setup und Ralph. Ralph ruft vorhandene Projektbefehle auf. Produktbuilds bleiben unabhängig von den Vorlagenwerkzeugen. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
 
 Bei größeren Änderungen zuerst den [Entwurf klären](wiki/standards/software-developer.md) und [Tests auf konkrete Produktfehler zuschneiden](wiki/standards/testing.md).
 
@@ -82,7 +82,7 @@ Bei UI-Arbeit in OpenCode klärt [UX](wiki/standards/ux-designer.md) offene Nutz
 
 ## Optionale Signal-Kommunikation
 
-Die optionale Signal-Bridge der Vorlage ist in diesem Projekt nicht installiert oder konfiguriert. Rückfragen und Fortschritt bleiben im ursprünglichen Chat. Der [Signal-Standard](wiki/standards/signal-integration.md) beschreibt die Grenze einer später ausdrücklich beauftragten Integration. Diese Übernahme koppelt kein Konto und autorisiert keinen Nachrichtenversand. Bewusste Stopps bleiben wirksam.
+In OpenCode steht nach dem Rebuild die [Signal-Bridge](wiki/standards/signal-integration.md) zur Verfügung. In Codex bleibt der ursprüngliche Chat der Kommunikationsweg.
 
 ## Unveränderliche Containerbasis und Nachweise
 
@@ -90,4 +90,10 @@ Die vorhandene Python-Devcontainer-Basis bleibt während der Projektentwicklung 
 
 Projektabhängigkeiten und Dienste gehören ins nachvollziehbare Projektsetup. `docker compose up -d` startet hier manuell nur MySQL vom Host aus. Die vorhandene Compose-Datei mit Port 3306 und festem Containernamen ist dokumentierter Altbestand; sie wird nicht still durch einen Vorlagen-Platzhalter ersetzt. Für neue Entwicklungsdienste gilt `restart: "no"`. Nur Login-Port 1455 ist fest in VS Code weitergeleitet. Keine zusätzlichen Host-Portfreigaben, automatische Porterkennung/-wiederherstellung, Host-Netzwerke oder Host-Docker-Socket-Mounts. Anwendungsfehler werden im Projektsetup behoben.
 
-Verwende synthetische Entwicklungs-/Testdaten. Secrets und private Nachweise bleiben außerhalb des Repositories. Die einzige begrenzte lokale Werkzeugablage ist der ignorierte Skillcache samt Suchpfad-Einbindung gemäß [Skill-Standard](wiki/standards/skills.md); keine Projektplanung darin. Berichte geändertes Verhalten, ausgeführte Befehle, Ergebnisse, verwendete Evidenz und offene Grenzen. Konfigurationsprüfung, realer Start, sichtbare Editorfunktion, persönlicher Login und Veröffentlichung sind unterschiedliche Nachweise.
+Verwende synthetische Entwicklungs-/Testdaten. Secrets und private Nachweise bleiben außerhalb des Repositories. Der ignorierte Skillcache samt Suchpfad-Einbindung bleibt lokal gemäß [Skill-Standard](wiki/standards/skills.md); keine Projektplanung darin. Berichte geändertes Verhalten, ausgeführte Befehle, Ergebnisse, verwendete Evidenz und offene Grenzen. Konfigurationsprüfung, realer Start, sichtbare Editorfunktion, persönlicher Login und Veröffentlichung sind unterschiedliche Nachweise.
+
+## Einrichtung in OpenCode
+
+Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+
+`npm run setup` führt mit `project_setup` von der Vorlagenübernahme bis zur [geprüften Übergabe an Ralph](wiki/project/project-initialization.md). Gleiche zuerst lesend frühere Projektchats, [vorhandene Epics](wiki/project/project-initialization.md#vorhandene-epics-auswerten), lokale und entfernte Branches, PRs, Dateien und Implementierungen ab. Fasse den Stand und den nächsten Schritt zusammen. Frage direkt danach nach dem Abschluss gefundener Einrichtungstickets mit Nummern und Bedingungen. Frage bei jedem Start im Setup-Chat, ob der Stand noch stimmt oder Änderungen gewünscht sind. Warte auf die neue Antwort. Sichere [jeden offenen Schritt](wiki/project/project-initialization.md#einrichtung-später-fortsetzen) fortlaufend und verständlich ohne Chatverlauf in `.local/tools/setup/TODO.md`. Führe mit konkreten Vorschlägen durch die offenen Schritte. Projekt-SSH, GitHub-App, Schutzregeln, Merge- und Feedbackentscheidung, Signal, [Designwahl](wiki/standards/grunddesign.md), Stack, lokale Entwicklung und gewählte Beta-Builds, Beta-Releases und Deployments gehören ins Setup. Lege dafür keine Tickets an. Sende die Vorschläge des UI Designers als Bilder über Signal und arbeite Feedback bis zur ausdrücklichen Wahl ein. Erst nach den vollständigen, geprüften Penpot-Mockups den Produktstack implementieren. Im Setup bleibt Ralph aus. Hier endet die Einrichtung vor der Aktivierung.

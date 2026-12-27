@@ -51,7 +51,7 @@ starts the design services. Node 24 and the adapter dependencies are installed
 at build time under `/opt/penpot`. The container feature installs OpenCode
 2.6.7. After updating, run **Dev Containers: Rebuild Container** once. OpenChamber
 and the terminal use the same local service. See the [setup guide](../wiki/project/opencode.md).
-The Signal bridge and standalone Codex CLI remain outside this image.
+The image also contains the Signal bridge for OpenCode under `/opt/codex-signal-bridge`. Pair the project group during [setup](../wiki/project/project-initialization.md). Rebuilding preserves the home volume and starts no Ralph run. The standalone Codex CLI remains outside this image.
 
 Codex state directory reference:
 https://developers.openai.com/de-DE/docs/config-file/environment-variables

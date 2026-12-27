@@ -16,9 +16,11 @@ sources:
     resource: "../sources/repository-baseline.md"
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 # Arbeitsumgebung und Projektbetrieb
+
+Im eigenen Projekt startet `npm run setup` die [Einrichtung](../project/project-initialization.md) mit Bestandsabgleich, Zugängen, Design und Testweg. Nach der Übernahme den Dev Container mit unverändertem Home-Volume neu bauen. Die [Ralph-Übergabe](../project/epic-loop.md) unterliegt den Projektfreigaben und startet keine Entwicklung.
 
 Die [lokale Entwicklungsregel](../standards/local-development.md) trennt feste Arbeitsbasis und Produktbetrieb. Hier ist die Arbeitsbasis der vorhandene Python-3.10-Devcontainer. Er enthält Projektbibliotheken und Entwicklungswerkzeuge sowie Docker-in-Docker für Penpot. Synthese und Modellbetrieb finden ausschließlich im separaten TTS-Webservice statt; die Arbeitsumgebung benötigt dafür weder Modellbibliotheken noch GPU-Konfiguration. Die [Projektanleitung](../project/local-development.md) ist für konkrete Pfade und Befehle maßgeblich.
 
@@ -36,4 +38,4 @@ Nur Codex-Login-Port 1455 ist fest weitergeleitet. Home-Volume und MySQL-Volume 
 
 Der [Skill-Standard](../standards/skills.md) fordert konkrete Abdeckung statt vorsorglicher Installationen. Für Workflowtests wird bei Bedarf Node.js in der laufenden Umgebung genutzt; das macht Node nicht zum Produktstack. Produktprüfungen benötigen die jeweils passenden Python-/MySQL-/WoW-Komponenten.
 
-Die [Signal-Integration](../standards/signal-integration.md) ist nicht eingerichtet. Der Chat bleibt der Kommunikationsweg. [Übernahmegrundlage](../sources/repository-baseline.md) erklärt, warum Container- und Signal-Infrastruktur der Vorlage nicht als Projektbestand kopiert wurden.
+OpenCode nutzt nach dem Container-Rebuild die [Signal-Bridge](../standards/signal-integration.md) aus dem Image. Nur der ursprüngliche Hauptchat koppelt sie auf Wunsch und prüft die Projektgruppe. Ohne Kopplung bleiben gewöhnliche Rückfragen im Hauptchat. Die Bildwahl und die erste Ralph-Übergabe warten auf den geprüften Kanal. Die Codex-Konfiguration bleibt getrennt.

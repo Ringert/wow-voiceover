@@ -24,21 +24,28 @@ sources:
     resource: governance.md#planungsartefakte-und-dauerhafte-dokumentation
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:14:12Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 
 # Penpot im Epic-Refinement
 
-Bei neuen oder visuell geänderten Ansichten entsteht der Entwurf während des [Epic-Refinements](development-process.md#epic-refinement-mit-oberfläche). PO und Entwicklung öffnen die verlinkten PNGs direkt auf GitHub. UI bearbeitet die gemeinsame Penpot-Datei im Dev Container. Für unveränderte Wiederverwendung ist die bestehende Produktansicht ausreichend. [Umfang und Größen](ui-ux.md#entwurfsumfang)
+Beim [Grunddesign im Setup](grunddesign.md) entsteht die gemeinsame Vorlage. Im [Epic-Refinement](development-process.md#epic-refinement-mit-oberfläche) wird sie für neue oder visuell geänderte Ansichten fortgeschrieben. PO und Entwicklung öffnen die verlinkten PNGs direkt auf GitHub. UI bearbeitet die gemeinsame Penpot-Datei im Dev Container. [Umfang und Größen](ui-ux.md#entwurfsumfang)
 
 ## Ein Designsystem je App
 
 Verwende ein dauerhaftes Kürzel für die Oberfläche. Mobil und Desktop derselben Web-App gehören zusammen. Trenne eigenständige Apps mit abweichenden Plattformregeln. Übernimm gemeinsame Markenentscheidungen aus dem [Projektleitfaden](../project/ui-ux.md). Der erste Export legt den App-Ordner unter [mockups/](../../mockups/README.md) an.
 
 - In `design.penpot` bleiben Seiten, Ebenen, Texte, Komponenten, deren Instanzen und semantische Tokens editierbar. Prüfe zunächst vorhandene Seiten und das Produkt. Führe eine gemeinsame Systemseite für Farbrollen, Schrift, Abstände und wichtige Komponenten mit ihren Zuständen. Nutze diese Bausteine in den Epic-Seiten wieder. Bei Änderungen eines Bausteins vergleiche auch eine frühere Verwendung vor und nach der Anpassung.
-- Lege pro Ansicht, relevantem Zustand und Darstellungsgröße ein oberstes Board mit ganzzahligen Pixelmaßen an. Benenne es nach dem Schema `<gruppe> / <bildschirmkürzel>`. Die Gruppen sind `system`, `epic-<nummer>`, `bug-<nummer>` und `direct` für Direktaufträge ohne Ticket. Verwende die GitHub-Nummer des Epics oder Bugs. Nur so bezeichnete oberste Boards erhalten eine PNG-Vorschau. Jede übergabefähige Galerie enthält mindestens ein `system`-Board. Andere Ebenen bleiben **in der eingecheckten Datei**. Entferne verworfene Skizzen und prüfe auch ausgeblendete Inhalte, eingebettete Medien und Metadaten.
+- Lege pro Ansicht, relevantem Zustand und Darstellungsgröße ein oberstes Board mit ganzzahligen Pixelmaßen an. Benenne es nach dem Schema `<gruppe> / <bildschirmkürzel>`. Verwende `system` für das Designsystem und `setup` für die gewählte Grundgestaltung, etwa `setup / wochenplan-mobil`. Für spätere Ergänzungen gibt es `epic-<nummer>`, `bug-<nummer>` und `direct` für Direktaufträge ohne Ticket. Nur so bezeichnete oberste Boards erhalten eine PNG-Vorschau. Jede übergabefähige Galerie enthält mindestens ein `system`-Board. Andere Ebenen bleiben **in der eingecheckten Datei**. Entferne verworfene Skizzen und prüfe auch ausgeblendete Inhalte, eingebettete Medien und Metadaten.
 - App- und Bildschirmkürzel beginnen mit einem Kleinbuchstaben, danach sind `a–z`, `0–9` und `-` zulässig, insgesamt bis 80 Zeichen. Verwende keine Windows-Gerätenamen. Gleiche Namen auf verschiedenen Seiten kollidieren innerhalb derselben Gruppe. Bei einer Überarbeitung behält derselbe Screen seinen Pfad. Frühere Fassungen liegen in Git.
-- `README.md` zeigt die Galerie mit Größen und enthält Prüfsummen für die Quelle und jedes PNG. Pfade und Prüfsummen entstehen beim Export. Zusätzliche Notizen, manuell ersetzte PNGs oder Dateien in den App-Ordnern verhindern die sichere Aktualisierung. Akzeptanz, Zuordnung und Reviewentscheidung gehören ins Ticket.
+- `README.md` zeigt die Galerie mit Größen und enthält Prüfsummen für die Quelle und jedes PNG. Pfade und Prüfsummen entstehen beim Export. Zusätzliche Notizen, manuell ersetzte PNGs oder Dateien in den App-Ordnern verhindern die sichere Aktualisierung. Akzeptanz, Zuordnung und Reviewentscheidung gehören im Setup in den Einrichtungs-PR und später ins Ticket.
+
+## Private Vorschläge für die Designwahl
+
+1. Öffne die App und gestalte die Bilder nach den ersten drei Schritten [im Dev Container](#im-dev-container-gestalten). Verwende für jeden Vorschlag ein eigenes oberstes Board `vorschlag / Kurzname`. Halte Alternativen getrennt von den gemeinsamen Komponenten. Prüfe jedes Bild mit `penpot_export_shape`.
+2. Rufe `penpot_prepare_round` mit der fortlaufenden positiven Zahl `round` und `boards` als Liste von ein bis vier Board-UUIDs in Bildreihenfolge auf. Das Werkzeug verwendet die geöffnete App und legt private PNGs unter `.local/screenshots/` ab. Für App `kalender`, Runde 2 und zwei Boards liefert es `grunddesign:kalender:2:2`, `grunddesign-kalender-r2-2A.png` und `grunddesign-kalender-r2-2B.png`. Verwende höchstens 24 Megapixel je Bild und insgesamt 12 MiB. Bei einer belegten Runde prüfe zuerst den zugehörigen Signal-Vorgang. Eine Überarbeitung erhält eine neue Nummer.
+3. Öffne die PNGs und prüfe auch die Beschriftungen. Beim schnellen Seitenwechsel kann Penpot Text erst beim nächsten Öffnen der Seite setzen. `penpot_prepare_round` und `penpot_save` lassen die betroffenen Seiten vor dem Export neu berechnen. Übergib `choices` (Kennung, Board-ID und Titel), `blockerKey` und `screenshots` unverändert mit den sichtbaren Unterschieden und deiner Empfehlung an den Setup-Chat. Nur er sendet die [Bildfrage](grunddesign.md#bilder-auswählen-und-überarbeiten). Schließe mit `penpot_close` ohne Galerieexport. Die Arbeitsfassung lässt sich auf demselben Branch wieder öffnen.
+4. Nach ausdrücklicher Wahl übernimm den gewählten Entwurf, entferne die übrigen Varianten und baue das vollständige Designsystem und alle geplanten Screens aus. Verwende jetzt `system` und `setup`. `penpot_save` mit `{"group":"setup"}` exportiert die gesamte Datei und alle Gruppen. Das Werkzeug verweigert den Export, solange noch `vorschlag / …`-Boards in der App-Datei liegen. Prüfe auch unmarkierte, ausgeblendete und eingebettete Inhalte.
 
 ## Im Dev Container gestalten
 

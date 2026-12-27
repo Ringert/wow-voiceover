@@ -3,6 +3,15 @@ WORKDIR /opt/penpot
 COPY tools/penpot/package.json tools/penpot/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
+# Use the same pinned Node runtime for the Signal bridge and OpenCode tools.
+FROM penpot-tools AS signal-tools
+WORKDIR /opt/codex-signal-bridge
+COPY tools/signal-bridge/package.json tools/signal-bridge/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY tools/signal-bridge/src/build-install.mjs tools/signal-bridge/src/bootstrap.mjs tools/signal-bridge/src/contracts.mjs ./src/
+RUN node src/build-install.mjs && chmod -R a+rX,go-w jre signal-cli-0.14.7
+COPY --chmod=0755 tools/signal-bridge/src ./src
+
 FROM mcr.microsoft.com/devcontainers/python:1-3.10-bookworm
 
 ENV VIRTUAL_ENV=/opt/venv \
@@ -44,3 +53,5 @@ COPY --from=penpot-tools /usr/local/lib/node_modules/npm /opt/penpot/lib/node_mo
 COPY --from=penpot-tools /opt/penpot/ /opt/penpot/
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/penpot/bin/npm
 ENV PATH="/opt/penpot/bin:${PATH}"
+COPY --from=signal-tools /opt/codex-signal-bridge/ /opt/codex-signal-bridge/
+RUN ln -s /opt/penpot/bin/node /opt/codex-signal-bridge/node

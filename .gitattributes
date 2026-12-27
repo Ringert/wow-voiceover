@@ -4,3 +4,8 @@
 *.penpot binary
 mockups/**/README.md text eol=lf
 .devcontainer/opencode-shared-service/** text eol=lf
+.devcontainer/setup-ralph.sh text eol=lf
+tools/ralph/** text eol=lf
+tools/setup/** text eol=lf
+tools/signal-bridge/** text eol=lf
+.github/workflows/link-issue-*.yml text eol=lf

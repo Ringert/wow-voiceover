@@ -39,6 +39,8 @@ sound-input
 
 # Private Projekt-Einrichtung
 /.local/tools/setup/
+/.local/screenshots/
+node_modules/
 
 # Penpot: lokale Eingaben und unvollständige Exporte
 /.local/penpot-assets/

@@ -19,7 +19,7 @@ sources:
     resource: penpot.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 
 # UI/UX-Regeln
@@ -52,6 +52,8 @@ Betrachte jede maßgebliche Referenz als ganze Ansicht. Übernimm die passende A
 
 ## Entwurfsumfang
 
+**Grunddesign.** Bei neuen Projekten bestimmt der Nutzer die Richtung im [Dialog mit dem Designer](grunddesign.md). Erst nach der Bildauswahl erstellt UI die editierbare Vorlage für alle geplanten Ansichten und benötigten Komponenten. Beim ersten Produktauftrag ist der geprüfte Entwurf die Referenz, auch wenn noch keine Produktansicht vorliegt.
+
 **Direkte Wiederverwendung.** Sind Ablauf, Texte und Darstellung geklärt und bleibt die Gestaltung unverändert, arbeitet der Developer direkt mit der bestehenden Ansicht. Es braucht keinen pauschalen UX-, UI- oder Design-Review-Auftrag. Die Prüfung der betroffenen Ansicht im Produkt bleibt bestehen. Eine offene Frage allein zu Text oder Bedienung geht an UX.
 
 **Offene Nutzerführung.** UX entscheidet über Kernablauf, Inhaltsbedarf, UI-Texte und relevante Initial-, Lade-, Leer-, Erfolgs-, Fehler-, Offline-, Wiederholungs- oder Berechtigungszustände. Bereits geklärte Entscheidungen aus der Story oder dem Produkt werden weiterverwendet.
@@ -62,7 +64,7 @@ Bilde den bekannten Gesamtumfang des Features mit repräsentativen, realistische
 
 Im [Epic-Refinement](development-process.md#epic-refinement-mit-oberfläche) entstehen in OpenCode neue und geänderte Ansichten in [Penpot](penpot.md). Halte pro App eine bearbeitbare Datei mit gemeinsamen Komponenten und Tokens sowie PNG-Vorschauen unter `mockups/` aktuell. Öffne vorhandene Screens auch aus benachbarten Epics. Vergleiche die Folge der Ansichten auf konsistente Navigation, Aktionsplätze, Typografie, Farbe, Abstände und Rückmeldungen. Begründe neue Varianten anhand des Nutzerwegs.
 
-Verlinke die Galerie im Epic sowie die passenden Screens und Entscheidungen je Story am geprüften Commit. Die Entwürfe belegen das Zielbild. Der Projekt-UI-Leitfaden beschreibt die übergreifenden, umgesetzten Grundlagen. Verwende bei fehlenden Medien oder Texten sichere Entwurfsalternativen und kennzeichne die noch nötige Verwendungsfreigabe. Für weitere Prototypen gelten die [Ablageregeln](governance.md#planungsartefakte-und-dauerhafte-dokumentation).
+Verlinke die Galerie im Epic sowie die passenden Screens und Entscheidungen je Story am geprüften Commit. Die Mockups bleiben eine veränderbare Designvorlage. Bei geänderten Anforderungen entwickle die betroffenen Entwürfe und gemeinsamen Komponenten in Penpot weiter. Prüfe die Folgen für bisherige Verwendungen, hole für sichtbare Änderungen eine neue Designfreigabe ein und aktualisiere die Verweise auf den neuen Commit. Der Projekt-UI-Leitfaden beschreibt die übergreifenden, umgesetzten Grundlagen. Verwende bei fehlenden Medien oder Texten sichere Entwurfsalternativen und kennzeichne die noch nötige Verwendungsfreigabe. Für weitere Prototypen gelten die [Ablageregeln](governance.md#planungsartefakte-und-dauerhafte-dokumentation).
 
 ## Unabhängiges Design Review
 

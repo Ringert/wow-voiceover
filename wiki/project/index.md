@@ -1,5 +1,7 @@
 # Projektspezifischer Kontext
 
+[Projekt einrichten](project-initialization.md) · [Testwege und Infrastruktur](setup-infrastructure.md) · [Ralph-Epic-Modus](epic-loop.md)
+
 Der [Leitfaden für OpenCode und Codex](opencode.md) beschreibt Fast Mode und die Aufgabenverteilung im Projekt.
 
 Diese Seiten dokumentieren den untersuchten Bestand von **wow-voiceover**. Grundlage sind Quellcode, Konfiguration und der dokumentierte lokale Devcontainer. **To be defined** steht ausschließlich bei ungeklärten Verantwortungs- oder Betriebsentscheidungen; Codelektüre belegt keine Ingame- oder Ende-zu-Ende-Prüfung. Nicht zutreffende Bereiche werden mit kurzer Begründung geklärt. Roadmap, Release-Scope, Prioritäten, Reihenfolge, Abhängigkeiten, Status und Ticketchronik bleiben ausschließlich in GitHub.

@@ -1,6 +1,19 @@
-// OpenCode 2.4.2 server plugin. An accepted tool call starts a background
+// OpenCode server plugin. An accepted tool call starts a background
 // session. Count the session until it goes idle, not just the tool call.
-export const LIMITS = Object.freeze({ orchestrator: 5, software_developer: 3 });
+export const LIMITS = Object.freeze({
+  orchestrator: 5,
+  project_setup: 1,
+  software_developer: 3,
+});
+
+const setupRoles = new Set([
+  "product_owner",
+  "ux_designer",
+  "ui_designer",
+  "design_reviewer",
+  "software_developer",
+  "code_reviewer",
+]);
 
 function key(sessionID, call) {
   return JSON.stringify([sessionID, call.messageID, call.id]);
@@ -56,6 +69,12 @@ export default {
         return deny(
           event,
           "Rolle und Modellvorgabe des Projektprofils verwenden.",
+        );
+      }
+      if (event.agent === "project_setup" && !setupRoles.has(input.agent)) {
+        return deny(
+          event,
+          "Im Setup nur PO, UX, UI, Entwicklung und die zugehörigen Reviewer beauftragen.",
         );
       }
 

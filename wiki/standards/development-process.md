@@ -18,7 +18,7 @@ sources:
   resource: penpot.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 # Entwicklungsprozess und Rollen
 
@@ -57,12 +57,20 @@ GitHub-Artefakte sind werkzeug- und akteursneutral: Sie beschreiben nicht, ob ei
 
 Die Rollenprofile für [Codex](../../.codex/agents/) und [OpenCode](../../.opencode/agents/) bestimmen Modell und Reasoning. In Codex arbeiten Fachrollen seriell und delegieren keine Aufträge weiter. Notwendige fachliche, gestalterische oder technische Rückfragen laufen gezielt über den Orchestrator, ohne zusätzliche obligatorische Beratungs- oder Freigaberunde. Reversible Details entscheidet die zuständige Rolle in ihrem Spielraum; lokale Developer-Entscheidungen sind in dessen Vertrag abgegrenzt.
 
+## Grunddesign im Projektsetup
+
+Der [Setup-Chat](../project/project-initialization.md) führt von der Vorlagenübernahme bis zum geprüften, startbaren Grundstand auf `dev`. Er koordiniert Projekt-SSH, GitHub-Schutz, die getrennten Entscheidungen über Merge und Testfreigabe, Signal, [Grunddesign](grunddesign.md), Stack, Entwicklungsumgebung und gewählte Beta-Builds, Beta-Releases und Deployments. Bei neuen Oberflächen wartet die Stack-Implementierung auf die ausdrückliche Bildauswahl, die vollständige bearbeitbare Vorlage, den fachlichen Abgleich und die unabhängige Designfreigabe. Der Einrichtungs-PR durchläuft das unabhängige Code Review und bei UI die visuelle Prüfung. Dafür gibt es keine neuen Einrichtungs- oder Testtickets. Ralph bleibt aus. Der Nutzer startet nach der Übergabe mit `npm run ralph:run` das erste fachliche Epic.
+
+Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+
 ## Epic-Refinement mit Oberfläche
+
+Verwende passende Entwürfe und Komponenten aus dem Grunddesign weiter. Pflege Änderungen in derselben Datei und verlinke die geprüfte Fassung.
 
 Prüfe beim Refinement in OpenCode, welche Ansichten des Epics neu entstehen, sich sichtbar ändern oder unverändert weiterverwendet werden. Plane den gemeinsamen Nutzerweg vor dem ersten betroffenen Implementierungsauftrag. Für Epics ohne UI oder direkte Wiederverwendung genügen die passenden vorhandenen Nachweise. Eine offene Text- oder Bedienfrage allein geht an UX.
 
 1. **Nutzerweg abgrenzen.** Der PO ordnet den Storys die Schritte, Akzeptanzkriterien und relevanten Grenzfälle zu. UX ergänzt konkrete Texte, Zustände, Übergänge und passende Referenzansichten. Führe gemeinsame Schritte nur einmal aus und verweise aus den betroffenen Storys darauf.
-2. **Branch vor dem Öffnen wählen.** Bei einem bestehenden Arbeitsbranch für die Änderung bleibe dort. Der reguläre Story-Workflow setzt `implementation-ready` voraus. Nutze deshalb vor dem ersten Story-Branch einen eigenen Entwurfsbranch vom aktuellen Zielstand: `design/epic-<nummer>` oder `design/bug-<nummer>`. Er enthält nur die zugehörigen Mockups.
+2. **Branch vor dem Öffnen wählen.** Im eingerichteten Ralph-Epic-Modus verwendet der Orchestrator den zugewiesenen Feature-Branch und den gemeinsamen Epic-PR nach `dev`. Bei einem bestehenden Arbeitsbranch für die Änderung bleibe dort. Der reguläre Story-Workflow setzt `implementation-ready` voraus. Nutze deshalb vor dem ersten Story-Branch einen eigenen Entwurfsbranch vom aktuellen Zielstand: `design/epic-<nummer>` oder `design/bug-<nummer>`. Er enthält nur die zugehörigen Mockups.
 3. **Zusammen gestalten.** UI entwirft die neuen oder geänderten Screens mit [Penpot im Dev Container](penpot.md). Nutze die App-Datei samt Designsystem über Epic-Grenzen hinweg. Koordiniere pro App einen Schreibauftrag. Pro Worktree kann eine Penpot-Sitzung gleichzeitig arbeiten. Die Galerie zeigt zusammengehörige Ansichten bei vergleichbaren Inhalten und Größen.
 4. **Entwurfsstand sichern und prüfen.** Der Orchestrator prüft Quelle, Galerie und Diff, committet das Design separat und prüft nach dem Push die volle SHA. Verlinke die Galerie am Commit im Epic und die jeweiligen Screens im UX-Abschnitt der Storys. Der PO gleicht die Screens mit der fachlichen Akzeptanz ab. Der Design Reviewer prüft unabhängig den Entwurf als zusammenhängenden Ablauf. Halte Urteil, SHA und betroffene Ansichten fest.
 5. **Für die Umsetzung übernehmen.** Im regulären Storyablauf setzt der Orchestrator `implementation-ready` erst nach der Designfreigabe und den übrigen Voraussetzungen. Übernimm aus einem Entwurfsbranch die geprüften Mockup-Änderungen in den ersten betroffenen regulären Story-Branch. Vergleiche die Dateien mit der freigegebenen Fassung. Bei zwischenzeitlichen Änderungen an derselben App führe die Entwürfe in Penpot zusammen, exportiere und prüfe das betroffene Delta erneut. Der reguläre PR nimmt die Dateien mit. Spätere Storys referenzieren denselben Stand, solange er passt.

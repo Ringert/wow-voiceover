@@ -2,7 +2,9 @@ import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { importCode, requireSharp } from "./assets.mjs";
 import { checkGroup, checkStaging, publish, snapshot } from "./gallery.mjs";
+import { prepareRound } from "./proposals.mjs";
 import { workspace } from "./workspace.mjs";
+import { maxScreenshots } from "../signal-bridge/src/screenshots.mjs";
 
 // Use the pinned MCP SDK shipped in the Dev Container. Listing tools needs
 // neither a running Docker daemon nor a Penpot account.
@@ -18,6 +20,7 @@ const {
 } = require("@modelcontextprotocol/sdk/types.js");
 
 const string = { type: "string", minLength: 1 };
+const number = { type: "integer", minimum: 1 };
 const definitions = [
   [
     "open",
@@ -55,8 +58,22 @@ const definitions = [
     { shapeId: string },
   ],
   [
+    "prepare_round",
+    "Grunddesign: 1–4 oberste Boards „vorschlag / Kurzname“ in der angegebenen Reihenfolge als PNGs in .local/screenshots/ ablegen. Liefert Auswahl, blockerKey und screenshots für den Hauptchat. Kein Versand, kein Galerieexport.",
+    {
+      round: number,
+      boards: {
+        type: "array",
+        items: string,
+        minItems: 1,
+        maxItems: maxScreenshots,
+        uniqueItems: true,
+      },
+    },
+  ],
+  [
     "save",
-    "Exportiert die .penpot-Datei und alle markierten Boards nach mockups/. group ist system, epic-<nummer>, bug-<nummer> oder direct. Bei gewollten Löschungen die entfallenden PNG-Pfade in remove nennen. Danach Bilder öffnen und Änderungen prüfen.",
+    "Exportiert die .penpot-Datei und alle markierten Boards nach mockups/. group ist setup (gewähltes Grunddesign), system, epic-<nummer>, bug-<nummer> oder direct. Bei gewollten Löschungen die entfallenden PNG-Pfade in remove nennen. Danach Bilder öffnen und Änderungen prüfen.",
     {
       group: string,
       remove: { type: "array", items: string, uniqueItems: true },
@@ -64,7 +81,7 @@ const definitions = [
   ],
   [
     "close",
-    "Editor und lokale Penpot-Dienste beenden. Zuvor save für die Git-Übergabe verwenden. Lokale Volumes bleiben erhalten.",
+    "Editor und lokale Penpot-Dienste beenden. Bei der Designwahl nach prepare_round direkt schließen. Für die spätere Git-Übergabe zuvor save verwenden. Lokale Volumes bleiben erhalten.",
     {},
   ],
 ];
@@ -162,8 +179,35 @@ function execute(code) {
   });
 }
 
-// Sent to the plugin as JavaScript. Keep this function self-contained.
-async function updateDesignTokens(penpot) {
+// Sent to the plugin as JavaScript. A page switch during an edit or token
+// propagation can leave text on inactive pages without measured positions.
+async function measureText(penpot, boards) {
+  await penpot.waitForLayoutUpdate();
+  await penpot.waitForSave();
+
+  const original = penpot.currentPage.id;
+  try {
+    for (const page of penpot.currentFile.pages) {
+      if (
+        page.id === original ||
+        (boards &&
+          !page.root.children.some((shape) => boards.includes(shape.id))) ||
+        !page.findShapes({ type: "text" }).length
+      ) {
+        continue;
+      }
+      await penpot.openPage(page);
+      await penpot.waitForLayoutUpdate();
+      await penpot.waitForSave();
+    }
+  } finally {
+    if (penpot.currentPage.id !== original) {
+      await penpot.openPage(original);
+    }
+  }
+}
+
+async function updateDesignTokens(penpot, measure) {
   const catalog = penpot.library.local.tokens;
   const themes = catalog.themes.filter((theme) => theme.active);
   const sets = catalog.sets.filter((set) => set.active);
@@ -174,25 +218,7 @@ async function updateDesignTokens(penpot) {
   // Reapplying the existing selection propagates values without switching themes.
   const current = themes[0] ?? sets[0];
   current.active = true;
-  await penpot.waitForLayoutUpdate();
-  await penpot.waitForSave();
-
-  // Penpot drops text positions on inactive pages during propagation. Let
-  // the editor measure them again before exporting any of those screens.
-  const original = penpot.currentPage.id;
-  try {
-    for (const page of penpot.currentFile.pages) {
-      if (page.id !== original && page.findShapes({ type: "text" }).length) {
-        await penpot.openPage(page);
-        await penpot.waitForLayoutUpdate();
-        await penpot.waitForSave();
-      }
-    }
-  } finally {
-    if (penpot.currentPage.id !== original) {
-      await penpot.openPage(original);
-    }
-  }
+  await measure(penpot);
 
   return {
     activeThemes: themes.map((theme) => theme.name),
@@ -204,7 +230,7 @@ async function applyTokens(signal) {
   // Penpot 2.20 schedules its token library sync five seconds after an edit.
   await delay(5000, undefined, { signal });
 
-  return execute(`return (${updateDesignTokens})(penpot);`);
+  return execute(`return (${updateDesignTokens})(penpot, ${measureText});`);
 }
 
 async function overview() {
@@ -212,7 +238,7 @@ async function overview() {
   if (!result.isError) {
     result.content.unshift({
       type: "text",
-      text: "Lokale Vorlage: Der Editor ist bereits verbunden. Nur die geöffnete Datei bearbeiten. Dateiverwaltung über penpot_open, penpot_save und penpot_close. Nutze penpot_execute_code, penpot_api_info, penpot_export_shape und penpot_import_image mit den lokalen Werkzeugparametern. Nach Änderungen an Tokenwerten penpot_apply_tokens aufrufen.",
+      text: "Lokale Vorlage: Der Editor ist bereits verbunden. Nur die geöffnete Datei bearbeiten. Dateiverwaltung über penpot_open, penpot_save und penpot_close. Nutze penpot_execute_code, penpot_api_info, penpot_export_shape und penpot_import_image mit den lokalen Werkzeugparametern. Nach Änderungen an Tokenwerten penpot_apply_tokens aufrufen. Für die private Designwahl penpot_prepare_round verwenden, vor penpot_save alle Vorschlagsboards entfernen.",
     });
   }
 
@@ -231,12 +257,9 @@ async function render(shapeId) {
   return Buffer.from(image.data, "base64");
 }
 
-async function save({ group, remove }, signal) {
-  const { app, base, editor } = active;
-  editor.checkBranch();
-  const file = await call("execute_code", {
-    code: "return penpot.currentFile?.id",
-  });
+async function exportState(signal, boards) {
+  const { base, editor } = active;
+  const file = await execute("return penpot.currentFile?.id");
 
   if (
     file.isError ||
@@ -247,7 +270,49 @@ async function save({ group, remove }, signal) {
     );
   }
 
-  const revision = await editor.request({ action: "revision" });
+  let revision = await editor.request({ action: "revision" });
+  if (base === "empty" || revision !== editor.savedRevision) {
+    const layout = await execute(
+      `await (${measureText})(penpot, ${JSON.stringify(boards)}); return true;`,
+    );
+
+    if (layout.isError) {
+      throw new Error("Textpositionen vor dem Penpot-Export prüfen.");
+    }
+    // Let Penpot persist its own layout changes before pinning the revision.
+    revision = await editor.request({ action: "revision" });
+  }
+  signal.throwIfAborted();
+  editor.checkBranch();
+  const verify = async () => {
+    if (revision !== (await editor.request({ action: "revision" }))) {
+      throw new Error(
+        "Penpot wurde während des Exports geändert. Entwurf prüfen und erneut speichern.",
+      );
+    }
+    signal.throwIfAborted();
+    editor.checkBranch();
+  };
+
+  return { revision, verify };
+}
+
+async function inspectBoards(ids) {
+  const result = await execute(`const ids = ${JSON.stringify(ids)};
+    return penpot.currentFile.pages.flatMap(page => page.root.children
+      .filter(shape => shape.type === "board" && ids.includes(shape.id))
+      .map(({id, name, width, height}) => ({id, name, width, height})));`);
+
+  if (result.isError) {
+    throw new Error("Vorschlagsboards in der geöffneten App-Datei prüfen.");
+  }
+
+  return JSON.parse(result.content[0].text).result;
+}
+
+async function save({ group, remove }, signal) {
+  const { app, base, editor } = active;
+  const { revision, verify } = await exportState(signal);
   // Even an unchanged Penpot export includes new metadata and asset IDs.
   // Keep the Git archive and its PNGs byte-identical on a read-only visit.
   if (base !== "empty" && revision === editor.savedRevision) {
@@ -268,16 +333,6 @@ async function save({ group, remove }, signal) {
       unchanged: true,
     });
   }
-
-  const verify = async () => {
-    if (revision !== (await editor.request({ action: "revision" }))) {
-      throw new Error(
-        "Penpot wurde während des Exports geändert. Entwurf prüfen und erneut speichern.",
-      );
-    }
-    signal.throwIfAborted();
-    editor.checkBranch();
-  };
 
   const source = Buffer.from(
     await editor.request({ action: "archive" }),
@@ -326,6 +381,18 @@ async function perform({ name, arguments: args = {}, _meta }, signal) {
       return text("Penpot beendet.");
     case "save":
       return save(args, signal);
+    case "prepare_round": {
+      const { verify } = await exportState(signal, args.boards);
+
+      return text(
+        await prepareRound(args, {
+          app: active.app,
+          inspect: inspectBoards,
+          render,
+          verify,
+        }),
+      );
+    }
     case "high_level_overview":
       return overview();
     case "api_info":

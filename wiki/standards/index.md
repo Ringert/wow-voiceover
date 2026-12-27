@@ -1,5 +1,7 @@
 # Gemeinsame Standards
 
+[Grunddesign](grunddesign.md) – Bildauswahl und editierbare Penpot-Vorlage im Setup.
+
 Diese Regeln gelten für alle abgeleiteten Projekte. Technologie- oder UI-spezifische Regeln gelten nur bei entsprechendem Projektbedarf; sie führen keine Fähigkeit auf Vorrat ein. Änderungen benötigen einen ausdrücklichen Pflegeauftrag.
 
 Der [Hauptindex](../index.md), die [Ladematrix](../../AGENTS.md#kontext-gezielt-laden) und [Themensynthesen](../concepts/index.md) helfen bei der Auswahl. Ein Index ist keine Pflicht zur Volllektüre.

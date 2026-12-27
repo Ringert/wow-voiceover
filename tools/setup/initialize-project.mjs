@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { lstatSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readNotes } from "./notes.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 const role = "project_setup";
@@ -10,65 +9,84 @@ const role = "project_setup";
 const model = "openai/gpt-6.3-astra#max";
 const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
 
-function hasSetupTodo(root) {
-  try {
-    let directory = root;
-    for (const part of [".local", "tools", "setup"]) {
-      directory = join(directory, part);
-      if (!lstatSync(directory).isDirectory()) {
-        throw new Error(".local/tools/setup muss aus regulären Verzeichnissen bestehen.");
-      }
-    }
-    const file = lstatSync(join(directory, "TODO.md"));
-    if (!file.isFile()) {
-      throw new Error(".local/tools/setup/TODO.md muss eine reguläre Datei sein.");
-    }
-    return true;
-  } catch (error) {
-    if (error.code === "ENOENT") return false;
-    throw error;
-  }
-}
-
-export function main(
+export async function main(
   argv,
   {
     root = projectRoot,
     interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY),
     launch = spawnSync,
+    findRound = async (directory, sessionID) => {
+      const { designSession } = await import("./design-session.mjs");
+
+      return designSession(directory, sessionID);
+    },
     stdout = console.log,
     stderr = console.error,
   } = {},
 ) {
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     stdout(usage);
+
     return 0;
   }
   if (argv.length !== 0) {
     stderr(usage);
+
     return 2;
   }
   if (!interactive) {
-    stderr("Die Projekteinrichtung braucht ein interaktives Terminal im Devcontainer.");
+    stderr(
+      "Die Projekteinrichtung braucht ein interaktives Terminal im Devcontainer.",
+    );
+
     return 2;
   }
 
   let resume;
+  let round;
   try {
-    resume = hasSetupTodo(root);
+    resume = readNotes(root);
+    round = await findRound(root, resume?.sessionID);
   } catch (error) {
     stderr(error.message);
+
     return 1;
   }
 
-  const prompt = resume
-    ? "Projektsetup fortsetzen. Lies die offenen Schritte in .local/tools/setup/TODO.md unter Projekteinrichtung und schlage den nächsten Schritt vor. Ändere noch nichts."
-    : "Projektsetup beginnen. Prüfe zuerst den vorhandenen Projektstand und stelle mir dann die erste offene Einrichtungsfrage. Ändere noch nichts.";
-  const child = launch(
-    "opencode",
-    ["mini", "--agent", role, "--model", model, "--prompt", prompt],
-    { cwd: root, stdio: "inherit" },
-  );
+  const args = ["mini", "--agent", role, "--model", model];
+  if (round?.sessionID) {
+    args.push("--session", round.sessionID);
+  }
+  if (round?.busy) {
+    // Reattaching to a live turn must not queue work or undo a user's stop.
+    stdout(
+      "Der Setup-Chat hat noch Arbeit oder wurde angehalten. Es wird kein neuer Auftrag gesendet. Vor der Fortsetzung gilt der lesende Abgleich mit Übersicht und der Frage zu reinen Einrichtungstickets mit Nummern und Nachweisen. Stimmt der gespeicherte Stand noch oder möchtest du etwas ändern? Bitte erst nach dem Abgleich im Setup-Chat entscheiden.",
+    );
+  } else {
+    const start =
+      resume || round
+        ? "Projektsetup fortsetzen. Lies .local/tools/setup/TODO.md unter Projekteinrichtung, soweit vorhanden. Gleiche die Zusammenfassung jedes offenen Schritts und meine Korrekturen mit dem heutigen Stand ab, auch ohne früheren Chat."
+        : "Projektsetup beginnen.";
+
+    const design = round?.handle
+      ? ` Offene Bildrunde ${round.handle}: ${round.orphaned ? "Nur bei gelöschtem Originalchat nach meiner ausdrücklichen Zustimmung dieselbe Runde mit signal_signal_bridge_resume_design übernehmen." : "Erhalte die Zuordnung zum Originalchat."} Erst nach meiner Antwort gemäß wiki/standards/grunddesign.md abgleichen. Keine zweite Bildfrage senden.`
+      : "";
+
+    args.push(
+      "--prompt",
+      [
+        start + design,
+        "Dieses öffentliche Projekt auf master behält Sichtbarkeit und Standardbranch. Ohne gesondert freigegebenes privates Ziel mit main oder dev keine Aktivierung des Epic-Modus.",
+        "Prüfe zuerst nur lesend frühere Projektchats mit node tools/setup/project-history.mjs (alle Seiten über next), frühere Entscheidungen, lokale Notizen, Dateien, Wiki, lokale und entfernte Branches, eigene Änderungen, Implementierungen, PRs, Roadmap, Epics und Unteraufgaben in GitHub. Nenne Lücken.",
+        "Fasse kurz zusammen, was geplant ist, was schon funktioniert, was du übernehmen würdest, was sich widerspricht, was fehlt und welcher Schritt folgt. Frage mich direkt danach im Setup-Chat zuerst, ob du die gefundenen reinen Einrichtungstickets nach den jeweiligen Prüfungen schließen sollst. Nenne Nummern und Bedingungen. Erhalte Produktaufgaben und Inhaberzuständigkeiten.",
+        "Frage bei jedem Start auch: „Stimmt das so noch und soll ich damit fortfahren, oder möchtest du etwas ändern?“ Warte vor Änderungen auf meine neue Antwort, auch im selben Chat und bei unverändertem Stand. Frühere Antworten und Notizen erteilen keine Freigabe.",
+        "Sichere danach jeden offenen Schritt mit eigener Zusammenfassung in .local/tools/setup/TODO.md über tools/setup/notes.mjs. Vor und nach Aktionen aktualisieren und zurücklesen. Führe mich Schritt für Schritt mit konkreten, begründeten Vorschlägen aus dem bisherigen Stand durch die offenen Punkte.",
+        "Kläre GitHub-Projekt-SSH, Schutzregeln, Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments getrennt. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
+        "Schütze bestehende Läufe. Starte Ralph nie selbst. Die Projektgrenzen aus AGENTS.md haben Vorrang. Melde ausstehende Voraussetzungen für die Übergabe.",
+      ].join(" "),
+    );
+  }
+  const child = launch("opencode", args, { cwd: root, stdio: "inherit" });
 
   if (child.error) {
     stderr(
@@ -76,6 +94,7 @@ export function main(
         ? "OpenCode wurde nicht gefunden. Öffne das Projekt im VS-Code-Devcontainer."
         : "OpenCode konnte nicht im Projektterminal geöffnet werden.",
     );
+
     return 1;
   }
   switch (child.signal) {
@@ -91,5 +110,5 @@ export function main(
 }
 
 if (import.meta.main) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

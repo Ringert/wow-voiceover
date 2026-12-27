@@ -15,8 +15,8 @@ sources:
   resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/skills.md
   title: 'Vorlage vor der Wiki-Migration: standards/skills.md'
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-27T10:48:08Z"
 ---
 # Projektspezifische Skills
 
@@ -50,7 +50,7 @@ Bei offenem Stack bearbeite bereits entscheidbare Rollen- und bestätigte Stackb
 
 ## Installation und Verfügbarkeit
 
-Die Vorlage enthält einen optionalen Signal-Skill; er wird hier mangels Bridge und Kommunikationsauftrag nicht installiert. Maßgeblich ist die [Integrationsgrenze](signal-integration.md). Die vorhandenen Rollenverträge, Python-Werkzeuge, GitHub CLI und gezielte Quellcodeprüfung tragen den aktuellen Dokumentations- und Workflowauftrag. Weitere Skills werden erst für einen konkret ungedeckten Bedarf ausgewählt; es wird keine erfolgreiche spätere Modell-, Addon- oder Diensteprüfung vorweggenommen.
+OpenCode enthält den [Signal-Skill](../../.opencode/skills/signal-communication/SKILL.md); für Codex bleibt der Chat der Kommunikationsweg. Maßgeblich ist die [Integrationsgrenze](signal-integration.md). Die vorhandenen Rollenverträge, Python-Werkzeuge, GitHub CLI und gezielte Quellcodeprüfung tragen den aktuellen Dokumentations- und Workflowauftrag. Weitere Skills werden erst für einen konkret ungedeckten Bedarf ausgewählt; es wird keine erfolgreiche spätere Modell-, Addon- oder Diensteprüfung vorweggenommen.
 
 Installiere jeden ausgewählten zusätzlichen Skill vollständig mit benötigten Skripten, Referenzen, Assets und Lizenzhinweisen aus der geprüften Quelle. Verwende vorhandene Installer, etwa `skill-installer` mit explizitem `--dest <repository>/.codex/skills` und dokumentiertem `--ref`. Das globale Standardziel ist nicht das Projektziel. Downloadlink, leeres Verzeichnis oder alleinige `SKILL.md` trotz benötigter Ressourcen genügen nicht. Identisch vorhandene Skills werden wiederverwendet.
 

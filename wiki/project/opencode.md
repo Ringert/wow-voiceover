@@ -24,7 +24,7 @@ sources:
     resource: ../../.devcontainer/opencode-shared-service/configure-openchamber.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T16:15:38Z"
+  at: "2026-12-27T10:48:08Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
@@ -62,7 +62,7 @@ Der zusätzliche Eintrag `disabled` in der Reasoning-Liste von GPT-6.3 Astra ste
 
 ## Werkzeuge für OpenCode
 
-`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Der [Setup-Einstieg](ralph-migration.md) aktiviert weder Ralph noch Signal.
+`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Die [Projekteinrichtung](project-initialization.md) klärt die Signal-Kopplung und die [Ralph-Voraussetzungen](ralph-migration.md). Sie startet Ralph nicht.
 
 Prüfe vor der ersten Nutzung, ob OpenCode die [lokalen Skills](../../.opencode/skills/) für die Weitergabe von Aufträgen, systematische Fehlersuche und verhaltenserhaltendes Refactoring findet. Die [Auswahlregeln](../standards/skills.md) gelten für die fachliche Eignung. OpenCode verwendet seine eigenen Projektpfade. Der lokale Prüfstatus von Codex bleibt getrennt.
 
@@ -76,7 +76,7 @@ Beachte die [Projektgrenzen](../../AGENTS.md) und den [Storyablauf](../standards
 4. Erst nach den geforderten Grundlagen vergibt der Orchestrator `implementation-ready`. Der Developer setzt die Story in einem Branch mit einem PR nach `master` um. Der Documentation Writer prüft im selben PR die technische Dokumentation und das Handbuch. Für beide hält er fest, was er aktualisiert hat oder warum der bisherige Stand ausreicht. Nenne bei jeder Rückgabe Ergebnis, Stand, Nachweise, offene Fragen und den nächsten Schritt.
 5. Der Orchestrator lässt den aktuellen vollständigen Head unabhängig vom Code Reviewer prüfen. Bei neuer oder geänderter Gestaltung bewertet der Design Reviewer zusätzlich die gerenderte Umsetzung am aktuellen Head gegen den freigegebenen Entwurf. Beide Urteile müssen vor der Integration zum selben Head gehören. Alle Merge- und Freigabevorgaben bleiben in Kraft.
 6. Ein Veto oder eine offene Designprüfung blockiert den jeweiligen Schritt. Der Orchestrator veranlasst die Korrektur oder fordert fehlende Belege ein und beauftragt die unabhängige Nachprüfung. Halte Entwurfsfassung bzw. volle Head-SHA, Urteil und Belege in Story und PR fest. Für [direkte Aufträge](../standards/ui-ux.md#unabhängiges-design-review) ohne Ticket oder PR dient der Hauptchat als Nachweis.
-7. Rückfragen in OpenCode bleiben im Hauptchat. Diese Übernahme startet keine Dienste, koppelt kein Konto und richtet in OpenCode keine Signal-Bridge ein. Die bisherigen Codex-Einstellungen bleiben für Signal maßgeblich.
+7. OpenCode nutzt nach dem Container-Rebuild die [Signal-Bridge](../standards/signal-integration.md) aus dem Image. Nur der ursprüngliche Hauptchat koppelt sie auf Wunsch und prüft die Projektgruppe. Ohne Kopplung bleiben gewöhnliche Rückfragen im Hauptchat. Die Bildwahl und die erste Ralph-Übergabe warten auf den geprüften Kanal. Die Codex-Konfiguration bleibt getrennt.
 
 ### Unabhängige Untersuchungen
 
@@ -86,6 +86,7 @@ Prüfe bei einer komplexen Aufgabe selbstständig, welche Beiträge unabhängig 
 | --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Orchestrator          | 5                                         | Product Owner, UX Designer, UI Designer, Design Reviewer, Software Developer, Documentation Writer, Code Reviewer |
 | Software Developer    | 3                                         | Je eine Sitzung der technischen Hilfsrolle `developer_assistant` pro Teilfrage                                    |
+| Project Setup         | 1                                         | Product Owner, UX Designer, UI Designer, Design Reviewer, Software Developer, Code Reviewer                       |
 | Weitere Projektrollen | 0                                         | Bedarf über den Auftraggeber melden                                                                               |
 
 Die [technische Hilfsrolle](../../.opencode/agents/developer_assistant.md) kann etwa die Fehlerursache eingrenzen, Testcode in der Antwort entwerfen oder API-Aufrufer untersuchen. Der Developer beurteilt die Ergebnisse, integriert die Änderungen und führt die Tests aus. Bei überlappenden Schreibbereichen arbeitet jeweils nur eine Rolle. Das unabhängige Urteil zum fertigen Head holt der Orchestrator beim unbeteiligten Code Reviewer ein.
