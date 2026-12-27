@@ -233,6 +233,7 @@ export class BridgeService {
         "screenshots",
       ],
       inbox: ["bindingId", "cursor"],
+      settle_ralph: ["bindingId", "requestId", "sessionID", "destination"],
       routing: ["bindingId", "cursor", "chatCursor"],
       route_message: [
         "bindingId",
@@ -342,6 +343,12 @@ export class BridgeService {
     }
     if (method === "inbox") {
       return this.store.inbox(params.bindingId, params.cursor);
+    }
+    if (method === "settle_ralph") {
+      const result = this.store.settleRalph(params);
+      this.changes.emit("change");
+
+      return result;
     }
     if (method === "assess") {
       const result = this.store.assess(params);

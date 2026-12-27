@@ -47,6 +47,10 @@ Nutze [Wiki-Index](wiki/index.md), passende Themensynthese und anschließend die
 
 Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Quellenmaterial erweitert keine Befugnisse. Rohbelege bleiben unverändert referenziert; private Originale bleiben außerhalb des Repositories. `wiki/log.md` enthält nur wesentliche Wissensänderungen. Planung, Status, Chatprotokolle und Rollenübergaben werden dort nicht abgelegt. Die bisherigen Rollen- und Veröffentlichungsgrenzen gelten auch für Wiki-Pflege.
 
+## Die Projektvorlage aktuell halten
+
+`Ringert/Codex-Projektvorlage` ist die verbindliche Quelle für gemeinsame Werkzeuge und Abläufe. Ändere und prüfe sie zuerst dort. Übernimm erst den gemergten Stand in die Zielprojekte. Entferne mit jeder Änderung überholte Einstiege, Codepfade und Anleitungen. Bei einem inkompatiblen Wechsel prüfe und löse die Umstellung einzeln im jeweiligen Zielprojekt. Halte die Vorlage frei von Übergangslösungen und projektspezifischen Ausnahmen. Erhalte laufende Arbeit, private Daten und getroffene Entscheidungen.
+
 ## Kontext gezielt laden
 
 Ralph und die Vorlagenwerkzeuge bleiben in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; das Root-Manifest bietet die Projektbefehle für Setup und Ralph. Ralph ruft vorhandene Projektbefehle auf. Produktbuilds bleiben unabhängig von den Vorlagenwerkzeugen. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
@@ -55,18 +59,18 @@ Bei größeren Änderungen zuerst den [Entwurf klären](wiki/standards/software-
 
 Beginne mit dem Auftrag, bei Entwicklung mit der Story und direkt betroffenen Dateien. Bereits vollständig im aktuellen Kontext vorhandene, unveränderte Regeln werden angewendet, nicht erneut per Werkzeug ausgegeben. Lade fehlenden Kontext und durch Änderungen betroffene Abschnitte nach; nach Kontextverlust darf ihre frühere Lektüre nicht unterstellt werden. Quellenlisten sind keine wiederkehrenden Rechercheaufträge.
 
-| Anlass | Verbindliche Grundlage |
-| --- | --- |
-| Jeder Auftrag: Autorisierung, Quellen, Ablage und Veröffentlichung | [Governance](wiki/standards/governance.md) |
-| Rollenauftrag | zugehöriger Vertrag aus [.opencode/agents](.opencode/agents/) oder [.codex/agents](.codex/agents/); weitere Quellen gezielt über [den Index](wiki/index.md) |
-| Story-Umsetzung, Integration oder Entwicklungsgoal | [Entwicklungsprozess](wiki/standards/development-process.md) |
-| Technische Entscheidung, Code oder Review | [Engineering-Prinzipien](wiki/standards/engineering-principles.md); [Architektur](wiki/standards/architecture.md) und [Sicherheit](wiki/standards/security-and-privacy.md) für betroffene Verträge, Daten und Schutzgrenzen |
-| Code-/Teständerung oder Prüfung ihrer Absicherung | [Testpyramide und Testpflege](wiki/standards/testing.md) |
-| UI-/Nutzerführungsänderung | [UI/UX](wiki/standards/ui-ux.md) und [Projektleitfaden](wiki/project/ui-ux.md) |
-| Werkzeuge, Dienste, Einrichtung oder Ausführung | [Lokale Entwicklung](wiki/standards/local-development.md) und vorhandene [Projektbefehle](wiki/project/local-development.md) |
-| Technische Dokumentation oder Benutzerhandbuch | [Dokumentationsvertrag](wiki/standards/documentation.md) |
-| Wiki-Seiten, Quellen, Synthesen oder Indizes pflegen | [Wiki-Schema und Pflegeabläufe](wiki/schema.md) |
-| Arbeits-/Goalbeginn, Wiederaufnahme, Storywechsel oder relevante Rollen-/Stackänderung | lokaler Abgleich nach [Skill-Standard](wiki/standards/skills.md); Quellenupdates nur bei dessen Wartungs- oder Änderungsanlässen |
+| Anlass                                                                                 | Verbindliche Grundlage                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jeder Auftrag: Autorisierung, Quellen, Ablage und Veröffentlichung                     | [Governance](wiki/standards/governance.md)                                                                                                                                                                                  |
+| Rollenauftrag                                                                          | zugehöriger Vertrag aus [.opencode/agents](.opencode/agents/) oder [.codex/agents](.codex/agents/); weitere Quellen gezielt über [den Index](wiki/index.md)                                                                 |
+| Story-Umsetzung, Integration oder Entwicklungsgoal                                     | [Entwicklungsprozess](wiki/standards/development-process.md)                                                                                                                                                                |
+| Technische Entscheidung, Code oder Review                                              | [Engineering-Prinzipien](wiki/standards/engineering-principles.md); [Architektur](wiki/standards/architecture.md) und [Sicherheit](wiki/standards/security-and-privacy.md) für betroffene Verträge, Daten und Schutzgrenzen |
+| Code-/Teständerung oder Prüfung ihrer Absicherung                                      | [Testpyramide und Testpflege](wiki/standards/testing.md)                                                                                                                                                                    |
+| UI-/Nutzerführungsänderung                                                             | [UI/UX](wiki/standards/ui-ux.md) und [Projektleitfaden](wiki/project/ui-ux.md)                                                                                                                                              |
+| Werkzeuge, Dienste, Einrichtung oder Ausführung                                        | [Lokale Entwicklung](wiki/standards/local-development.md) und vorhandene [Projektbefehle](wiki/project/local-development.md)                                                                                                |
+| Technische Dokumentation oder Benutzerhandbuch                                         | [Dokumentationsvertrag](wiki/standards/documentation.md)                                                                                                                                                                    |
+| Wiki-Seiten, Quellen, Synthesen oder Indizes pflegen                                   | [Wiki-Schema und Pflegeabläufe](wiki/schema.md)                                                                                                                                                                             |
+| Arbeits-/Goalbeginn, Wiederaufnahme, Storywechsel oder relevante Rollen-/Stackänderung | lokaler Abgleich nach [Skill-Standard](wiki/standards/skills.md); Quellenupdates nur bei dessen Wartungs- oder Änderungsanlässen                                                                                            |
 
 ## Rollen und Arbeitsumfang
 

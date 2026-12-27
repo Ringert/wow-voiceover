@@ -12,22 +12,12 @@ const pullRecord = (pr) => ({
 // A branch can exist before a PR, hence before any App status is available.
 // Keep a private receipt alongside the journal for that interval.
 export function branchPolicy(directory, item, policy, create = false) {
-  if (!policy && !directory) {
-    return;
-  }
   const key = `${item.number}-${item.cycle ?? 0}`;
   if (!directory || !/^[1-9]\d*-\d+$/.test(key) || !item.id) {
     throw new Error("Epic-Zuordnung für den Wiederanlauf fehlt.");
   }
   const path = join(directory, `branch-${key}.json`);
   const stat = lstatSync(path, { throwIfNoEntry: false });
-  if (!policy) {
-    if (stat) {
-      throw new Error("Ursprüngliches Profil des Epic-Branches fehlt.");
-    }
-
-    return;
-  }
   const proof = JSON.stringify([item.id, policyId(policy)]);
   if (!stat && create) {
     writeFileSync(path, proof, { flag: "wx", mode: 0o600 });
@@ -48,10 +38,10 @@ export function branchPolicy(directory, item, policy, create = false) {
 
 export async function recoverRemote(deps, branch, directory) {
   const { active, merged } = await deps.epic.github.recoveryEvidence(branch);
-  const policy = deps.epic.config?.policy;
+  const policy = deps.epic.config.policy;
   if (
     merged &&
-    (merged.proof?.policy !== (policy ? policyId(policy) : null) ||
+    (merged.proof?.policy !== policyId(policy) ||
       merged.proof.number !== merged.pull.number ||
       merged.proof.head !== merged.pull.head.sha ||
       merged.proof.sha !== merged.pull.merge_commit_sha)
@@ -59,9 +49,6 @@ export async function recoverRemote(deps, branch, directory) {
     throw new Error(
       "Ursprüngliche Testfreigabe und Ziele für diesen Merge fehlen. Profil und Journal im Setup prüfen.",
     );
-  }
-  if (merged && !policy) {
-    branchPolicy(directory, merged.item, policy);
   }
   // A local branch is strongest evidence; otherwise prioritize an existing
   // review over an unpublished branch, then the most recent review activity.
@@ -80,7 +67,7 @@ export async function recoverRemote(deps, branch, directory) {
       continue;
     }
     const pr = candidate.pull;
-    if (!pr || !policy) {
+    if (!pr) {
       branchPolicy(directory, candidate.item, policy);
     }
     nextRecovered = {
@@ -103,7 +90,7 @@ export async function recoverRemote(deps, branch, directory) {
   if (!merged) {
     return nextRecovered;
   }
-  if (policy?.feedback === "continue" && !merged.correction) {
+  if (policy.feedback === "continue" && !merged.correction) {
     const sha = merged.pull.merge_commit_sha;
     const fix = await deps.epic.github.findFix(merged.item.number, sha);
     if (fix) {
@@ -142,6 +129,7 @@ export async function recoverRemote(deps, branch, directory) {
     ...(nextRecovered ? { nextRecovered } : {}),
     completion: {
       sha: merged.pull.merge_commit_sha,
+      mergedAt: Date.parse(merged.pull.merged_at),
       pulls: [pullRecord(merged.pull)],
     },
   };

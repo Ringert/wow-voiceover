@@ -97,16 +97,6 @@ async function main() {
 
   const settings = JSON.parse(config);
   const policy = epicPolicy(info.repo, settings?.epicPolicy);
-  const existing = await lstat(join(info.directory, "app-profile.json")).catch(
-    (error) => {
-      if (error.code !== "ENOENT") {
-        throw error;
-      }
-
-      return null;
-    },
-  );
-
   const profile =
     policy?.merge === "ralph"
       ? await controllerProfile(project, info.repo, undefined, policy).catch(
@@ -121,7 +111,7 @@ async function main() {
       "Projekt-App: Contents zum Schreiben und ausschließlich vereinbarte Rechte erforderlich.",
     );
   }
-  if (!policy && !settings?.epicFlow && !existing) {
+  if (!policy) {
     console.log(
       "GitHub-App für den bestehenden klassischen Ablauf geprüft. Kein Epic-Profil angelegt.",
     );

@@ -20,7 +20,7 @@ sources:
     resource: ../../tools/setup/templates/store-distribute.yml
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T14:38:07Z"
+  at: "2026-12-27T16:59:01Z"
 ---
 
 # Projekt-Infrastruktur einrichten
@@ -33,9 +33,9 @@ Im Dev Container nutzen Ralph, Git und `gh` ausschließlich die GitHub-App des P
 
 1. Erprobe zuerst die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem frischen Checkout. Halte Start, Dateninitialisierung, Zugang und Aufräumen in `ralph.acceptance.json` und den [Projektbefehlen](local-development.md) fest. Plane verschiedene Ports und eigene Testdaten ein. Zusätzliche Host-Weiterleitungen bleiben beim Nutzer.
 2. `project_setup` fragt bei `npm run setup` für dieses Projekt getrennt: Welche **Beta-Builds** sollen auf `dev` entstehen? Welche **Beta-Releases** dürfen an welche Testgruppe gehen? Welche Dienste sollen automatisch in welche **Testumgebungen** deployen? Kläre je Ziel Auslöser, Freigabe und zuständige Rolle für Runner, Signierung, Veröffentlichung und Testzugriff. Eine Build-Freigabe erlaubt keinen Upload. Aktiviere jeden Weg erst nach ausdrücklicher Freigabe.
-3. Halte jede Auswahl im [privaten Profil](epic-loop.md#testweg-wählen) als eigene Liste fest. `[]` bedeutet ausdrücklich abgewählt. Bei drei leeren Listen verwende `"deployment": {"provider": "local"}`. Bei mindestens einem Ziel braucht das Projekt einen externen Adapter. Ein fehlendes Ziel hält das Setup offen; kein Wechsel auf lokal. Bestehende Profile ohne `epicPolicy` behalten ihren bisherigen Weg und die manuellen Freigaben.
+3. Halte jede Auswahl im [privaten Profil](epic-loop.md#testweg-wählen) als eigene Liste fest. `[]` bedeutet ausdrücklich abgewählt. Bei drei leeren Listen verwende `"deployment": {"provider": "local"}`. Bei mindestens einem Ziel braucht das Projekt einen externen Adapter. Ein fehlendes Ziel hält das Setup offen; kein Wechsel auf lokal.
 4. Der Software Developer richtet die gewählten Workflows, Runner und Zugänge ein. Prüft mit den vereinbarten Rollen am integrierten `dev`-Commit die benötigten Rechte und pro Ziel die Buildkennung, SHA und den Einstieg aus Testersicht. Für den frischen Checkout im Container bindet der [Zugangscheck](../../tools/ralph/git-access.mjs) den Git-Helfer der Projekt-App an die HTTPS-Adresse.
-5. Führe die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) nach dem Setup-Merge aus. Halte offene Schritte in `.local/tools/setup/TODO.md` fest. Nach erfolgreicher Übergabe startet der Nutzer selbst `npm run ralph:run`. Bei `feedback: "required"` wartet Ralph auf die manuelle Testfreigabe. Bei `feedback: "continue"` verlangt der Controller für jeden Testweg zusätzlich den lokalen Epic-Test derselben SHA und prüft, dass keine Fragen offen sind.
+5. Führe die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) nach dem Setup-Merge aus. Halte offene Schritte in `.local/tools/setup/TODO.md` fest. Nach erfolgreicher Übergabe startet der Nutzer selbst `npm run ralph`. Bei `feedback: "required"` wartet Ralph auf die manuelle Testfreigabe. Bei `feedback: "continue"` verlangt der Controller für jeden Testweg zusätzlich den lokalen Epic-Test derselben SHA und prüft, dass keine Fragen offen sind.
 
 ## Beispiel für den privaten Adapter
 

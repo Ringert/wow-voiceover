@@ -78,12 +78,18 @@ function status(run, sessionState) {
   if (run.signal && run.signalConnection !== "ready") {
     return "Wartet auf die Signal-Verbindung.";
   }
-  if (run.epicLifecycle && !run.epicLifecycle.started) {
-    return "Bereit. Wartet auf „Ralph, Start“.";
-  }
   const beta = run.epicLifecycle?.beta;
   if (beta?.phase === "triage") {
     return "Wertet Testfeedback aus.";
+  }
+  if (beta?.clarification) {
+    return "Wartet auf eine Antwort zum Testfeedback.";
+  }
+  if (beta?.approvalId && !run.active) {
+    return "Speichert die Testfreigabe.";
+  }
+  if (run.active?.testResponse?.approvalId) {
+    return "Freigabe liegt vor. Wartet auf den geprüften Teststand.";
   }
   if (beta && !run.active) {
     return "Wartet auf die Freigabe des Teststands.";
@@ -422,7 +428,7 @@ export async function supervise(
   const unlock = acquire(info.directory, "supervisor");
   if (!unlock) {
     throw new Error(
-      "Ralph läuft bereits für dieses Projekt. Beende das andere Terminal oder starte den Devcontainer neu, falls noch der alte Hintergrundprozess läuft.",
+      "Ralph läuft bereits für dieses Projekt. Beende den laufenden Prozess im anderen Terminal mit Strg+C.",
     );
   }
   let pulse;
@@ -432,15 +438,16 @@ export async function supervise(
     const workerEnv = { ...env, RALPH_FOREGROUND_ID: randomUUID() };
     // Only the explicit foreground invocation may release a terminal handoff.
     // Keep the selected revision pinned until the first prompt is admitted.
-    if (previous.epicLifecycle?.setupPending) {
+    const initial = previous.epicLifecycle && !previous.epicLifecycle.started;
+    if (
+      previous.epicLifecycle?.setupPending ||
+      (initial && !previous.epicLifecycle.setupReady)
+    ) {
       throw new Error(
         "Einrichtung noch offen. Bitte npm run setup abschließen.",
       );
     }
-    if (
-      previous.epicLifecycle?.setupReady?.start === "terminal" &&
-      !previous.epicLifecycle.started
-    ) {
+    if (initial) {
       if (
         !beforeStart ||
         previous.mode !== "running" ||
@@ -473,7 +480,7 @@ export async function supervise(
           flow.started ||
           flow.beta ||
           flow.nextRecovered ||
-          flow.setupReady?.start !== "terminal"
+          !flow.setupReady
         ) {
           throw new Error("Ralph-Status vor dem ersten Start prüfen.");
         }

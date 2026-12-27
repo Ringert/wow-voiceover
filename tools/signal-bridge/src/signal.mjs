@@ -282,17 +282,8 @@ export async function localAccountIdentity(signalDataDir, rpc, account) {
         aci(data.aciAccountData?.serviceId) === identity,
       "signal_local_identity_unverified",
     );
-    const pni = data.pniAccountData?.serviceId;
-    requireValue(
-      pni == null || (typeof pni === "string" && pni.startsWith("PNI:")),
-      "signal_local_identity_unverified",
-    );
 
-    return {
-      account,
-      aci: identity,
-      pni: pni == null ? null : aci(pni.slice(4)),
-    };
+    return { account, aci: identity };
   } catch {
     throw new BridgeError("signal_local_identity_unverified");
   }
@@ -317,7 +308,6 @@ export class SignalTransport extends EventEmitter {
     const identity = await this.identityForAccount(this.rpc, account);
     requireValue(identity?.account === account, "signal_account_not_local");
     aci(identity.aci);
-    this.service.store.reconcileSelfIdentity(identity);
     this.authors.set(account, identity.aci);
 
     return identity;

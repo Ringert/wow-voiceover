@@ -15,6 +15,10 @@ sources:
     resource: ../../tools/signal-bridge/src/runtime.mjs
   - id: message-store
     resource: ../../tools/signal-bridge/src/store.mjs
+  - id: local-identity
+    resource: ../../tools/signal-bridge/src/signal.mjs
+  - id: epic-feedback
+    resource: ../../tools/ralph/signal-lifecycle.mjs
   - id: tool-contract
     resource: ../../tools/signal-bridge/src/mcp.mjs
   - id: screenshots
@@ -34,7 +38,7 @@ sources:
     title: OpenCode 2.6.7 Goal-Schema und Ereignisvertrag
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T17:16:33Z"
 ---
 
 # Optionale Signal-Anbindung
@@ -45,11 +49,9 @@ Ein freigegebener Signal-Kanal verbindet ursprüngliche Projektchats mit derselb
 
 ## Neues Projekt und optionale Kopplung
 
-1. Öffne das Projekt im Dev Container und starte `opencode` im Projektstamm. Signal arbeitet mit dem regulären OpenCode-Hintergrunddienst. Terminal, Windows und Handy können dieselbe Sitzung verwenden. [Projekteinstieg](../project/project-initialization.md)
+1. Öffne das Projekt im Dev Container. Für die Projekteinrichtung startest du `npm run setup` im Projektstamm. Die Signal-Anbindung nutzt den gemeinsamen OpenCode-Dienst von Terminal, OpenChamber und Ralph. [Projekteinstieg](../project/project-initialization.md)
 2. Das Image enthält die Bridge, Node, signal-cli, JRE und den JavaScript-Client `@opencode/client`. Der Projektserver lädt die MCP-Werkzeuge aus `opencode.json`. [Imagebau](../../.devcontainer/Dockerfile) · [Projektkonfiguration](../../opencode.json)
 3. Bitte im ursprünglichen Hauptchat um die Signal-Verbindung. Der Chat führt `signal_signal_bridge_connect` aus und startet den lokalen Bridge-Dienst bei Bedarf. Bei einem noch ungekoppelten Konto öffnet die Bridge eine zeitlich begrenzte Kopplung.
-
-Prüfe beim Wechsel von der Codex-Vorlage den [Speicherort der bisherigen Kopplung](../project/erste-einrichtung.md#3-pem-und-lokales-profil). Die Codex-Chatbindungen werden stillgelegt. Bitte im neuen OpenCode-Hauptchat um die Verbindung und kläre dort noch offene Entscheidungen aus dem bisherigen Chat.
 
 Ein Ergebnis `link_pending` enthält `qrPath` und `expiresAt`. Zeige den noch gültigen privaten QR-Code im Chat, sobald ein Werkzeugergebnis ihn bereitstellt. Der Nutzer kann ihn in Signal unter **Einstellungen → Gekoppelte Geräte** scannen. Bei `checking` läuft die Einrichtung im Hintergrund. Prüfe den Zustand nach kurzer Wartezeit gezielt für die ausstehende Startmeldung. Die QR-Datei liegt außerhalb des Repositories und wird nach der Linksession entfernt.
 
@@ -59,7 +61,7 @@ Jedes registrierte Projekt verwendet eine eigene Signalgruppe. Ihr Name entspric
 
 Ein [Ralph-Lauf](../project/ralph.md#rückfragen-und-feedback) verwendet für seine eigene Orchestrator-Sitzung die bereits gekoppelte Gruppe des regulären Projektcheckouts. Die Bridge prüft die Kennung der ursprünglichen Sitzung, das Git-Remote, den gemeinsamen Git-Verwaltungsordner und die Liste der zugehörigen Worktrees. Die einmalige Kopplung gehört in den regulären Projektchat. Damit erreicht auch eine spätere Antwort im Ralph-Worktree dieselbe Projektgruppe.
 
-Der Imagebuild hinterlegt `safe.directory = /workspaces/*` und vertraut damit allen Git-Repositorys unter `/workspaces/`, einschließlich tieferer Unterverzeichnisse. Abweichende Eigentümer eines Host-Bind-Mounts verlangen deshalb keine persönliche `safe.directory`-Nacharbeit, auch nicht mit einem neuen Home-Volume. Ein neues Konto benötigt weiterhin den freiwilligen QR-Scan; ein erhaltenes gekoppeltes Konto wird nach einem Rebuild wiederverwendet. Die eigene ACI stammt aus dem übereinstimmenden lokalen Kontoindex und der Kontodatei, nicht aus einer Telefonnummernsuche. Eine belegte alte PNI-Verwechslung wird ausschließlich für dasselbe gekoppelte Konto berichtigt.
+Der Imagebuild hinterlegt `safe.directory = /workspaces/*` und vertraut damit allen Git-Repositorys unter `/workspaces/`, einschließlich tieferer Unterverzeichnisse. Abweichende Eigentümer eines Host-Bind-Mounts verlangen deshalb keine persönliche `safe.directory`-Nacharbeit, auch nicht mit einem neuen Home-Volume. Ein neues Konto benötigt weiterhin den freiwilligen QR-Scan; ein erhaltenes gekoppeltes Konto wird nach einem Rebuild wiederverwendet. Die Bridge prüft die eigene ACI anhand des lokalen Kontoindex und der Kontodatei. Stimmen die Angaben nicht überein, bleibt die Identität ungeklärt.
 
 Ein Onboardingversuch wird je OpenCode-Sitzung und Laufzeitkontext gespeichert, bei vorhandenem Goal mit dessen ID. Gleichzeitig beginnende Chats verwenden eine bereits laufende Linksession gemeinsam. Ein fehlgeschlagenes ungekoppeltes Onboarding löst keine Kopplungsschleife aus. Eine bereits gekoppelte, vorübergehend degradierte Bindung kann nach legitimer Wiederaufnahme wiederhergestellt werden. Der vorhandene Dienst versucht einen ausgefallenen Signaltransport nach fünf Sekunden erneut zu verbinden. Der Start ist gegen gleichzeitige Aufrufe geschützt.
 
@@ -116,7 +118,7 @@ Ist der ursprüngliche Chat gelöscht, kann ein neuer Setup-Chat [die Bildrunde 
 - **Zustellung.** Für die erste Einreihung speichert die Bridge eine Kopie im privaten Versandzustand. Beim nächsten Aufruf mit identischem Schlüssel, Text und Dateinamen liefert sie den bisherigen Zustand, auch wenn die Dateien inzwischen fehlen oder sich geändert haben. Die Nachricht liefert `state` und `screenshotCount`, die Frage `delivery.state` und `delivery.screenshotCount`. Für neue Bilder zu einer offenen Frage eine eigene Nachricht mit neuem `messageKey` senden. Den ursprünglichen `requestHandle` weiterverwenden.
 - **Aufbewahrung.** Die Warteschlange entfernt ihre Bildkopien nach Versand, Stornierung, unklarem Ausgang, Abschluss der Frage oder Aufhebung der Bindung. Bei einem sicher fehlgeschlagenen Versand bleibt die Kopie für die erlaubte manuelle Wiederholung erhalten, solange der Vorgang noch offen und die Bindung aktiv ist.
 
-Nach Übernahme der Änderung den Dev Container neu bauen. Beim ersten Dienststart wird die private Bridge-Datenbank auf Schema 9 aktualisiert. Ein älteres Image mit Schema 8 kann diesen Zustand nicht öffnen. Bestehende Bindungen, Versandbelege und offene Fragen bleiben bei der Umstellung erhalten.
+Die Bridge legt leere Datenbanken mit Schema 9 an und öffnet vorhandene Datenbanken dieses Stands. Bei `unsupported_store_version` den privaten Zustand mit Bindungen, Versandbelegen und offenen Fragen erhalten. Kläre die Übernahme im betroffenen Projekt vor einem weiteren Start. Lösche die Datenbank nicht und ändere die Versionsnummer nicht von Hand.
 
 ### Signal-Fehler und Reparaturentscheidung
 
@@ -141,6 +143,8 @@ Der ursprüngliche Hauptchat formuliert Rückfragen mit einer konkreten Frage, e
 ### Antwort über Signal oder im Chat
 
 **Initiative Nachrichten:** Authentifizierte Gruppennachrichten des registrierten Nutzers werden im privaten Eingangsjournal gespeichert, auch wenn keine Frage offen oder kein aktives Goal vorhanden ist. Konto, Projektgruppe und erlaubte Absender-ACI bleiben verpflichtend. Eigene Sendeechos, doppelte Zustellungen und fremde Absender werden nicht als neue Aufträge übernommen. Die Bridge kann während eines Dienstausfalls nicht aktiv empfangen; sie importiert keinen beliebigen alten Signalverlauf.
+
+**Ralph im Epic-Modus:** Bei [manueller Testfreigabe](../project/epic-loop.md#feedback-und-freigabe-über-signal) hält die Bridge den Bezug zur laufenden Lieferung beim Eingang fest. OpenCode ordnet die neuen Worte des Nutzers ohne Werkzeuge ein. Ralph prüft den Merge und die Zuordnung zur Revision, speichert die Entscheidung im privaten Journal und quittiert den Vorgang bei der Bridge. Sachfragen und ausdrücklich andere Versionen gehen in den normalen Chat. Eine Nachricht wird nur auf einem der beiden Wege verarbeitet. Eine offene Signal-Frage behält ihre eigene Zuordnung.
 
 Zitate auf offene Fragen oder ihre Erinnerungen, eine einzelne offene Frage und eindeutige Chatbindungen werden automatisch zugeordnet. Mehrdeutige Nachrichten bleiben gespeichert und über `routing` zugänglich. Der Chat liest Vorgänge mit `wait` beziehungsweise findet sie über `inbox` und prüft ihren Auftrag. `delivery.state: not_required` bedeutet bei `kind: incoming`, dass keine ursprüngliche Frage versandt werden musste. Erst nach der Verarbeitung folgt `continued`.
 

@@ -4,9 +4,6 @@ const reviewContext = "ralph/epic-review";
 const oid = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
 
 export function reviewDescription(number, policy) {
-  if (!policy) {
-    return "Ralph: exakter PR-Head geprüft";
-  }
   if (!Number.isSafeInteger(number) || number < 1) {
     throw new Error("Review ohne PR-Nummer.");
   }
@@ -178,6 +175,6 @@ export async function checkIntegratedPull(gh, root, pr, config) {
     number: pr.number,
     head: pr.head.sha,
     sha: pr.merge_commit_sha,
-    policy: config.policy ? policyId(config.policy) : null,
+    policy: policyId(config.policy),
   };
 }

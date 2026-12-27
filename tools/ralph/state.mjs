@@ -23,90 +23,6 @@ export function lock(directory, name) {
   throw result.error ?? new Error("Could not acquire the Ralph worker lock.");
 }
 
-function migrate(db) {
-  if (db.prepare("PRAGMA user_version").get().user_version === 1) {
-    return;
-  }
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (version > 1) {
-      throw new Error("Update Ralph to read this journal version.");
-    }
-    if (version === 0) {
-      const has = (table, column) =>
-        db
-          .prepare("SELECT 1 FROM pragma_table_info(?) WHERE name=?")
-          .get(table, column);
-
-      if (!has("receipts", "result")) {
-        db.exec(
-          "ALTER TABLE receipts ADD COLUMN result TEXT NOT NULL DEFAULT '{}'",
-        );
-      }
-      const receipts = db
-        .prepare("SELECT operation,id,body FROM receipts")
-        .all();
-
-      for (const row of receipts) {
-        const body = JSON.parse(row.body);
-        if (!Array.isArray(body[0])) {
-          db.prepare(
-            "UPDATE receipts SET body=? WHERE operation=? AND id=?",
-          ).run(JSON.stringify([[], ...body]), row.operation, row.id);
-        }
-      }
-      if (has("deliveries", "issue")) {
-        db.exec(
-          "ALTER TABLE deliveries RENAME TO deliveries_v0; CREATE TABLE deliveries(number INTEGER NOT NULL,cycle INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(number,cycle)); INSERT INTO deliveries SELECT issue,coalesce(json_extract(data,'$.item.cycle'),0),data FROM deliveries_v0; DROP TABLE deliveries_v0",
-        );
-      }
-      const record = db.prepare("SELECT data FROM run WHERE id=1").get();
-      if (record) {
-        const run = JSON.parse(record.data);
-        run.sessionKey ??= randomUUID();
-        run.signalSetupKey ??= randomUUID();
-        run.signalRequested ??= Boolean(run.signal);
-        if (run.active?.phase === "notify") {
-          const { delivery, notice } = run.active;
-          const messageKey =
-            notice.text.match(/messageKey ([a-zA-Z0-9._:-]+)\. /)?.[1] ??
-            "ralph-" +
-              delivery.item.number +
-              "-" +
-              delivery.completion.sha +
-              "-delivery";
-
-          db.prepare("INSERT OR IGNORE INTO notices VALUES (?,?,?)").run(
-            messageKey,
-            0,
-            JSON.stringify({
-              ...notice,
-              messageKey,
-              sessionID: run.sessionID,
-              attempt: 0,
-            }),
-          );
-          db.prepare("INSERT OR IGNORE INTO deliveries VALUES (?,?,?)").run(
-            delivery.item.number,
-            delivery.item.cycle ?? 0,
-            JSON.stringify(delivery),
-          );
-          run.lastDelivery = delivery;
-          run.pendingNotifications = (run.pendingNotifications ?? 0) + 1;
-          run.active = null;
-        }
-        db.prepare("UPDATE run SET data=? WHERE id=1").run(JSON.stringify(run));
-      }
-      db.exec("PRAGMA user_version=1");
-    }
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
-}
-
 export class Journal {
   constructor(directory) {
     this.directory = directory;
@@ -119,16 +35,29 @@ export class Journal {
     }
     chmodSync(directory, 0o700);
     this.db = new DatabaseSync(join(directory, "journal.sqlite"));
+    this.db.exec("PRAGMA busy_timeout=5000");
+    const version = this.db.prepare("PRAGMA user_version").get().user_version;
+    if (
+      version !== 1 &&
+      (version !== 0 ||
+        this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table'").get())
+    ) {
+      this.db.close();
+      throw new Error(
+        "Unbekanntes Ralph-Journal. Projektstand vor dem Start prüfen.",
+      );
+    }
     this.db.exec(`
-      PRAGMA busy_timeout=5000;
       PRAGMA journal_mode=WAL;
       PRAGMA synchronous=FULL;
+      BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS receipts (operation TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(operation, id));
       CREATE TABLE IF NOT EXISTS notices (id TEXT PRIMARY KEY, due INTEGER, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS deliveries (number INTEGER NOT NULL, cycle INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(number, cycle));
+      PRAGMA user_version=1;
+      COMMIT;
     `);
-    migrate(this.db);
   }
 
   initialize({
@@ -139,7 +68,6 @@ export class Journal {
     goal,
     signal,
     armedAt,
-    setup = false,
     policy,
     recovery = null,
   }) {
@@ -155,7 +83,7 @@ export class Journal {
         ? {
             epicLifecycle: {
               armedAt,
-              ...(setup ? { setupPending: true } : {}),
+              ...(!recovery?.active ? { setupPending: true } : {}),
               ...(policy ? { policy, profile: recovery?.profile } : {}),
               started: Boolean(recovery?.active),
               signalCursor: 0,
@@ -326,10 +254,7 @@ export function view(run) {
               ? {
                   nextEpic: epicLifecycle.setupReady.number,
                   setupSha: epicLifecycle.setupReady.sha,
-                  ...(epicLifecycle.setupReady.start === "terminal" &&
-                  !epicLifecycle.started
-                    ? { start: "npm run ralph:run" }
-                    : {}),
+                  ...(!epicLifecycle.started ? { start: "npm run ralph" } : {}),
                 }
               : {}),
             beta: epicLifecycle.beta && {
@@ -338,6 +263,8 @@ export function view(run) {
               sha: epicLifecycle.beta.sha,
               phase: epicLifecycle.beta.phase,
               feedback: epicLifecycle.beta.feedback.length,
+              approvalPending: Boolean(epicLifecycle.beta.approvalId),
+              clarification: Boolean(epicLifecycle.beta.clarification),
               pendingFollowup: epicLifecycle.beta.pendingFollowup,
             },
           },
@@ -355,6 +282,10 @@ export function view(run) {
           question: active.question,
           progress: active.progress,
           sha: active.completion?.sha,
+          ...(active.testResponse && {
+            feedback: active.testResponse.feedback.length,
+            approvalPending: Boolean(active.testResponse.approvalId),
+          }),
           delivery: active.deployment,
           acceptance: active.acceptance,
           ...(active.diagnosis

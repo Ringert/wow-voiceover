@@ -352,7 +352,11 @@ export async function localOpenCode(
             ? caller
             : AbortSignal.any([
                 ...(caller ? [caller] : []),
-                AbortSignal.timeout(8000),
+                AbortSignal.timeout(
+                  url.pathname === "/api/experimental/generate/text"
+                    ? 35000
+                    : 8000,
+                ),
               ]),
       });
     },

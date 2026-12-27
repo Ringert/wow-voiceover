@@ -1,25 +1,27 @@
 ---
 type: Policy
 title: Entwicklungsprozess und Rollen
-description: Planung, Rollenverteilung in OpenCode und Codex, unabhängige Prüfungen und ein PR für Code, Tests und Dokumentation.
+description:
+  Planung, Rollenverteilung in OpenCode und Codex, unabhängige Prüfungen und ein PR für Code, Tests und Dokumentation.
   PR für Code, Tests und Dokumentation.
 tags:
-- shared
-- development-process
+  - shared
+  - development-process
 status: stable
 scope: shared
 sources:
-- id: template-adoption
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/development-process.md
-- id: original
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/development-process.md
-  title: 'Vorlage vor der Wiki-Migration: standards/development-process.md'
-- id: penpot
-  resource: penpot.md
+  - id: template-adoption
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/development-process.md
+  - id: original
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/development-process.md
+    title: "Vorlage vor der Wiki-Migration: standards/development-process.md"
+  - id: penpot
+    resource: penpot.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T14:38:07Z"
+  at: "2026-12-27T16:59:01Z"
 ---
+
 # Entwicklungsprozess und Rollen
 
 Die Angaben zur seriellen Rollenfolge und zum separaten Tech Lead gelten in Codex. Für OpenCode regelt der [Projektvertrag](../project/opencode.md) die Zuständigkeiten und gleichzeitigen Aufträge innerhalb einer Story. Die fachlichen Nachweise und Freigaben gelten für beide Werkzeuge.
@@ -28,12 +30,12 @@ GitHub ist die einzige Quelle für Roadmap, Release-Zuordnung, Priorität, Abhä
 
 ## Planungshierarchie
 
-| Ebene | GitHub-Repräsentation | Zweck |
-| --- | --- | --- |
-| Release | Milestone | Gemeinsames messbares Release-Ziel |
-| Roadmap | Top-level Issue mit `type:roadmap` | Geordneter Überblick; kein Parent der Epics |
-| Epic | Top-level Issue mit `type:epic` und Milestone | Zusammengehöriges Feature mit Nutzerergebnis und Gesamtakzeptanz |
-| Story | Natives direktes Sub-Issue eines Epics mit `type:story` und demselben Milestone | Eigenständig wertvoller, reviewbarer Entwicklungsauftrag einschließlich technischem Plan, Code, Tests und Dokumentation |
+| Ebene   | GitHub-Repräsentation                                                           | Zweck                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Release | Milestone                                                                       | Gemeinsames messbares Release-Ziel                                                                                      |
+| Roadmap | Top-level Issue mit `type:roadmap`                                              | Geordneter Überblick; kein Parent der Epics                                                                             |
+| Epic    | Top-level Issue mit `type:epic` und Milestone                                   | Zusammengehöriges Feature mit Nutzerergebnis und Gesamtakzeptanz                                                        |
+| Story   | Natives direktes Sub-Issue eines Epics mit `type:story` und demselben Milestone | Eigenständig wertvoller, reviewbarer Entwicklungsauftrag einschließlich technischem Plan, Code, Tests und Dokumentation |
 
 Unter einer Story werden keine weiteren Tickets angelegt. Technische Arbeitsschritte und ihre Nachweise stehen im technischen Abschnitt derselben Story; es gibt weder einen weiteren Issue-Typ noch Branches, PRs oder Rollenübergaben pro Schritt. Vorhandene technische Alttickets werden nicht automatisch gelöscht oder geschlossen; ausführungsrelevante Vorgaben werden bei einer Wiederaufnahme in der maßgeblichen Story zusammengeführt, ohne den genehmigten Umfang zu verändern.
 
@@ -43,23 +45,23 @@ Ein Epic wird Story für Story umgesetzt. Der Product Owner verantwortet fachlic
 
 GitHub-Artefakte sind werkzeug- und akteursneutral: Sie beschreiben nicht, ob ein Mensch, eine KI oder ein bestimmtes Werkzeug die Arbeit ausführt. Sie enthalten Bedarf, Ergebnis, Scope/Nicht-Ziele, relevante Regeln, überprüfbare Akzeptanz, Priorität, Status und sachliche Voraussetzungen. Die technische Story-Ausarbeitung darf Einstiegspunkte, Lösungen, Testauftrag und Befehle enthalten. Goals, Prompts, Agentenanweisungen, Chatprotokolle und interne Übergabemarker gehören nicht in Titel, Beschreibungen, Kommentare, Labels, Milestones oder Projects.
 
-| Rolle | Verantwortet | Maßgeblicher Vertrag |
-| --- | --- | --- |
-| Orchestrator | Goal-Scope, Koordination, GitHub-Zuordnung, Integration und belegter Abschluss | [Orchestrator](orchestrator.md) |
-| Product Owner | Produktnutzen, Epic-/Story-Scope, Akzeptanz, Prioritäten, Dependencies und fachliche Vorgaben für das Handbuch | [Product Owner](product-owner.md) |
-| UX Designer | Nutzerwege, Interaktionen, Zustände und UI-Texte, in Codex auch die visuelle Gestaltung | [UX Designer](ux-designer.md) |
-| UI Designer in OpenCode | Gerenderter Entwurf für neue oder geänderte Gestaltung | [UI Designer](ui-designer.md) |
-| Design Reviewer in OpenCode | Unabhängiges Urteil zur Entwurfsfassung und zur Umsetzung am aktuellen Head | [Design Reviewer](design-reviewer.md) |
-| Tech Lead in Codex, Software Developer in OpenCode | technische Entscheidung, Bestandsanalyse, ausführbarer Storyplan, Risiken/Nachweise und technische Dokumentationsvorgaben | [Tech Lead](tech-lead.md) |
-| Software Developer | vollständige Story-Implementierung, lokales Refactoring, Testpflege, Story-PR und Codekorrekturen | [Software Developer](software-developer.md) |
-| Documentation Writer | technische Bestandsdokumentation und Benutzerhandbuch für menschliche Entwickler, Tester und Anwender | [Dokumentation](documentation.md) |
-| Code Reviewer | unabhängiger Abgleich des vollständigen PRs mit Anforderungen und betroffenen bestehenden Verträgen | [Code Review](code-review.md) |
+| Rolle                                              | Verantwortet                                                                                                              | Maßgeblicher Vertrag                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Orchestrator                                       | Goal-Scope, Koordination, GitHub-Zuordnung, Integration und belegter Abschluss                                            | [Orchestrator](orchestrator.md)             |
+| Product Owner                                      | Produktnutzen, Epic-/Story-Scope, Akzeptanz, Prioritäten, Dependencies und fachliche Vorgaben für das Handbuch            | [Product Owner](product-owner.md)           |
+| UX Designer                                        | Nutzerwege, Interaktionen, Zustände und UI-Texte, in Codex auch die visuelle Gestaltung                                   | [UX Designer](ux-designer.md)               |
+| UI Designer in OpenCode                            | Gerenderter Entwurf für neue oder geänderte Gestaltung                                                                    | [UI Designer](ui-designer.md)               |
+| Design Reviewer in OpenCode                        | Unabhängiges Urteil zur Entwurfsfassung und zur Umsetzung am aktuellen Head                                               | [Design Reviewer](design-reviewer.md)       |
+| Tech Lead in Codex, Software Developer in OpenCode | technische Entscheidung, Bestandsanalyse, ausführbarer Storyplan, Risiken/Nachweise und technische Dokumentationsvorgaben | [Tech Lead](tech-lead.md)                   |
+| Software Developer                                 | vollständige Story-Implementierung, lokales Refactoring, Testpflege, Story-PR und Codekorrekturen                         | [Software Developer](software-developer.md) |
+| Documentation Writer                               | technische Bestandsdokumentation und Benutzerhandbuch für menschliche Entwickler, Tester und Anwender                     | [Dokumentation](documentation.md)           |
+| Code Reviewer                                      | unabhängiger Abgleich des vollständigen PRs mit Anforderungen und betroffenen bestehenden Verträgen                       | [Code Review](code-review.md)               |
 
 Die Rollenprofile für [Codex](../../.codex/agents/) und [OpenCode](../../.opencode/agents/) bestimmen Modell und Reasoning. In Codex arbeiten Fachrollen seriell und delegieren keine Aufträge weiter. Notwendige fachliche, gestalterische oder technische Rückfragen laufen gezielt über den Orchestrator, ohne zusätzliche obligatorische Beratungs- oder Freigaberunde. Reversible Details entscheidet die zuständige Rolle in ihrem Spielraum; lokale Developer-Entscheidungen sind in dessen Vertrag abgegrenzt.
 
 ## Grunddesign im Projektsetup
 
-Der [Setup-Chat](../project/project-initialization.md) führt von der Vorlagenübernahme bis zum geprüften, startbaren Grundstand auf `dev`. Er koordiniert die Projekt-App als einzigen GitHub-Zugang im Dev Container, GitHub-Schutz, die getrennten Entscheidungen über Merge und Testfreigabe, Signal, [Grunddesign](grunddesign.md), Stack, Entwicklungsumgebung und gewählte Beta-Builds, Beta-Releases und Deployments. Bei neuen Oberflächen wartet die Stack-Implementierung auf die ausdrückliche Bildauswahl, die vollständige bearbeitbare Vorlage, den fachlichen Abgleich und die unabhängige Designfreigabe. Der Einrichtungs-PR durchläuft das unabhängige Code Review und bei UI die visuelle Prüfung. Dafür gibt es keine neuen Einrichtungs- oder Testtickets. Ralph bleibt aus. Der Nutzer startet nach der Übergabe mit `npm run ralph:run` das erste fachliche Epic.
+Der [Setup-Chat](../project/project-initialization.md) führt von der Vorlagenübernahme bis zum geprüften, startbaren Grundstand auf `dev`. Er koordiniert die Projekt-App als einzigen GitHub-Zugang im Dev Container, GitHub-Schutz, die getrennten Entscheidungen über Merge und Testfreigabe, Signal, [Grunddesign](grunddesign.md), Stack, Entwicklungsumgebung und gewählte Beta-Builds, Beta-Releases und Deployments. Bei neuen Oberflächen wartet die Stack-Implementierung auf die ausdrückliche Bildauswahl, die vollständige bearbeitbare Vorlage, den fachlichen Abgleich und die unabhängige Designfreigabe. Der Einrichtungs-PR durchläuft das unabhängige Code Review und bei UI die visuelle Prüfung. Dafür gibt es keine neuen Einrichtungs- oder Testtickets. Ralph bleibt aus. Der Nutzer startet nach der Übergabe mit `npm run ralph` das erste fachliche Epic.
 
 Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
 
@@ -94,14 +96,14 @@ Jede erforderliche Phase benötigt einen tatsächlichen Beitrag ihrer zuständig
 
 Jede Übergabe nennt Artefakt/Story, verantwortete Dateien, geprüften Stand, konkretes Ergebnis, verwendete Evidenz und offene Grenzen. Codebezogene Übergaben nennen Branch, Base/Head und PR-Link. Gültige Ergebnisse werden referenziert, statt volle Chatprotokolle, Tickettexte oder Prüfberichte zu kopieren. Der [Orchestrator-Kontextvertrag](orchestrator.md#übergaben-und-sparsamer-kontext) bestimmt Thread-Wiederverwendung und Kontextumfang.
 
-| Marker, ausschließlich lokal | Bedeutung |
-| --- | --- |
-| `PO_REFINED` / `PO_REVIEWED_NO_CHANGE` | abgeschlossener fachlicher Auftrag mit benanntem Umfang: Backlogbereich, Epic oder Story; erst eine entscheidbare Story geht weiter |
-| `UX_DESIGN_READY` / `UX_NOT_REQUIRED` | nutzbare, erforderlichenfalls visuell geprüfte Gestaltungsgrundlage oder belegte fehlende UI-/UX-Relevanz |
-| `TECH_PLAN_READY` | technisch ausführbare Story-Ausarbeitung; keine bloße Beratung oder ungeklärte Grundentscheidung |
-| `DEV_HANDOFF` | vollständige Implementierung mit PR/Head und erforderlicher Prüfevidenz beziehungsweise gezielte Rückgabe bei echter Entscheidungsgrenze; keine eigene Review-Freigabe |
-| `DOCS_UPDATED` / `DOCS_REVIEWED_NO_CHANGE` | technische Dokumentation und Benutzerhandbuch geprüft; pro Bereich Änderung oder begründeter unveränderter Stand, Quellstand und Evidenz |
-| `CODE_REVIEW_APPROVED:<sha>` / `CODE_REVIEW_CHANGES_REQUESTED:<sha>` | unabhängige Freigabe beziehungsweise belegte Findings für den benannten Head |
+| Marker, ausschließlich lokal                                         | Bedeutung                                                                                                                                                              |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PO_REFINED` / `PO_REVIEWED_NO_CHANGE`                               | abgeschlossener fachlicher Auftrag mit benanntem Umfang: Backlogbereich, Epic oder Story; erst eine entscheidbare Story geht weiter                                    |
+| `UX_DESIGN_READY` / `UX_NOT_REQUIRED`                                | nutzbare, erforderlichenfalls visuell geprüfte Gestaltungsgrundlage oder belegte fehlende UI-/UX-Relevanz                                                              |
+| `TECH_PLAN_READY`                                                    | technisch ausführbare Story-Ausarbeitung; keine bloße Beratung oder ungeklärte Grundentscheidung                                                                       |
+| `DEV_HANDOFF`                                                        | vollständige Implementierung mit PR/Head und erforderlicher Prüfevidenz beziehungsweise gezielte Rückgabe bei echter Entscheidungsgrenze; keine eigene Review-Freigabe |
+| `DOCS_UPDATED` / `DOCS_REVIEWED_NO_CHANGE`                           | technische Dokumentation und Benutzerhandbuch geprüft; pro Bereich Änderung oder begründeter unveränderter Stand, Quellstand und Evidenz                               |
+| `CODE_REVIEW_APPROVED:<sha>` / `CODE_REVIEW_CHANGES_REQUESTED:<sha>` | unabhängige Freigabe beziehungsweise belegte Findings für den benannten Head                                                                                           |
 
 Ein UX-Entwurf belegt weder implementierte UI noch vollständige Accessibility-Konformität. Fachliche/technische Marker allein ersetzen keine gespeicherten GitHub-Grundlagen für `implementation-ready`. Ein Dokumentationsmarker belegt noch keine Integration. Wesentliche offene Prüfgrundlagen werden konkret zurückgegeben, ohne erfundene Fehler- oder Erfolgsmarker.
 

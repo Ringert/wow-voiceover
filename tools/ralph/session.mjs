@@ -16,7 +16,7 @@ import {
 import { defaultStateDir } from "../signal-bridge/src/service.mjs";
 import { ensureDaemon, connection } from "../signal-bridge/src/cli.mjs";
 import { callIpc } from "../signal-bridge/src/ipc.mjs";
-import { readLifecycleCommands } from "./signal-lifecycle.mjs";
+import { readTestMessages, signalIntent } from "./signal-lifecycle.mjs";
 
 function checkedSession(session, directory, sessionID) {
   const marker = session.metadata?.ralph;
@@ -270,12 +270,61 @@ export function connectSessions({
         },
       );
     },
-    async lifecycleCommands({ directory, sessionID, after, since }) {
+    async testMessages({ directory, sessionID, after, since }) {
       directory = realpathSync(directory);
       identifier(sessionID);
 
       return ralphSignalRead(stateDir, [], (db) =>
-        readLifecycleCommands(db, { directory, sessionID, after, since }),
+        readTestMessages(db, { directory, sessionID, after, since }),
+      );
+    },
+    async interpretSignal({
+      directory,
+      sessionID,
+      message,
+      clarification,
+      previousFeedback,
+    }) {
+      const service = await connect(true);
+      const session = await original(
+        service,
+        realpathSync(directory),
+        sessionID,
+      );
+
+      requireValue(
+        session.agent === "orchestrator" &&
+          session.time.archived == null &&
+          !session.revert,
+        "ralph_session_mismatch",
+      );
+
+      return signalIntent(
+        async (prompt) => {
+          const result = await service.client.experimental.generate.text({
+            prompt,
+            model: session.model,
+          });
+
+          return result.text;
+        },
+        message,
+        clarification,
+        previousFeedback,
+      );
+    },
+    async settleSignal({ bindingId, requestId, sessionID, destination }) {
+      await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
+      const result = await callIpc({
+        ...connection(stateDir),
+        method: "settle_ralph",
+        params: { bindingId, requestId, sessionID, destination },
+        timeoutMs: 12000,
+      });
+
+      requireValue(
+        result?.destination === destination,
+        "signal_settlement_failed",
       );
     },
     async sendLifecycleReply({ directory, sessionID, key, text }) {

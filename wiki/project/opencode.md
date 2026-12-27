@@ -24,7 +24,7 @@ sources:
     resource: ../../.devcontainer/opencode-shared-service/configure-openchamber.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T15:36:50Z"
+  at: "2026-12-27T16:59:01Z"
 ---
 
 # OpenCode und Codex in wow-voiceover
@@ -62,7 +62,7 @@ Der zusätzliche Eintrag `disabled` in der Reasoning-Liste von GPT-6.3 Astra ste
 
 ## Werkzeuge für OpenCode
 
-`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Die [Projekteinrichtung](project-initialization.md) klärt die Signal-Kopplung und die [Ralph-Voraussetzungen](ralph-migration.md). Sie startet Ralph nicht.
+`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Die [Projekteinrichtung](project-initialization.md) klärt die Signal-Kopplung und die [Ralph-Voraussetzungen](epic-loop.md#einmal-vorbereiten). Sie startet Ralph nicht.
 
 Prüfe vor der ersten Nutzung, ob OpenCode die [lokalen Skills](../../.opencode/skills/) für die Weitergabe von Aufträgen, systematische Fehlersuche und verhaltenserhaltendes Refactoring findet. Die [Auswahlregeln](../standards/skills.md) gelten für die fachliche Eignung. OpenCode verwendet seine eigenen Projektpfade. Der lokale Prüfstatus von Codex bleibt getrennt.
 
