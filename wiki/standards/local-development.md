@@ -16,7 +16,7 @@ sources:
     resource: ../sources/penpot.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 # Lokale Entwicklung
 
@@ -51,7 +51,7 @@ Für das [Epic-Refinement mit Penpot](penpot.md) startet `penpot_open` ein separ
 
 Werkzeuge dürfen im laufenden Container bei konkretem Bedarf manuell installiert werden. Erforderliche Prüfwerkzeuge und ihre Versionen werden im Änderungsnachweis benannt. Ein Rebuild kann manuell installierte Systempakete entfernen; daraus entsteht kein Auftrag zur heimlichen Änderung der Containerbasis. Sprachabhängigkeiten bleiben im Projektmanifest beziehungsweise in einer ausdrücklich vorgesehenen Werkzeugumgebung.
 
-Die GitHub CLI und die Codex-VS-Code-Erweiterung sind im bestehenden Setup vorgesehen. Persönliche Anmeldung und Projektvertrauen werden nicht aus Dateivorhandensein abgeleitet. Die [Projektkonfiguration](../../.codex/config.toml) und [Agentenrollen](../../.codex/agents/) benötigen eine passende Codex-Laufzeit und tatsächlich bestätigte Erkennung. Der [GitHub-Leitfaden](../project/github-workflow.md) nennt die Aktivierung und Prüfgrenzen.
+Git und die GitHub CLI nutzen ausschließlich die [Projekt-App über HTTPS](../project/erste-einrichtung.md). `GH_CONFIG_DIR` zeigt auf ein leeres Verzeichnis im Image. Die [Projektkonfiguration](../../.codex/config.toml) und [Agentenrollen](../../.codex/agents/) benötigen eine passende Codex-Laufzeit. Prüfe ihre Erkennung nach dem Rebuild. Der [GitHub-Leitfaden](../project/github-workflow.md) nennt die Aktivierung und Prüfgrenzen.
 
 Zusätzliche Skills folgen [skills.md](skills.md): konkrete Fähigkeitslücke, geprüfte Quelle, vollständige Installation und tatsächliche Erkennung. Projektlokale Skills, ignorierter Prüfstatus und Suchpfad-Verweise bleiben getrennt. Ohne Lücke keine Skillinstallation auf Vorrat. Signal ist nach [signal-integration.md](signal-integration.md) hier nicht eingerichtet.
 
@@ -61,7 +61,7 @@ Nur Login-Port **1455** ist fest in VS Code weitergeleitet. Automatische Porterk
 
 ## Persistenter Zustand
 
-Quelltext ist der eingebundene Checkout. Das bestehende projektspezifische Home-Volume enthält Codex-, GitHub- und VS-Code-Zustand; Datenbankdateien liegen im benannten Compose-Volume. Der tatsächliche Mountpfad und Volumename sind vor einer Migration zu prüfen. Andere Checkout-Pfade oder ein anderer Docker-Daemon können andere Volumes verwenden.
+Quelltext ist der eingebundene Checkout. Das bestehende projektspezifische Home-Volume enthält Codex- und VS-Code-Zustand; Datenbankdateien liegen im benannten Compose-Volume. Mountpfad und Volumename sind vor einer Migration zu prüfen. Andere Checkout-Pfade oder ein anderer Docker-Daemon können andere Volumes verwenden.
 
 Persistenz ist kein Backup. Vor gezielten Datenmigrationen passende zusammengehörige Daten außerhalb des Repositorys sichern. Keine privaten Home-Dateien übernehmen und keinen vorhandenen Benutzerzustand überschreiben. `docker compose down -v`, Volume-Löschung und Pruning sind keine normalen Start- oder Diagnosebefehle.
 

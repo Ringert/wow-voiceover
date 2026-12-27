@@ -9,6 +9,18 @@ const role = "project_setup";
 const model = "openai/gpt-6.3-astra#max";
 const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
 
+async function appReadiness() {
+  try {
+    const { workspaceApp } = await import("../ralph/workspace-app.mjs");
+    const { checkContainer } = await import("../ralph/git-access.mjs");
+    checkContainer(workspaceApp());
+
+    return "Die lokale App-Konfiguration ist vorhanden. Prüfe vor dem Remote-Abgleich die Zuordnung mit gh auth status --hostname github.com.";
+  } catch {
+    return "Die lokale App-Konfiguration ist ungeklärt. Bleibe für die Bestandsaufnahme zunächst lokal. Prüfe Containerstand, HTTPS-Adresse und App-Profil, bevor du GitHub abfragst. Hole den Remote-Abgleich nach der Einrichtung nach.";
+  }
+}
+
 export async function main(
   argv,
   {
@@ -77,11 +89,13 @@ export async function main(
       [
         start + design,
         "Dieses öffentliche Projekt auf master behält Sichtbarkeit und Standardbranch. Ohne gesondert freigegebenes privates Ziel mit main oder dev keine Aktivierung des Epic-Modus.",
+        "Verwende im Dev Container von Anfang an ausschließlich die GitHub-App des Zielrepos über HTTPS. Keine GitHub-SSH-Schlüssel, persönlichen Anmeldungen oder Ersatzwege.",
+        await appReadiness(),
         "Prüfe zuerst nur lesend frühere Projektchats mit node tools/setup/project-history.mjs (alle Seiten über next), frühere Entscheidungen, lokale Notizen, Dateien, Wiki, lokale und entfernte Branches, eigene Änderungen, Implementierungen, PRs, Roadmap, Epics und Unteraufgaben in GitHub. Nenne Lücken.",
         "Fasse kurz zusammen, was geplant ist, was schon funktioniert, was du übernehmen würdest, was sich widerspricht, was fehlt und welcher Schritt folgt. Frage mich direkt danach im Setup-Chat zuerst, ob du die gefundenen reinen Einrichtungstickets nach den jeweiligen Prüfungen schließen sollst. Nenne Nummern und Bedingungen. Erhalte Produktaufgaben und Inhaberzuständigkeiten.",
         "Frage bei jedem Start auch: „Stimmt das so noch und soll ich damit fortfahren, oder möchtest du etwas ändern?“ Warte vor Änderungen auf meine neue Antwort, auch im selben Chat und bei unverändertem Stand. Frühere Antworten und Notizen erteilen keine Freigabe.",
         "Sichere danach jeden offenen Schritt mit eigener Zusammenfassung in .local/tools/setup/TODO.md über tools/setup/notes.mjs. Vor und nach Aktionen aktualisieren und zurücklesen. Führe mich Schritt für Schritt mit konkreten, begründeten Vorschlägen aus dem bisherigen Stand durch die offenen Punkte.",
-        "Kläre GitHub-Projekt-SSH, Schutzregeln, Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments getrennt. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
+        "Kläre App-Rechte, Schutzregeln, Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments getrennt. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
         "Schütze bestehende Läufe. Starte Ralph nie selbst. Die Projektgrenzen aus AGENTS.md haben Vorrang. Melde ausstehende Voraussetzungen für die Übergabe.",
       ].join(" "),
     );

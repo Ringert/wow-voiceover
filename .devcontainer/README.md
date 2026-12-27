@@ -22,13 +22,10 @@ but rebuilding the image recreates the environment from the Dockerfile.
 
 The Codex VS Code extension (`openai.chatgpt`) is installed when VS Code opens
 the container. The GitHub CLI (`gh`) is installed system-wide in the image.
-Authenticate inside the container as needed:
-
-```bash
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git
-gh auth status
-```
+Git and `gh` use only the repository's [GitHub App](../wiki/project/erste-einrichtung.md)
+over HTTPS. Run `npm run setup` to check the installation. Each `gh` invocation
+receives a short-lived installation token. `GH_CONFIG_DIR=/etc/ralph-gh`
+keeps existing personal logins out of the container's GitHub commands.
 
 Sign in to Codex through its VS Code extension. Port 1455 is forwarded for the
 login callback. Extension visibility and the actual login flows must be checked
@@ -36,7 +33,7 @@ in the reopened VS Code window.
 
 The project-specific `wow-voiceover-home-${devcontainerId}` Docker volume persists
 all of `/home/vscode`, including `CODEX_HOME=/home/vscode/.codex`,
-`GH_CONFIG_DIR=/home/vscode/.config/gh`, and both VS Code extension files and
+and both VS Code extension files and
 installation markers in `.vscode-server`. This keeps these files together across
 container rebuilds. Deleting the volume deletes this state; a different checkout
 location can result in a different devcontainer ID and a fresh volume.

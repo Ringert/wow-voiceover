@@ -16,10 +16,13 @@ Lass das Terminal offen. Ein Signal-Befehl ist dafür nicht nötig.
 
 ## Zugänge und Freigaben
 
-Der Inhaber gibt den eigenen Projektschlüssel frei und richtet App und
+Der Inhaber richtet die GitHub-App des Projekts und den
 Branchschutz ein. Die [Ersteinrichtung](../../wiki/project/erste-einrichtung.md)
-beschreibt die beiden Git-Zugänge und den optionalen
+beschreibt den App-Zugang über HTTPS und den optionalen
 [getrennten Controller](../../wiki/project/erste-einrichtung.md#getrennten-controller-einrichten).
+Im Dev Container verwenden Git und `gh` nur diese App. Bei automatischem
+Merge übernimmt der Controller den Push des Epic-Branches über
+`node tools/ralph/push-branch.mjs`. Sein Schreibzugang bleibt auf dem Host.
 Der Inhaber mergt den Einrichtungs-PR vor der Registrierung eines neuen
 Pflichtstatus `ralph/epic-review`.
 
@@ -128,7 +131,9 @@ braucht nach Abschluss des alten Laufs eine eigene Vereinbarung im Setup.
 Verschiebe oder lösche kein Journal und lege kein zweites Profil daneben an.
 
 Lass das aktuelle Epic einschließlich Review, Merge und Build-Benachrichtigung
-im bisherigen Ordner abschließen. Wenn Ralph auf das Beta-Feedback wartet,
+im bisherigen Ordner abschließen. Die Abnahme prüft die Git-Zuordnung und
+die HTTPS-Einstellungen beider Arbeitsordner. Der App-Helfer bleibt im
+gemounteten Projekt. Wenn Ralph auf das Beta-Feedback wartet,
 beende den Vordergrundprozess mit Strg+C, noch bevor du den Build freigibst.
 Im sauberen normalen Projekt-Checkout muss die neue Version ausgecheckt sein.
 Nach dem normalen Dev-Container-Rebuild dort ausführen:

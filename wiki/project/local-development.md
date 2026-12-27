@@ -22,7 +22,7 @@ sources:
     resource: "../../tools/github-workflows/test/"
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-26T14:44:28Z"
+  at: "2026-12-27T14:38:07Z"
 ---
 # Projektspezifische Entwicklung
 
@@ -32,7 +32,7 @@ Für [Penpot in OpenCode](../standards/penpot.md) wähle **Dev Containers: Rebui
 
 Öffne das Repository in VS Code mit **Dev Containers: Reopen in Container**. Die [bestehende Containeranleitung](../../.devcontainer/README.md) beschreibt den Imagebuild und persönliche Anmeldung. Der Workspace liegt unter `/workspaces/wow-voiceover`, Python 3.10 samt Projektabhängigkeiten unter `/opt/venv`; eine Aktivierung ist dort nicht nötig.
 
-Das Volume `wow-voiceover-home-${devcontainerId}` hält `/home/vscode` mit Codex-/GitHub-Anmeldung und VS-Code-Erweiterungen über Rebuilds zusammen. Der Container installiert beim Start nichts und startet keine Projektdienste. Nur Login-Port 1455 ist in VS Code fest weitergeleitet. Die Vorlagenübernahme verändert diese vorhandene Konfiguration nicht.
+Das Volume `wow-voiceover-home-${devcontainerId}` hält `/home/vscode` mit Codex-Anmeldung und VS-Code-Erweiterungen über Rebuilds zusammen. Der Container installiert beim Start nichts und startet keine Projektdienste. Nur Login-Port 1455 ist in VS Code fest weitergeleitet. Git und `gh` verwenden die [GitHub-App des Projekts](erste-einrichtung.md).
 
 Für lokale Entwicklung außerhalb des Containers sind Python 3.10, FFmpeg/ffprobe und eine virtuelle Umgebung nötig:
 

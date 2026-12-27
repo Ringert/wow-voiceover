@@ -97,29 +97,51 @@ export async function mergeEpic({
   ) {
     return "update";
   }
-  if (!(await reviewed(gh, root, pr, policy))) {
+
+  // Read all decisions for the pinned head together. The PR lookup also
+  // validates the repository, author, branches and assignment markers.
+  async function checkReady() {
+    const [fresh, status, ci, review] = await Promise.all([
+      readPull(),
+      reviewed(gh, root, pr, policy),
+      checkCI(gh, root, pr, checks),
+      readReview(),
+    ]);
+
+    if (
+      fresh.number !== pr.number ||
+      fresh.head.sha !== pr.head.sha ||
+      fresh.base.ref !== "dev" ||
+      fresh.base.sha !== dev ||
+      fresh.state !== "open" ||
+      fresh.merged !== false ||
+      fresh.draft !== false ||
+      !status ||
+      review.state !== "ready"
+    ) {
+      return "waiting";
+    }
+    if (ci !== "success") {
+      return ci;
+    }
+
+    return fresh.mergeable === true && fresh.mergeable_state === "clean"
+      ? "ready"
+      : "waiting";
+  }
+
+  const before = await checkReady();
+  if (before !== "ready") {
+    return before;
+  }
+  if (!(await stillCurrent())) {
     return "waiting";
   }
-  const ci = await checkCI(gh, root, pr, checks);
-  if (ci !== "success") {
-    return ci;
-  }
-  if ((await readReview()).state !== "ready") {
-    return "waiting";
-  }
-  const fresh = await readPull();
-  if (
-    fresh.number !== pr.number ||
-    fresh.head.sha !== pr.head.sha ||
-    fresh.base.sha !== dev ||
-    fresh.state !== "open" ||
-    fresh.merged !== false ||
-    fresh.draft !== false ||
-    fresh.mergeable !== true ||
-    fresh.mergeable_state !== "clean" ||
-    !(await stillCurrent())
-  ) {
-    return "waiting";
+  // The foreground may take seconds to reply. Even an unchanged head can
+  // lose its review or get a new, unsuccessful CI run in that interval.
+  const after = await checkReady();
+  if (after !== "ready") {
+    return after;
   }
   const result = await gh(`${root}/pulls/${pr.number}/merge`, [
     "-X",

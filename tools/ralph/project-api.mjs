@@ -3,7 +3,8 @@
 // container. Pass the limited token to one gh api invocation, without a shell.
 import { spawnSync } from "node:child_process";
 import { controllerRequest } from "./controller-link.mjs";
-import { locate } from "./cli.mjs";
+import { locate } from "./project-profile.mjs";
+import { workspaceApp } from "./workspace-app.mjs";
 import { readReply } from "./review-reply.mjs";
 
 export async function projectApi(
@@ -78,10 +79,14 @@ export async function projectApi(
     args.push("--input", "-");
   }
   const token = await request(repo, "workspace");
-  const result = run("gh", args, {
+  const binary =
+    process.env.GH_CONFIG_DIR === "/etc/ralph-gh" ? "/usr/bin/gh" : "gh";
+
+  const result = run(binary, args, {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
+      GH_CONFIG_DIR: "/etc/ralph-gh",
       GH_TOKEN: token,
       GH_PROMPT_DISABLED: "1",
     },
@@ -96,10 +101,11 @@ export async function projectApi(
 
 if (import.meta.main) {
   try {
-    const id = await projectApi(
-      locate(process.cwd()).repo,
-      process.argv.slice(2),
-    );
+    const { repo, policy } = workspaceApp();
+    if (policy?.merge !== "ralph" || locate(process.cwd()).repo !== repo) {
+      throw new Error("Projekt und Controller-Profil prüfen.");
+    }
+    const id = await projectApi(repo, process.argv.slice(2));
 
     if (id) {
       console.log(JSON.stringify({ id }));

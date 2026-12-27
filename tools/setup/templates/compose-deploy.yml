@@ -13,6 +13,8 @@ concurrency:
 
 jobs:
   deploy:
+    permissions:
+      contents: read
     if: >-
       github.event.repository.private == true &&
       github.ref_protected == true &&
@@ -21,7 +23,12 @@ jobs:
         vars.DEPLOY_DEV_RUNNER_LABEL != '') ||
        (github.ref == 'refs/heads/staging' && vars.DEPLOY_STAGING_ENABLED == 'true' &&
         vars.DEPLOY_STAGING_RUNNER_LABEL != ''))
-    runs-on: [self-hosted, Linux, "${{ github.ref_name == 'dev' && vars.DEPLOY_DEV_RUNNER_LABEL || vars.DEPLOY_STAGING_RUNNER_LABEL }}"]
+    runs-on:
+      [
+        self-hosted,
+        Linux,
+        "${{ github.ref_name == 'dev' && vars.DEPLOY_DEV_RUNNER_LABEL || vars.DEPLOY_STAGING_RUNNER_LABEL }}",
+      ]
     environment: ${{ github.ref_name }}
     timeout-minutes: 30
     defaults:
@@ -31,13 +38,15 @@ jobs:
       DEPLOY_CHECKOUT: ${{ vars.DEPLOY_CHECKOUT }}
       DEPLOY_PROJECT: ${{ vars.DEPLOY_PROJECT }}
       DEPLOY_COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
-      DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
-      GIT_TERMINAL_PROMPT: '0'
-      GIT_SSH_COMMAND: ssh -o BatchMode=yes -o StrictHostKeyChecking=yes
+      GIT_TERMINAL_PROMPT: "0"
     steps:
       - name: Deploy reviewed revision
+        env:
+          CHECKOUT_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          checkout_token=$CHECKOUT_TOKEN
+          unset CHECKOUT_TOKEN
           fail() { printf '%s\n' "$1" >&2; exit 1; }
           case "$GITHUB_REF" in
             refs/heads/dev) branch=dev ;;
@@ -49,18 +58,22 @@ jobs:
           [[ "$DEPLOY_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Eigenen Compose-Projektnamen konfigurieren.'
           [[ "$DEPLOY_COMPOSE_FILE" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*\.ya?ml$ ]] || fail 'Relativen Compose-Dateipfad konfigurieren.'
           [[ "/$DEPLOY_COMPOSE_FILE/" != *"/../"* && "/$DEPLOY_COMPOSE_FILE/" != *"/./"* ]] || fail 'Compose-Pfad muss innerhalb des Checkouts liegen.'
-          [[ "$DEPLOY_SSH_HOST" =~ ^github-[A-Za-z0-9-]+$ ]] || fail 'Repo-spezifischen SSH-Alias github-… konfigurieren.'
 
           cd -P -- "$DEPLOY_CHECKOUT"
           [[ "$(git rev-parse --show-toplevel)" == "$PWD" ]] || fail 'Verzeichnis ist nicht der Checkout-Stamm.'
           [[ "$(git branch --show-current)" == "$branch" ]] || fail 'Falscher Branch im Deploy-Checkout.'
           [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || fail 'Deploy-Checkout enthält lokale Änderungen. Nichts überschrieben.'
-          expected="git@$DEPLOY_SSH_HOST:$GITHUB_REPOSITORY.git"
+          expected="https://github.com/$GITHUB_REPOSITORY.git"
           origin="$(git remote get-url --all origin)"
           shopt -s nocasematch
-          [[ "$origin" == "$expected" ]] || fail 'origin nutzt nicht den konfigurierten Repo-Deploy-Key.'
+          [[ "$origin" == "$expected" && "$(git config --get-all remote.origin.url)" == "$expected" ]] || fail 'Direkte HTTPS-Adresse des Zielrepos für origin einrichten.'
           shopt -u nocasematch
-          git fetch --no-tags origin "refs/heads/$branch"
+          [[ -n "$checkout_token" && ! -e "$HOME/.netrc" ]] || fail 'Exklusiven Actions-Zugang prüfen.'
+          CHECKOUT_TOKEN="$checkout_token" git -c credential.helper= \
+            -c 'credential.helper=!f() { if test "$1" = get; then printf "username=x-access-token\npassword=%s\n\n" "$CHECKOUT_TOKEN"; fi; }; f' \
+            -c http.extraHeader= -c http.followRedirects=false -c core.hooksPath=/dev/null \
+            fetch --no-tags --no-recurse-submodules origin "refs/heads/$branch"
+          unset checkout_token
           if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
             echo 'Ein neuerer Push liegt bereits vor. Dieser Lauf deployt nichts.'
             exit 0

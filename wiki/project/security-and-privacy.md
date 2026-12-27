@@ -19,8 +19,8 @@ sources:
   - id: container
     resource: "../../.devcontainer/README.md"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:35:08Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-27T14:38:07Z"
 ---
 # Projektsicherheit und Datenschutz
 
@@ -32,7 +32,7 @@ generated:
 | Externe Quellen | Datenbankdump über GitHub, optionale Audio-Downloads über Hilfsskripte; Netzwerkantworten sind externe Eingaben |
 | Lokale Dienste | MySQL-Datenbank und separater TTS-Server; der CLI-Code konfiguriert keine Authentisierung für TTS |
 | WoW | Addon verarbeitet Spielereignisse und speichert Profile/Charakterzustände in `VoiceOverDB` |
-| Werkzeuge | Codex-/GitHub-Anmeldungen im privaten Home-Volume, außerhalb des Repositorys |
+| Werkzeuge | Codex-Anmeldung im privaten Home-Volume, GitHub-Zugriff über die [Projekt-App](erste-einrichtung.md) |
 
 ## Bestehende Kontrollen und Grenzen
 

@@ -12,10 +12,11 @@ import {
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { constants } from "node:fs";
-import { locate } from "./cli.mjs";
+import { locate } from "./project-profile.mjs";
 import { epicProfile } from "./epic-state.mjs";
 import { controllerProfile } from "./controller-link.mjs";
 import { epicPolicy } from "./epic-policy.mjs";
+import { appOrigin } from "./git-access.mjs";
 
 const exec = promisify(execFile);
 
@@ -82,6 +83,7 @@ async function main() {
   process.umask(0o077);
   const project = process.argv[2];
   const info = locate(project);
+  appOrigin(info.checkout, info.repo);
   const config = await readFile(
     join(info.directory, "config.json"),
     "utf8",
@@ -93,7 +95,18 @@ async function main() {
     return "{}";
   });
 
-  const policy = epicPolicy(info.repo, JSON.parse(config)?.epicPolicy);
+  const settings = JSON.parse(config);
+  const policy = epicPolicy(info.repo, settings?.epicPolicy);
+  const existing = await lstat(join(info.directory, "app-profile.json")).catch(
+    (error) => {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+
+      return null;
+    },
+  );
+
   const profile =
     policy?.merge === "ralph"
       ? await controllerProfile(project, info.repo, undefined, policy).catch(
@@ -103,6 +116,18 @@ async function main() {
         )
       : await localProfile(project, info);
 
+  if (policy && (!profile.restricted || profile.contents !== "write")) {
+    throw new BootstrapError(
+      "Projekt-App: Contents zum Schreiben und ausschließlich vereinbarte Rechte erforderlich.",
+    );
+  }
+  if (!policy && !settings?.epicFlow && !existing) {
+    console.log(
+      "GitHub-App für den bestehenden klassischen Ablauf geprüft. Kein Epic-Profil angelegt.",
+    );
+
+    return;
+  }
   await mkdir(info.directory, { recursive: true, mode: 0o700 });
   const tmp = join(info.directory, ".app-profile-" + randomUUID());
   try {
