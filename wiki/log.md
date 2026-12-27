@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- Die [Ralph-Werkzeuge](project/epic-loop.md#feedback-und-freigabe-über-signal) unterstützen freie Rückmeldungen zum aktuellen Teststand. Die Aktivierung bleibt gesperrt.
 - Das [Projektsetup](project/project-initialization.md) aus der [Vorlage `1d7a588`](https://github.com/Ringert/Codex-Projektvorlage/tree/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6) prüft beim Einstieg den vorhandenen Stand, sichert jeden offenen Schritt lokal und verbindet die [Bildwahl](standards/grunddesign.md) mit Penpot, Projektzugängen, Schutzregeln und den gewählten Testwegen. Die Übergabe startet Ralph nicht. Der [Epic-Abschluss](project/epic-loop.md#steuerung-und-freigaben) prüft erneut die Abhängigkeiten. Klassische Läufe behalten ihren Arbeitsstand auch beim Chatwechsel während einer Rückfrage. Der [getrennte Controller](project/erste-einrichtung.md#getrennten-controller-einrichten) prüft beim automatischen Merge das unabhängige Review und alle Pflichtchecks nach der Rückfrage erneut. Im Dev Container greifen Git, `gh` und die Abnahme über die [Projekt-App](project/erste-einrichtung.md#1-repo-und-branches) per HTTPS auf GitHub zu. Im automatischen Profil pusht nur der getrennte Controller.
 
 ## 2026-12-26

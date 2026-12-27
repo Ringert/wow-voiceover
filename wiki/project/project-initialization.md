@@ -28,16 +28,16 @@ sources:
     resource: ../../tools/ralph/delivery.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T14:38:07Z"
+  at: "2026-12-27T16:59:01Z"
 ---
 
 # Projekt interaktiv einrichten
 
 Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
 
-Im eigenen Projekt genügt `npm run setup`. Der Chat richtet den vereinbarten Stack ein, führt dich durch die Bildwahl, sichert die editierbaren Entwürfe und testet die gewählten Wege. Dafür legt er keine Tickets an. **Ralph bleibt aus.** Nach der ersten Übergabe startest du mit `npm run ralph:run` sofort die Arbeit am ersten freien Produkt-Epic.
+Im eigenen Projekt genügt `npm run setup`. Der Chat richtet den vereinbarten Stack ein, führt dich durch die Bildwahl, sichert die editierbaren Entwürfe und testet die gewählten Wege. Dafür legt er keine Tickets an. **Ralph bleibt aus.** Nach der ersten Übergabe startest du mit `npm run ralph` sofort die Arbeit am ersten freien Produkt-Epic.
 
-Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `1d7a588`](https://github.com/Ringert/Codex-Projektvorlage/tree/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
+Starte im bestehenden Checkout. Die Werkzeuge stammen aus der [Vorlage `cd5c47d`](https://github.com/Ringert/Codex-Projektvorlage/tree/cd5c47dfab1c09887771611732aec746814102ac). Der vollständige Dateivergleich gehört nur zum Anlegen eines neuen Projekts. Eigene lokale Änderungen bleiben beim Einstieg erhalten.
 
 Öffne den eigenen Projektordner in VS Code im Dev Container. Starte im Projektstamm:
 
@@ -83,7 +83,7 @@ Danach geht ihr jeden offenen Schritt einzeln durch. Der Chat nennt den Befund, 
 
 ## Projekt und Zugänge klären
 
-1. **Stand übernehmen.** Erhaltet die passende Grundlage aus Vorlagenstand, offenem Diff, vorhandenen Anwendungen, Entwürfen, Wiki, CI und laufender Arbeit. Bei einem begonnenen Setup setzt ihr beim ersten offenen Schritt an.
+1. **Stand übernehmen.** Erhaltet die passende Grundlage aus Vorlagenstand, offenem Diff, vorhandenen Anwendungen, Entwürfen, Wiki, CI und laufender Arbeit. Prüft inkompatible Änderungen anhand der Aufrufe, Profile und Daten im Zielprojekt. Stellt sie dort um und prüft das Ergebnis. In die gemeinsame Vorlage gehört nur der aktuelle Ablauf. Bei einem begonnenen Setup setzt ihr beim ersten offenen Schritt an.
 2. **Produkt eingrenzen.** Ergänzt nur fehlende Angaben zu Nutzern, Aufgaben, Geräten und dem ersten Test. Nutzt die abgestimmten Nutzerwege und Grenzen für die Designvorschläge, die Auswahl des Stacks und den Testweg. Geht bei mehreren Modulen von einem Monorepo aus, bei eigener Serverlogik von einem modularen Monolithen. Ergänzt nur benötigte Module und Dienste.
 3. **Zielrepo vorbereiten.** Richtet das private Repo, `dev` und die [GitHub-App](erste-einrichtung.md) ein. Ein vorhandener `main` kann Standardbranch bleiben. Der Chat prüft den Einrichtungsbranch auf Basis von `dev`, etwa `setup/projekt`. Die Agenten pushen ausschließlich auf Arbeitsbranches.
 4. **App-Zugriff prüfen.** Verwendet die HTTPS-Adresse des Projekts und `git: "app"`. Der Chat prüft Zuordnung, Rechte und Zugriff für Git und `gh` nach der [Ersteinrichtung](erste-einrichtung.md). Fehlt der App-Zugang, bleibt der GitHub-Stand ungeklärt. Holt den Abgleich nach der Einrichtung nach, bevor ihr auf dieser Grundlage etwas ändert.
@@ -132,7 +132,7 @@ Arbeitet bestehende Einrichtungspunkte im Setup ab. Der Chat liest direkt vor ei
 
 Für die erste Übergabe erledigt der Setup-Chat die folgenden Prüfungen **ohne laufenden Controller**. Er startet Ralph nie selbst. Ein bereits gestarteter Lauf bleibt unangetastet, auch bei einer Pause: Status und Journal lesen, keine Neuinitialisierung, kein Stopp, kein Fortsetzen und keine Erststartprüfung. Eine unterbrochene Vorbereitung vor dem ersten Start kann der Chat nach dem Abgleich weiterverwenden.
 
-1. **Bereitstellen.** Der Setup-Chat prüft das vorhandene Journal und im neuen Zielprojekt die GitHub-App. Mit `npm run ralph -- arm https://github.com/OWNER/REPO --signal --setup` ergänzt er fehlende Labels und bereitet Ralph mit Startsperre vor. Bei einem bestehenden Lauf zuerst [den gespeicherten Stand prüfen](epic-loop.md#vorhandenen-ralph-lauf-in-den-projektordner-übernehmen).
+1. **Bereitstellen.** Der Setup-Chat prüft das vorhandene Journal und im neuen Zielprojekt die GitHub-App. Mit `npm run ralph -- arm https://github.com/OWNER/REPO --signal --setup` ergänzt er fehlende Labels und bereitet Ralph mit Startsperre vor. Bei einem bestehenden Lauf zuerst [den gespeicherten Stand prüfen](epic-loop.md#gespeicherten-lauf-prüfen).
 2. **Erstes Produkt-Epic vorbereiten.** Verwendet mit dem PO ein passendes vorhandenes Epic oder legt nach Abstimmung den ersten testbaren Nutzerweg an, zum Beispiel „Notiz speichern und nach einem Neustart öffnen“. Beschreibt das Produktziel und die Akzeptanzkriterien, ordnet einen offenen Milestone zu und ergänzt Links zu den passenden Screens, Priorität und Abhängigkeiten in GitHub. Das offene Top-Level-Epic trägt `type:epic` und muss in der [Ralph-Auswahl](epic-loop.md#einmal-vorbereiten) an erster Stelle stehen.
 3. **Übergabe prüfen.** Der Setup-Chat führt die Abschlussprüfung aus. Bei App `kalender` und Epic Nummer 17 zum Beispiel:
 
@@ -142,11 +142,11 @@ Für die erste Übergabe erledigt der Setup-Chat die folgenden Prüfungen **ohne
 
    Ersetze `<Entwurfs-SHA>` durch die vollen 40 Zeichen der geprüften Revision. Nenne jedes App-Kürzel genau einmal. Auch nach einem Squash müssen die Galerien mit der geprüften Fassung übereinstimmen. Bei früheren freigegebenen Galerien bleiben vorhandene Gruppen und Links gültig. Für Projekte ohne Oberfläche und ohne Galerie lautet der Aufruf `npm run setup:check -- ready 17 --no-ui`.
 
-   Der Befehl prüft den sauberen `dev`-Stand gegen GitHub, Git-Zugang, Branchschutz, Profil und den gewählten [Testzugang zur selben SHA](ralph.md#eigenen-testanbieter-oder-testflight-anbinden). Für eine Vorprüfung nutzt der Chat `npm run setup:check -- dev <Entwurfs-SHA> kalender` oder `npm run setup:check -- dev --no-ui`. Nur `ready` prüft zusätzlich die Signal-Zuordnung und das nächste freie Epic und speichert die Übergabe. Die Ausgabe muss die erwartete SHA, `nextEpic: 17` und `start: npm run ralph:run` nennen.
+   Der Befehl prüft den sauberen `dev`-Stand gegen GitHub, Git-Zugang, Branchschutz, Profil und den gewählten [Testzugang zur selben SHA](ralph.md#eigenen-testanbieter-oder-testflight-anbinden). Für eine Vorprüfung nutzt der Chat `npm run setup:check -- dev <Entwurfs-SHA> kalender` oder `npm run setup:check -- dev --no-ui`. Nur `ready` prüft zusätzlich die Signal-Zuordnung und das nächste freie Epic und speichert die Übergabe. Die Ausgabe muss die erwartete SHA, `nextEpic: 17` und `start: npm run ralph` nennen.
 
 4. **Übernehmen.** Der Chat nennt dir die integrierte SHA, Start- und Testbefehle, Designlinks, Testzugang je Ziel, Merge- und Freigabewahl und den Link zum ersten Produkt-Epic. `epicLifecycle.setupReady` enthält die Übergabe; `started` bleibt `false`. Bei geändertem Dev-Stand, Profil, Signal-Weg oder Epic prüft ihr die Übergabe erneut.
 
-**Erst wenn du die Produktentwicklung starten willst**, führe selbst `npm run ralph:run` aus und lass das Terminal offen. Ralph beginnt direkt mit dem freien Produkt-Epic. Dafür brauchst du weder `Ralph, Status` noch `Ralph, Start` über Signal. Nach dem Merge gilt die vereinbarte [Testfreigabe](epic-loop.md).
+**Erst wenn du die Produktentwicklung starten willst**, führe selbst `npm run ralph` aus und lass das Terminal offen. Ralph beginnt direkt mit dem freien Produkt-Epic. Eine Nachricht über Signal ist dafür nicht nötig. Nach dem Merge gilt die vereinbarte [Testfreigabe](epic-loop.md#steuerung-und-freigaben).
 
 ## Einrichtung später fortsetzen
 

@@ -72,7 +72,8 @@ function deliveryTargets(value) {
 
 export function checkPolicy(flow, policy, profile) {
   if (
-    !isDeepStrictEqual(flow.policy ?? null, policy ?? null) ||
+    !policy ||
+    !isDeepStrictEqual(flow.policy, policy) ||
     (flow.profile && flow.profile !== profile)
   ) {
     throw new Error(

@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { repositoryFromRemote } from "../story-link/github.mjs";
-import { lock } from "./state.mjs";
 
 const originOf = (cwd) =>
   execFileSync("git", ["remote", "get-url", "origin"], {
@@ -106,11 +105,7 @@ const recoveryReason =
   "Überschreibe keine lokale oder fremde Arbeit und übernimm keine nicht zugehörigen Änderungen in einen Commit.";
 
 export function stageRalphRestart(info, journal, env, run) {
-  if (
-    run.checkout !== info.checkout ||
-    run.repo !== info.repo ||
-    (run.checkoutMove && !run.checkoutMove.recovery)
-  ) {
+  if (run.checkout !== info.checkout || run.repo !== info.repo) {
     return false;
   }
   const shared = run.worktree === info.checkout;
@@ -121,11 +116,12 @@ export function stageRalphRestart(info, journal, env, run) {
   ) {
     return false;
   }
-  if (!shared && run.worktree !== join(info.directory, "worktree")) {
-    return false;
-  }
-  const move = !shared && !existsSync(run.worktree);
-  if (move && !run.epicLifecycle) {
+  if (
+    !shared &&
+    (run.epicLifecycle ||
+      run.worktree !== join(info.directory, "worktree") ||
+      !existsSync(run.worktree))
+  ) {
     return false;
   }
   const marker = run.signal
@@ -153,7 +149,6 @@ export function stageRalphRestart(info, journal, env, run) {
     signalReady: false,
     signalConnection: null,
     signalBinding: null,
-    workspaceReady: !move && run.workspaceReady,
     error: null,
     retryAt: 0,
     failures: 0,
@@ -171,7 +166,6 @@ export function stageRalphRestart(info, journal, env, run) {
       return false;
     }
     Object.assign(fresh, reset, {
-      worktree: move ? info.checkout : run.worktree,
       checkoutMove: marker,
       restartRecovery: { previousSessionID: run.sessionID },
     });
@@ -200,12 +194,6 @@ export function stageRalphRestart(info, journal, env, run) {
 
       return true;
     }
-    // A chat reset in the same checkout must keep the existing branch guard.
-    if (move) {
-      a.recoverySource = run.worktree;
-      a.recoveringCheckout = true;
-      a.checkoutPrepared = false;
-    }
     a.recoveryReason = recoveryReason;
     if (a.phase === "diagnosis" && !a.diagnosis.report) {
       a.diagnosis.key = randomUUID();
@@ -214,14 +202,7 @@ export function stageRalphRestart(info, journal, env, run) {
     if (a.phase === "waiting") {
       a.recoveryWaiting = { key: randomUUID(), dispatched: false };
     } else if (
-      [
-        "reserve",
-        "session",
-        "working",
-        "repair",
-        "verify",
-        "dispatch",
-      ].includes(a.phase)
+      ["session", "working", "repair", "verify", "dispatch"].includes(a.phase)
     ) {
       a.phase = "dispatch";
     }
@@ -229,35 +210,4 @@ export function stageRalphRestart(info, journal, env, run) {
     // Review, owner merge and deployment phases retain their exact state.
     return true;
   });
-}
-
-// Never recreate an old worktree; an absent tracked directory is recoverable
-// from the existing project refs and checkout with the same project journal.
-export function recoverMissingWorktree(info, journal, env) {
-  const unlock = lock(journal.directory, "worker");
-  if (!unlock) {
-    return false;
-  }
-  try {
-    const run = journal.read();
-    const expected = join(info.directory, "worktree");
-    if (
-      !run.epicLifecycle ||
-      run.mode !== "running" ||
-      run.control ||
-      run.checkout !== info.checkout ||
-      run.worktree !== expected ||
-      existsSync(expected) ||
-      run.checkoutMove ||
-      run.restartRecovery ||
-      info.directory !== join(info.checkout, ".local", "ralph", info.repo) ||
-      realpathSync(info.checkout) !== info.checkout
-    ) {
-      return false;
-    }
-
-    return stageRalphRestart(info, journal, env, run);
-  } finally {
-    unlock();
-  }
 }

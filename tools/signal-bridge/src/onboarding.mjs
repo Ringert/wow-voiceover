@@ -435,7 +435,7 @@ export class Onboarding {
       return { state: "unpaired" };
     }
     const ready = run.epicLifecycle?.setupReady;
-    const firstRun = ready?.start === "terminal";
+    const firstRun = Boolean(ready);
     if (firstRun) {
       requireValue(
         run.epicLifecycle.started &&

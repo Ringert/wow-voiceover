@@ -1,4 +1,4 @@
-import { reservedLifecycleCommand } from "./lifecycle-command.mjs";
+import { lifecycleRoute } from "./ralph-routing.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -22,17 +22,16 @@ export class Store {
     this.now = now;
     this.db = new DatabaseSync(filename, { timeout: 1000 });
     this.db.exec(
-      "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=OFF; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;",
+      "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;",
     );
     const version = this.db.prepare("PRAGMA user_version").get().user_version;
-    if (version > 9) {
+    if (
+      version !== 9 &&
+      (version !== 0 ||
+        this.get("SELECT 1 FROM sqlite_schema WHERE type='table'"))
+    ) {
       this.db.close();
       throw new Error("unsupported_store_version");
-    }
-    if (version === 1) {
-      this.db.exec(
-        "ALTER TABLE outbox RENAME TO outbox_v1; DROP INDEX IF EXISTS sent_identity;",
-      );
     }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -40,111 +39,23 @@ export class Store {
       CREATE TABLE IF NOT EXISTS bindings(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), runtime_id TEXT NOT NULL REFERENCES runtimes(id), thread_id TEXT NOT NULL, goal TEXT NOT NULL, cwd TEXT NOT NULL, active INTEGER NOT NULL);
       CREATE UNIQUE INDEX IF NOT EXISTS live_thread ON bindings(runtime_id,thread_id) WHERE active=1;
       CREATE TABLE IF NOT EXISTS ralph_bindings(binding_id TEXT PRIMARY KEY REFERENCES bindings(id));
-      CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, binding_id TEXT NOT NULL REFERENCES bindings(id), identity TEXT NOT NULL UNIQUE, state TEXT NOT NULL CHECK(state IN ('open','answered','received','continued','cancelled')), data TEXT NOT NULL, answer TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, binding_id TEXT NOT NULL REFERENCES bindings(id), identity TEXT NOT NULL UNIQUE, state TEXT NOT NULL CHECK(state IN ('open','answered','received','continued','cancelled','resolved_in_chat')), data TEXT NOT NULL, answer TEXT, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, binding_id TEXT NOT NULL REFERENCES bindings(id), request_id TEXT REFERENCES requests(id), identity TEXT NOT NULL UNIQUE, state TEXT NOT NULL CHECK(state IN ('pending','sending','sent','uncertain','failed','cancelled')), data TEXT NOT NULL, timestamp TEXT, author TEXT, created_at INTEGER NOT NULL);
       CREATE UNIQUE INDEX IF NOT EXISTS sent_identity ON outbox(json_extract(data,'$.account'),json_extract(data,'$.groupId'),timestamp,author) WHERE timestamp IS NOT NULL;
       CREATE TABLE IF NOT EXISTS replies(identity TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id));
-      CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE REFERENCES requests(id), state TEXT NOT NULL CHECK(state IN ('pending','submitting','queued','uncertain','cancelled')), queue_id TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id), state TEXT NOT NULL CHECK(state IN ('pending','submitting','queued','uncertain','cancelled')), queue_id TEXT, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS setup_operations(id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL);
-      PRAGMA user_version=3;`);
-    if (version === 1) {
-      this.db.exec(
-        "INSERT INTO outbox SELECT * FROM outbox_v1; DROP TABLE outbox_v1;",
-      );
-    }
-    if (version < 3) {
-      this.db
-        .exec(`CREATE TABLE requests_v3(id TEXT PRIMARY KEY, binding_id TEXT NOT NULL REFERENCES bindings(id), identity TEXT NOT NULL UNIQUE, state TEXT NOT NULL CHECK(state IN ('open','answered','received','continued','cancelled','resolved_in_chat')), data TEXT NOT NULL, answer TEXT, created_at INTEGER NOT NULL);
-      INSERT INTO requests_v3 SELECT * FROM requests; DROP TABLE requests; ALTER TABLE requests_v3 RENAME TO requests;`);
-    }
-    if (version < 4) {
-      this.db.exec(`ALTER TABLE attempts RENAME TO attempts_old;
-        CREATE TABLE attempts(id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id), state TEXT NOT NULL CHECK(state IN ('pending','submitting','queued','uncertain','cancelled')), queue_id TEXT, created_at INTEGER NOT NULL);
-        INSERT INTO attempts SELECT * FROM attempts_old; DROP TABLE attempts_old;`);
-    }
-    this.db
-      .exec(`CREATE TABLE IF NOT EXISTS candidates(sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, request_id TEXT NOT NULL REFERENCES requests(id), identity TEXT NOT NULL UNIQUE, text TEXT NOT NULL, timestamp INTEGER NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS candidates(sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, request_id TEXT NOT NULL REFERENCES requests(id), identity TEXT NOT NULL UNIQUE, text TEXT NOT NULL, timestamp INTEGER NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS assessments(identity TEXT PRIMARY KEY, request_id TEXT NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS candidate_reads(id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id), version INTEGER NOT NULL, after_sequence INTEGER NOT NULL, question_position INTEGER NOT NULL, complete INTEGER NOT NULL);
-      PRAGMA user_version=4;`);
-    if (version < 4) {
-      for (const row of this.all(
-        "SELECT * FROM requests WHERE state='answered'",
-      )) {
-        this.run(
-          "INSERT INTO candidates(id,request_id,identity,text,timestamp) VALUES(?,?,?,?,?)",
-          randomUUID(),
-          row.id,
-          `legacy:${row.id}`,
-          row.answer,
-          row.created_at,
-        );
-        this.run(
-          "UPDATE requests SET state='open',answer=NULL WHERE id=?",
-          row.id,
-        );
-      }
-    }
-    this.db
-      .exec(`CREATE TABLE IF NOT EXISTS inbound(id TEXT PRIMARY KEY, identity TEXT NOT NULL UNIQUE, project_id TEXT NOT NULL, data TEXT NOT NULL, request_id TEXT, reason TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS inbound(id TEXT PRIMARY KEY, identity TEXT NOT NULL UNIQUE, project_id TEXT NOT NULL, data TEXT NOT NULL, request_id TEXT, reason TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS message_claims(identity TEXT PRIMARY KEY, candidate_id TEXT NOT NULL UNIQUE, binding_id TEXT NOT NULL, evidence TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reminders(request_id TEXT PRIMARY KEY, next_at INTEGER NOT NULL, revision INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS queue_guards(binding_id TEXT PRIMARY KEY, stopped INTEGER NOT NULL DEFAULT 0);
-      PRAGMA user_version=5;`);
-    if (version < 5) {
-      for (const row of this.all(
-        "SELECT a.data,r.binding_id FROM assessments a JOIN requests r ON r.id=a.request_id WHERE json_extract(a.data,'$.phase')='accepted'",
-      )) {
-        const assessment = JSON.parse(row.data);
-        for (const candidateId of assessment.candidateIds) {
-          const candidate = this.get(
-            "SELECT identity FROM candidates WHERE id=?",
-            candidateId,
-          );
-
-          if (candidate) {
-            this.run(
-              "INSERT OR IGNORE INTO message_claims VALUES(?,?,?,?)",
-              candidate.identity,
-              candidateId,
-              row.binding_id,
-              assessment.evidence,
-            );
-          }
-        }
-      }
-    }
-    this.db
-      .exec(`CREATE TABLE IF NOT EXISTS queue_cursors(binding_id TEXT PRIMARY KEY, path TEXT NOT NULL, file_id TEXT NOT NULL, offset INTEGER NOT NULL,resume_offset INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS queue_cursors(binding_id TEXT PRIMARY KEY, path TEXT NOT NULL, file_id TEXT NOT NULL, offset INTEGER NOT NULL,resume_offset INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS monitor_goal_states(binding_id TEXT PRIMARY KEY,status TEXT NOT NULL,revision INTEGER NOT NULL,goal_id TEXT);
       CREATE TABLE IF NOT EXISTS opencode_monitor_health(binding_id TEXT PRIMARY KEY,started_at INTEGER NOT NULL,identity TEXT UNIQUE NOT NULL);`);
-    const queueColumns = this.all("PRAGMA table_info(queue_cursors)");
-    if (!queueColumns.some((column) => column.name === "resume_offset")) {
-      this.db.exec(
-        "ALTER TABLE queue_cursors ADD COLUMN resume_offset INTEGER NOT NULL DEFAULT 0",
-      );
-    }
-    const goalColumns = this.all("PRAGMA table_info(monitor_goal_states)");
-    if (!goalColumns.some((column) => column.name === "goal_id")) {
-      this.db.exec("ALTER TABLE monitor_goal_states ADD COLUMN goal_id TEXT");
-    }
-    if (version < 7) {
-      // Keep the account, project registry and delivery evidence. A retired chat cannot be resumed by another client.
-      for (const row of this.all(
-        "SELECT b.id FROM bindings b JOIN runtimes r ON b.runtime_id=r.id WHERE b.active=1 AND json_extract(r.data,'$.kind') <> 'opencode'",
-      )) {
-        this.cancelBinding(row.id);
-      }
-    }
-    if (version < 8) {
-      // Retire only old, never-sent health warnings. Other incidents and delivery receipts stay intact.
-      this.run(
-        "UPDATE outbox SET state='cancelled' WHERE state='pending' AND identity LIKE 'incident:%' AND json_extract(data,'$.message')=?",
-        "Die Signal-Bridge kann die zugehörige OpenCode-Sitzung zurzeit nicht prüfen.",
-      );
-      this.db.exec("DROP TABLE IF EXISTS opencode_monitor_failures");
-    }
     // Keep queued images outside the JSON read by routing, reminders and Ralph.
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outbox_screenshots(
@@ -167,7 +78,7 @@ export class Store {
         ); END;
       PRAGMA user_version=9;`);
     this.restoreReminderDeadlines();
-    this.db.exec("COMMIT; PRAGMA foreign_keys=ON;");
+    this.db.exec("COMMIT;");
   }
 
   close() {
@@ -299,50 +210,6 @@ export class Store {
     return { projectId };
   }
 
-  // Called only with the daemon's locally verified self-account ACI/PNI pair.
-  // Preserve live questions for this specific historical PNI-as-ACI error.
-  reconcileSelfIdentity({ account, aci: selfAci, pni }) {
-    text(account, 200);
-    aci(selfAci);
-    if (pni !== null) {
-      aci(pni);
-    }
-
-    return this.transaction(() => {
-      for (const row of this.all(
-        "SELECT id,data FROM projects WHERE json_extract(data,'$.account')=?",
-        account,
-      )) {
-        const project = JSON.parse(row.data);
-        if (project.allowedSenderAci === selfAci) {
-          continue;
-        }
-        // Other explicitly registered senders are not self-account migrations.
-        if (
-          pni === null ||
-          project.allowedSenderAci !== pni ||
-          pni === selfAci
-        ) {
-          continue;
-        }
-        this.run(
-          "UPDATE projects SET data=? WHERE id=?",
-          JSON.stringify({ ...project, allowedSenderAci: selfAci }),
-          row.id,
-        );
-        this.audit("self_identity_corrected", row.id);
-      }
-      if (pni !== null && pni !== selfAci) {
-        this.run(
-          "UPDATE outbox SET author=? WHERE author=? AND json_extract(data,'$.account')=?",
-          selfAci,
-          pni,
-          account,
-        );
-      }
-    });
-  }
-
   registerRuntime(runtime) {
     const { runtimeId, hostId, kind, platform, cwd, exe, pid, startedAt } =
       runtime;
@@ -472,11 +339,13 @@ export class Store {
 
       if (previousRalph) {
         requireValue(
-          ralph && verifyRalphMove?.() && previousRalph.sessionID !== threadId,
+          ralph &&
+            previousRalph.recovery &&
+            verifyRalphMove?.() &&
+            previousRalph.sessionID !== threadId,
           "ralph_checkout_move_invalid",
         );
         if (
-          previousRalph.recovery &&
           previous?.id === previousRalph.bindingId &&
           previous.project_id === projectId &&
           previous.cwd === normalized &&
@@ -501,8 +370,10 @@ export class Store {
 
         const oldRuntime = old && JSON.parse(old.runtime_data);
         requireValue(
-          old?.project_id === projectId &&
+          old?.active &&
+            old.project_id === projectId &&
             old.thread_id === previousRalph.sessionID &&
+            old.cwd === normalized &&
             old.cwd === previousRalph.worktree &&
             oldRuntime.hostId === runtime.hostId &&
             oldRuntime.platform === runtime.platform &&
@@ -515,110 +386,81 @@ export class Store {
             ),
           "ralph_checkout_move_mismatch",
         );
-        if (old.active) {
-          requireValue(
-            !this.get(
-              "SELECT 1 FROM bindings b JOIN ralph_bindings rb ON rb.binding_id=b.id WHERE b.active=1 AND b.project_id=? AND b.id<>?",
-              projectId,
-              old.id,
-            ),
-            "ralph_checkout_move_other_binding",
-          );
-          if (previousRalph.recovery) {
-            requireValue(
-              !this.get(
-                `SELECT 1 WHERE EXISTS(SELECT 1 FROM outbox WHERE binding_id=? AND state='sending')
+        requireValue(
+          !this.get(
+            "SELECT 1 FROM bindings b JOIN ralph_bindings rb ON rb.binding_id=b.id WHERE b.active=1 AND b.project_id=? AND b.id<>?",
+            projectId,
+            old.id,
+          ),
+          "ralph_checkout_move_other_binding",
+        );
+        requireValue(
+          !this.get(
+            `SELECT 1 WHERE EXISTS(SELECT 1 FROM outbox WHERE binding_id=? AND state='sending')
                 OR EXISTS(SELECT 1 FROM attempts a JOIN requests r ON r.id=a.request_id
                           WHERE r.binding_id=? AND a.state='submitting')`,
-                old.id,
-                old.id,
-              ),
-              "ralph_checkout_move_pending",
-            );
-            // Keep the address of previously sent questions stable, even if an
-            // answer arrives during recovery. Known queued pointers belonged
-            // to the lost session; move only unanswered candidates back to pending.
-            this.clearMonitorHealth(old.id);
-            this.run(
-              "DELETE FROM monitor_goal_states WHERE binding_id=?",
-              old.id,
-            );
-            this.run("DELETE FROM queue_cursors WHERE binding_id=?", old.id);
-            // The new chat must read open responses itself before accepting them.
-            this.run(
-              "DELETE FROM candidate_reads WHERE request_id IN (SELECT id FROM requests WHERE binding_id=? AND state='open')",
-              old.id,
-            );
-            if (
-              this.get(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='opencode_monitor_outcomes'",
-              )
-            ) {
-              this.run(
-                "DELETE FROM opencode_monitor_outcomes WHERE binding_id=?",
-                old.id,
-              );
-            }
-            this.run(
-              `UPDATE attempts SET state='pending',queue_id=NULL WHERE state='queued'
+            old.id,
+            old.id,
+          ),
+          "ralph_checkout_move_pending",
+        );
+        // Keep the address of previously sent questions stable, even if an
+        // answer arrives during recovery. Known queued pointers belonged
+        // to the lost session; move only unanswered candidates back to pending.
+        this.clearMonitorHealth(old.id);
+        this.run("DELETE FROM monitor_goal_states WHERE binding_id=?", old.id);
+        this.run("DELETE FROM queue_cursors WHERE binding_id=?", old.id);
+        // The new chat must read open responses itself before accepting them.
+        this.run(
+          "DELETE FROM candidate_reads WHERE request_id IN (SELECT id FROM requests WHERE binding_id=? AND state='open')",
+          old.id,
+        );
+        if (
+          this.get(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='opencode_monitor_outcomes'",
+          )
+        ) {
+          this.run(
+            "DELETE FROM opencode_monitor_outcomes WHERE binding_id=?",
+            old.id,
+          );
+        }
+        this.run(
+          `UPDATE attempts SET state='pending',queue_id=NULL WHERE state='queued'
                 AND request_id IN (SELECT r.id FROM requests r WHERE r.binding_id=? AND r.state='open'
                   AND EXISTS(SELECT 1 FROM candidates c WHERE c.request_id=r.id AND c.reviewed=0))`,
-              old.id,
-            );
-            this.run(
-              `UPDATE requests SET identity=json_set(identity,'$[1]',?) WHERE binding_id=?
+          old.id,
+        );
+        this.run(
+          `UPDATE requests SET identity=json_set(identity,'$[1]',?) WHERE binding_id=?
                 AND CASE WHEN json_valid(identity) THEN json_array_length(identity)=3
                     AND json_extract(identity,'$[0]')=? AND json_extract(identity,'$[1]')=? ELSE 0 END`,
-              goalFingerprint,
-              old.id,
-              projectId,
-              old.goal,
-            );
-            this.run(
-              `UPDATE outbox SET identity=json_set(identity,'$[2]',?) WHERE binding_id=?
+          goalFingerprint,
+          old.id,
+          projectId,
+          old.goal,
+        );
+        this.run(
+          `UPDATE outbox SET identity=json_set(identity,'$[2]',?) WHERE binding_id=?
                 AND CASE WHEN json_valid(identity) THEN json_array_length(identity)=4
                     AND json_extract(identity,'$[0]')='message' AND json_extract(identity,'$[1]')=?
                     AND json_extract(identity,'$[2]')=? ELSE 0 END`,
-              threadId,
-              old.id,
-              projectId,
-              old.thread_id,
-            );
-            this.run(
-              "UPDATE bindings SET runtime_id=?,thread_id=?,cwd=?,goal=? WHERE id=?",
-              runtimeId,
-              threadId,
-              normalized,
-              goalFingerprint,
-              old.id,
-            );
-            this.audit("ralph_checkout_recovered", old.id);
+          threadId,
+          old.id,
+          projectId,
+          old.thread_id,
+        );
+        this.run(
+          "UPDATE bindings SET runtime_id=?,thread_id=?,cwd=?,goal=? WHERE id=?",
+          runtimeId,
+          threadId,
+          normalized,
+          goalFingerprint,
+          old.id,
+        );
+        this.audit("ralph_checkout_recovered", old.id);
 
-            return { bindingId: old.id };
-          }
-          requireValue(
-            !this.get(
-              `SELECT 1 WHERE EXISTS(SELECT 1 FROM requests WHERE binding_id=? AND state IN ('open','answered','received'))
-              OR EXISTS(SELECT 1 FROM outbox WHERE binding_id=? AND state IN ('pending','sending','uncertain'))`,
-              old.id,
-              old.id,
-            ),
-            "ralph_checkout_move_pending",
-          );
-          this.cancelBinding(old.id);
-        } else {
-          // A lost response can repeat the identical handoff, never another one.
-          requireValue(
-            previous?.project_id === projectId &&
-              previous.cwd === normalized &&
-              previous.goal === goalFingerprint &&
-              this.get(
-                "SELECT 1 FROM ralph_bindings WHERE binding_id=?",
-                previous.id,
-              ),
-            "ralph_checkout_move_mismatch",
-          );
-        }
+        return { bindingId: old.id };
       }
 
       if (
@@ -1002,25 +844,11 @@ export class Store {
         envelopeId,
       ]);
 
-      const legacy = JSON.stringify([account, aci(senderAci), envelopeId]);
-      let duplicate = this.get(
-        "SELECT request_id FROM replies WHERE identity IN (?,?)",
+      const duplicate = this.get(
+        "SELECT request_id FROM replies WHERE identity=?",
         identity,
-        legacy,
       );
-      const originalId = envelopeId.match(/^([0-9a-f-]{36}):(\d+):(\d+)$/i);
-      if (!duplicate && originalId) {
-        const historical = `${originalId[1]}:${originalId[2]}:%:${originalId[3]}`;
-        duplicate = this.get(
-          "SELECT request_id FROM replies WHERE json_extract(identity,'$[0]')=? AND ((json_extract(identity,'$[1]')=? AND json_extract(identity,'$[2]')=? AND json_extract(identity,'$[3]') LIKE ?) OR (json_extract(identity,'$[1]')=? AND json_extract(identity,'$[2]') LIKE ?))",
-          account,
-          groupId,
-          aci(senderAci),
-          historical,
-          aci(senderAci),
-          historical,
-        );
-      }
+
       if (
         duplicate ||
         this.get("SELECT id FROM inbound WHERE identity=?", identity)
@@ -1045,11 +873,15 @@ export class Store {
     });
   }
 
-  incomingRequest(binding) {
+  incomingRequest(binding, route, quotedNotice) {
     const id = randomUUID();
     const data = {
-      kind: "incoming",
-      blocker: "Initiative oder späte Nachricht des Nutzers.",
+      kind: route ? "ralph" : "incoming",
+      route,
+      blocker: quotedNotice
+        ? "Antwort auf diese frühere Ralph-Meldung (nur als Kontext): " +
+          quotedNotice
+        : "Initiative oder späte Nachricht des Nutzers.",
       decision:
         "Lies die Nachricht und ordne den Auftrag im ursprünglichen Projektchat ein.",
       suggestion:
@@ -1067,6 +899,60 @@ export class Store {
     );
 
     return this.get("SELECT * FROM requests WHERE id=?", id);
+  }
+
+  // Only release the original candidate to the normal inbox for a chat.
+  // Replaying an IPC receipt cannot open a second turn or a second decision.
+  settleRalph({ bindingId, requestId, sessionID, destination }) {
+    return this.transaction(() => {
+      const request = this.ownedRequest(bindingId, requestId);
+      requireValue(
+        this.binding(bindingId).thread_id === sessionID &&
+          this.get(
+            "SELECT 1 FROM ralph_bindings WHERE binding_id=?",
+            bindingId,
+          ),
+        "stale_binding",
+      );
+      requireValue(["chat", "ralph"].includes(destination));
+      if (
+        destination === "chat" &&
+        request.kind === "incoming" &&
+        request.forwarded
+      ) {
+        return { destination };
+      }
+      requireValue(request.kind === "ralph", "invalid_transition");
+
+      if (destination === "ralph") {
+        if (request.state === "continued") {
+          return { destination };
+        }
+        requireValue(request.state === "open", "invalid_transition");
+        this.run("UPDATE requests SET state='continued' WHERE id=?", requestId);
+        this.run(
+          "UPDATE candidates SET reviewed=1 WHERE request_id=?",
+          requestId,
+        );
+        this.audit("ralph_received", requestId);
+
+        return { destination };
+      }
+
+      requireValue(request.state === "open", "invalid_transition");
+      this.run(
+        "UPDATE requests SET data=json_set(json_remove(data,'$.route'),'$.kind','incoming','$.forwarded',1) WHERE id=?",
+        requestId,
+      );
+      this.run(
+        "INSERT INTO attempts VALUES(?,?,'pending',NULL,?)",
+        randomUUID(),
+        requestId,
+        this.now(),
+      );
+
+      return { destination };
+    });
   }
 
   routeStored(row, selectedBinding, evidence, selectedRequestId) {
@@ -1131,6 +1017,8 @@ export class Store {
     let request;
     let binding;
     let reason;
+    let replyIdentity;
+    let quotedNotice;
     if (selectedBinding) {
       binding = this.binding(selectedBinding);
       requireValue(
@@ -1141,7 +1029,8 @@ export class Store {
       if (selectedRequestId) {
         request = this.ownedRequest(binding.id, selectedRequestId);
         requireValue(
-          request.state === "open" && request.kind !== "incoming",
+          request.state === "open" &&
+            (request.kind ?? "question") === "question",
           "routing_question_closed",
         );
       }
@@ -1153,6 +1042,11 @@ export class Store {
         input.account,
         input.groupId,
       );
+
+      replyIdentity = outgoing?.identity;
+      if (outgoing && !outgoing.request_id) {
+        quotedNotice = JSON.parse(outgoing.data).message;
+      }
 
       binding =
         outgoing &&
@@ -1280,7 +1174,13 @@ export class Store {
       this.run("DELETE FROM candidates WHERE identity=?", row.identity);
       this.run("DELETE FROM replies WHERE identity=?", row.identity);
     }
-    request ??= this.incomingRequest(binding);
+    const ralph =
+      !request &&
+      !selectedBinding &&
+      this.get("SELECT 1 FROM ralph_bindings WHERE binding_id=?", binding.id);
+
+    const route = ralph ? lifecycleRoute(binding, input, replyIdentity) : null;
+    request ??= this.incomingRequest(binding, route, ralph && quotedNotice);
     const candidateId = randomUUID();
     this.run("INSERT INTO replies VALUES(?,?)", row.identity, request.id);
     this.run(
@@ -1297,19 +1197,7 @@ export class Store {
       evidence ?? "automatic",
       row.id,
     );
-    const lifecycleOwnsMessage =
-      !selectedBinding &&
-      input.replyToTimestamp === undefined &&
-      JSON.parse(request.data).kind === "incoming" &&
-      Boolean(
-        this.get(
-          "SELECT binding_id FROM ralph_bindings WHERE binding_id=?",
-          binding.id,
-        ),
-      ) &&
-      reservedLifecycleCommand(binding, input);
-
-    if (!lifecycleOwnsMessage) {
+    if (!route) {
       this.run(
         "INSERT INTO attempts VALUES(?,?,'pending',NULL,?)",
         randomUUID(),

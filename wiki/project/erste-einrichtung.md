@@ -34,7 +34,7 @@ sources:
     resource: ../../tools/ralph/controller-link.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T15:36:50Z"
+  at: "2026-12-27T16:59:01Z"
 ---
 
 # Ersteinrichtung für Ralph und OpenCode
@@ -43,7 +43,7 @@ Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehe
 
 Starte im Projektterminal des eigenen Linux-Dev-Containers **`npm run setup`**. Der [Setup-Chat](project-initialization.md) gleicht den Bestand mit dir ab und erledigt die lokalen Schritte. Du gibst als Inhaber Zugänge und Schutzregeln frei und richtest sie in GitHub ein. Ralph bleibt aus. Bei einer Unterbrechung öffnest du den Chat wieder mit demselben Befehl.
 
-Die folgenden Beispiele verwenden `owner/repo`. Ersetze beide Namen durch den kleingeschriebenen GitHub-Pfad. Prüft vor Änderungen Journal, offene Arbeit und frühere Profile. Einen laufenden, pausierten oder gestoppten Auftrag unverändert lassen. [Bestehende Projekte](epic-loop.md#vorhandenen-ralph-lauf-in-den-projektordner-übernehmen)
+Die folgenden Beispiele verwenden `owner/repo`. Ersetze beide Namen durch den kleingeschriebenen GitHub-Pfad. Prüft vor Änderungen Journal, offene Arbeit und frühere Profile. Einen laufenden, pausierten oder gestoppten Auftrag unverändert lassen. [Bestehende Projekte](epic-loop.md#gespeicherten-lauf-prüfen)
 
 ## 1. Repo und Branches
 
@@ -51,9 +51,9 @@ Die folgenden Beispiele verwenden `owner/repo`. Ersetze beide Namen durch den kl
 
 **Setup-Chat:** Verwende vom ersten Lesezugriff an ausschließlich die GitHub-App des Zielrepos. Prüfe lokal `origin` und das einzige Pushziel: beide direkt `https://github.com/owner/repo.git`. Im privaten Profil gilt immer `git: "app"`. Der [Git-Helfer](../../tools/ralph/git-app-credential.mjs) und die [GitHub CLI im Container](../../tools/ralph/github-cli.mjs) beziehen kurzlebige [Installationstokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation). Fehlt die App, halte den GitHub-Stand als ungeklärt fest und hole die Bestandsaufnahme nach der Einrichtung nach.
 
-**Bei einer Umstellung:** Baue den Container mit erhaltenem Home-Volume neu. Alte Profile mit `git: "ssh"` sperren die Übergabe. Kläre zuerst laufende Aufträge und offene PRs mit dem Inhaber. Ändere das Profil, die Remote-Adresse und frühere Git-Vorgaben erst nach seiner Freigabe. Ein bestehender Lauf behält seinen Profilbeleg. Bei Abweichungen keine Umschreibung des Journals oder automatischen Neustart versuchen.
+**Bei einer Aktualisierung:** Baue den Container mit erhaltenem Home-Volume neu. Kläre zuerst laufende Aufträge und offene PRs mit dem Inhaber. Passe das Profil und die Remote-Adresse nur im jeweiligen Projekt und erst nach seiner Freigabe an. Ein laufender Auftrag behält seinen Profilbeleg. Bei Abweichungen das Journal erhalten und die Umstellung im Projekt klären.
 
-Der [gemeinsame App-Zugang](../../tools/ralph/workspace-app.mjs) prüft auch für die erste API-Abfrage das Projekt und das private Profil. Ein älterer `appTokenCommand` außerhalb von `.secrets/` oder eine veraltete Helferkopie sperrt den lokalen Weg. Der Setup-Chat erneuert den Helfer über `sh .devcontainer/setup-ralph.sh` nach dem Abgleich und deiner Freigabe. Bei automatischem Merge bleibt der App-Helfer auf dem getrennten Host.
+Der [gemeinsame App-Zugang](../../tools/ralph/workspace-app.mjs) prüft auch für die erste API-Abfrage das Projekt und das private Profil. Als lokaler Helfer ist nur die geprüfte Kopie aus dem Projekt unter `.secrets/` zulässig. Der Setup-Chat erneuert den Helfer über `sh .devcontainer/setup-ralph.sh` nach dem Abgleich und deiner Freigabe. Bei automatischem Merge bleibt der App-Helfer auf dem getrennten Host.
 
 **Öffentliche Abhängigkeiten:** Git verwendet seinen normalen HTTPS-Transport. Ein öffentliches SDK lässt sich schon vor der App-Einrichtung klonen. Erst wenn GitHub eine Anmeldung verlangt, fragt Git den Helfer nach Zugangsdaten. Dieser gibt das App-Token nur für das Projekt aus.
 
@@ -186,4 +186,4 @@ Der Controller prüft Repo, offenen Epic-PR, Head, Frage und Stammkommentar und 
 1. **Setup-Chat:** Im Projektstamm `sh .devcontainer/setup-ralph.sh` ausführen. Der [Bootstrap](../../tools/ralph/bootstrap-app.mjs) prüft die App lokal oder beim getrennten Controller und schreibt im Epic-Modus `.local/ralph/owner/repo/app-profile.json`. Beim Controller müssen `isolated: true` und der richtige `reviewer` erscheinen. Das erzeugte Profil nicht manuell ändern. Bei Fehlern Ablage, Rechte, Installation und gegebenenfalls den Zugang zum Dienst prüfen.
 2. **Inhaber:** Nach Review und allen geltenden Checks den Einrichtungs-PR nach `dev` selbst mergen. Bei neuem Schutz `ralph/epic-review` **erst danach** zur Pflicht machen. Bestehende Regeln einhalten. Bei automatischem Profil öffnet der Inhaber den Einrichtungs-PR mit seinem eigenen Zugang außerhalb des Containers.
 3. **Setup-Chat und Inhaber:** Zur Registrierung führt der Chat `npm run ralph -- epic-check` aus. Erwartet: `ralph/epic-review`, `dev`, `pending`. Das registriert den Kontext auf dem aktuellen Commit. Der Inhaber wählt in der klassischen Schutzregel die Projekt-App als Quelle. Im manuellen Profil ist dieser Pflichtstatus optional. Im automatischen Profil zusätzlich mindestens einen unabhängigen CI-Check einer anderen App verlangen. Jeden Pflichtnamen in der klassischen Schutzregel und allen wirksamen Rulesets eindeutig einer konkreten App-ID zuordnen. Die CI muss für die PR-Head-SHA je Pflichtcheck einen abgeschlossenen Check Run mit `success` liefern. Übersprungene oder neutrale Jobs, einfache Commit-Statusmeldungen und nicht auswertbare Pflichtregeln sperren den automatischen Merge.
-4. **Setup-Chat:** Prüfe den sauberen `dev`-Stand, wirksame Regeln, App, Git-Zugang, Signal-Gruppe, lokalen Start und gewählte Testziele bei der [Übergabe](epic-loop.md#start-im-neuen-projekt). Erst nach Erfolg startest **du selbst** später mit `npm run ralph:run` im Projektterminal die Arbeit am ersten Epic.
+4. **Setup-Chat:** Prüfe den sauberen `dev`-Stand, wirksame Regeln, App, Git-Zugang, Signal-Gruppe, lokalen Start und gewählte Testziele bei der [Übergabe](epic-loop.md#start-im-neuen-projekt). Erst nach Erfolg startest **du selbst** später mit `npm run ralph` im Projektterminal die Arbeit am ersten Epic.

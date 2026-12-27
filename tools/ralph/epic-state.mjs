@@ -21,9 +21,6 @@ export function recordEpicDispatch(run, now) {
     active.checkoutPrepared = true;
     delete active.item.setupRevision;
     delete epicLifecycle.setupReady;
-    delete epicLifecycle.setupReadyAt;
-    delete epicLifecycle.setupTerminal;
-    delete epicLifecycle.statusReply;
   }
   active.phase = "working";
   if (active.reviewTask) {
@@ -107,20 +104,17 @@ export function epicStatus(run) {
   if (run.mode !== "running") {
     return "Ralph ist " + run.mode + ".";
   }
-  if (flow.setupPending) {
-    return "Die Abschlussprüfung im Setup ist noch offen.";
-  }
-  if (!flow.started && flow.setupReady?.start === "terminal") {
-    return "Eingerichtet. Starte im Projektterminal mit npm run ralph:run.";
-  }
-  if (!flow.started) {
-    return "Bereit. Sende „Ralph, Start“.";
-  }
   if (flow.beta && !run.active) {
     const beta = flow.beta;
     const prefix = "#" + beta.issue + " · Build " + beta.build + ": ";
     if (beta.phase === "triage") {
       return prefix + "Ich ordne dein Feedback zu.";
+    }
+    if (beta.clarification) {
+      return prefix + beta.clarification;
+    }
+    if (beta.approvalId) {
+      return prefix + "Deine Freigabe liegt vor.";
     }
     const n = beta.pendingFollowup
       ? " · Folgeepic #" + beta.pendingFollowup
@@ -149,11 +143,12 @@ export function epicStatus(run) {
         dispatch: "übergibt den nächsten Schritt an OpenCode",
         "independent-review": "wartet auf das unabhängige GitHub-Review",
         "owner-review": "wartet auf dein GitHub-Review",
-        deploy: "wartet auf die verfügbare Beta",
+        deploy: run.active.testResponse?.approvalId
+          ? "Freigabe liegt vor, der Teststand wird noch geprüft"
+          : "wartet auf die verfügbare Beta",
         diagnosis: run.active.diagnosis?.blocked
           ? "Abnahme pausiert. Bitte den gemeldeten Schritt im Projektchat klären"
           : "prüft die Ursache der fehlenden Abnahme",
-        reserve: "wird vorbereitet",
         merge: "prüft den PR und die Pflichtchecks für den Merge nach dev",
         "owner-merge": run.error
           ? "Merge-Status offen; Ralph prüft erneut"
@@ -183,89 +178,88 @@ export function applyEpicSignal(run, command) {
   if (run.mode !== "running") {
     return "Ralph ist gestoppt oder pausiert. Das löst keine Entwicklung aus.";
   }
-  if (action === "start") {
-    if (
-      flow.started ||
-      flow.setupPending ||
-      flow.setupReady?.start === "terminal"
-    ) {
-      return epicStatus(run);
-    }
-    // Both the sender's clock and the local inbox must place this command
-    // after the handoff. A queued command can arrive at the worker much later.
-    if (
-      flow.setupReadyAt &&
-      !(
-        command.timestamp > flow.setupReadyAt &&
-        command.receivedAt > flow.setupReadyAt
-      )
-    ) {
-      return "Start vor Abschluss der Einrichtung. Sende „Ralph, Start“ nach der Übergabe erneut.";
-    }
-    flow.started = true;
 
-    return "Ralph ist gestartet. Das nächste geeignete Epic wird ausgewählt.";
-  }
-  const beta = flow.beta;
-  if (
-    typeof build !== "string" ||
-    !identifier.test(build) ||
-    !beta ||
-    beta.build !== build
-  ) {
+  let beta = flow.beta;
+  if (command.pendingSha) {
+    const active = run.active;
+    if (!active || active.operation !== command.target?.operation) {
+      return null;
+    }
+    if (active.testResponse?.sha !== command.pendingSha) {
+      active.testResponse = { ...feedbackRound(), sha: command.pendingSha };
+    }
+    beta = active.testResponse;
+  } else if (!beta || !identifier.test(build) || beta.build !== build) {
     return "Das passt nicht zur wartenden Beta. " + epicStatus(run);
   }
-  if (action === "feedback") {
-    if (!text?.trim() || text.length > 6000 || beta.feedback.length >= 100) {
-      return "Bitte einen kürzeren Feedbackpunkt schicken. Teile lange Nachrichten auf.";
+
+  const approval = action === "approve" || action === "feedback-approve";
+  const hold = action === "hold" || action === "feedback-hold";
+  if (hold || action === "fix") {
+    delete beta.approvalId;
+  }
+  if (hold) {
+    beta.hold = true;
+  }
+  if (approval || action === "fix") {
+    delete beta.hold;
+  }
+  if (action === "hold") {
+    return "Ich warte. Deine bisherigen Punkte bleiben gespeichert.";
+  }
+
+  if (
+    ["feedback", "feedback-approve", "feedback-hold", "fix"].includes(action)
+  ) {
+    if (!text?.trim() || text.length > 8000) {
+      return "Der Text ist zu lang oder leer. Schick mir die Punkte einzeln.";
     }
     beta.feedback.push({ id, text: text.trim() });
     beta.feedbackRevision++;
     beta.phase = "waiting";
     delete beta.triage;
-
-    return (
-      "Feedback für Build " + build + " gespeichert. Kein neues Epic gestartet."
-    );
   }
-  if (action === "feedback-done") {
-    if (beta.feedbackRevision === beta.processedRevision) {
-      return "Kein offenes Feedback. " + epicStatus(run);
-    }
+
+  if (approval) {
+    beta.approvalId = id;
+  }
+  const evaluate =
+    beta.approvalId || action === "fix" || (beta.clarification && !beta.hold);
+
+  if (evaluate && beta.feedbackRevision !== beta.processedRevision) {
     beta.phase = "triage";
 
-    return "Ich gleiche die Punkte mit dem Plan ab. Die Entwicklungsfreigabe bleibt geschlossen.";
+    return command.pendingSha
+      ? "Ich habe deine Rückmeldung und ordne die Punkte zu, sobald der Teststand bereit ist."
+      : beta.approvalId
+        ? "Die Runde ist abgeschlossen. Ich ordne deine Punkte zu und mache dann weiter."
+        : "Ich gleiche deine Punkte mit dem Plan ab.";
   }
-  if (action === "approve") {
-    if (
-      beta.feedbackRevision !== beta.processedRevision ||
-      beta.phase === "triage"
-    ) {
-      return (
-        "Zu diesem Build ist Feedback offen. Sende zuerst „Ralph, Feedback fertig " +
-        build +
-        "“."
-      );
-    }
-    const followup = beta.pendingFollowup;
-    if (followup) {
-      return (
-        "Für diese Beta ist Folgeepic #" +
-        followup +
-        " vorgemerkt. Warte auf dessen Beta."
-      );
-    }
-    flow.approved = { issue: beta.issue, sha: beta.sha, build, signalId: id };
-    flow.beta = null;
-
-    return (
-      "Build " +
-      build +
-      " ist freigegeben. Ralph kann das nächste geplante Epic starten."
-    );
+  if (approval) {
+    // The full worker records the receipt after all messages in this batch,
+    // including any correction or withdrawal, have been processed.
+    return command.pendingSha
+      ? "Deine Freigabe liegt vor. Sobald die Prüfungen durch sind, mache ich weiter."
+      : null;
+  }
+  if (action === "feedback-hold") {
+    return "Ich habe deinen Punkt aufgenommen und warte.";
+  }
+  if (action === "feedback") {
+    return "Ich habe das für den aktuellen dev-Stand aufgenommen.";
   }
 
   return null;
+}
+
+function feedbackRound() {
+  return {
+    phase: "waiting",
+    feedback: [],
+    feedbackRevision: 0,
+    processedRevision: 0,
+    pendingFollowup: null,
+  };
 }
 
 export function checkTestAccess({ sha, build, testUrl, localTest }) {
@@ -301,10 +295,6 @@ export function newBeta({ issue, sha, build, testUrl, localTest }) {
     build: String(build),
     testUrl,
     ...(localTest != null ? { localTest } : {}),
-    phase: "waiting",
-    feedback: [],
-    feedbackRevision: 0,
-    processedRevision: 0,
-    pendingFollowup: null,
+    ...feedbackRound(),
   };
 }

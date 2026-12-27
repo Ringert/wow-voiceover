@@ -27,6 +27,20 @@ const positive = (n) => Number.isSafeInteger(n) && n > 0;
 
 class AppAccessError extends Error {}
 
+// Never propagate gh's process error, command arguments or response body.
+function appFailure(error, endpoint) {
+  if (error instanceof AppAccessError) {
+    return error;
+  }
+  const http = error.stderr?.match(/\(HTTP (\d{3})\)/);
+
+  return new Error(
+    "GitHub-App-Abfrage fehlgeschlagen" +
+      (endpoint ? ": " + endpoint.split("?")[0] : "") +
+      (http ? " (HTTP " + http[1] + ")" : "."),
+  );
+}
+
 export const epicBranch = (item) =>
   "feature/" +
   item.kind +
@@ -114,7 +128,10 @@ export function createEpicGitHub({
   workspace = workspaceApp,
 }) {
   const checkout = realpathSync(directory);
-  const automatic = config.policy?.merge === "ralph";
+  if (!config.policy) {
+    throw new Error("Epic-Profil im Setup vervollständigen.");
+  }
+  const automatic = config.policy.merge === "ralph";
   if (
     automatic !== (config.isolated === true) ||
     (trustedProvider && !automatic)
@@ -126,8 +143,7 @@ export function createEpicGitHub({
   const remote = automatic && !trustedProvider;
   const root = "repos/" + repo;
   const context = "ralph/epic-review";
-  const policyMarker =
-    config.policy && `<!-- ralph-policy:${policyId(config.policy)} -->`;
+  const policyMarker = `<!-- ralph-policy:${policyId(config.policy)} -->`;
 
   let integration;
   let appUser;
@@ -149,7 +165,7 @@ export function createEpicGitHub({
       binding.repo !== repo ||
       binding.checkout !== checkout ||
       !isDeepStrictEqual(binding.profile, epicProfile(config)) ||
-      !isDeepStrictEqual(binding.policy, config.policy ?? null)
+      !isDeepStrictEqual(binding.policy, config.policy)
     ) {
       throw new AppAccessError("Projekt-App und Übergabe erneut prüfen.");
     }
@@ -247,15 +263,7 @@ export function createEpicGitHub({
 
       return data.flat();
     } catch (error) {
-      if (error instanceof AppAccessError) {
-        throw error;
-      }
-      const http = error.stderr?.match(/\(HTTP (\d{3})\)/);
-      throw new Error(
-        "GitHub-App-Abfrage fehlgeschlagen: " +
-          endpoint.split("?")[0] +
-          (http ? " (HTTP " + http[1] + ")" : ""),
-      );
+      throw appFailure(error, endpoint);
     }
   }
 
@@ -268,11 +276,7 @@ export function createEpicGitHub({
       line.startsWith("<!-- ralph-policy:"),
     );
 
-    if (
-      (markers.length > 0 &&
-        (markers.length !== 1 || markers[0] !== policyMarker)) ||
-      (pr.merged !== true && policyMarker && !markers.length)
-    ) {
+    if (markers.length !== 1 || markers[0] !== policyMarker) {
       throw new Error("Ursprüngliches Profil des Epic-PRs prüfen.");
     }
     if (
@@ -420,14 +424,7 @@ export function createEpicGitHub({
       try {
         return (await appCommand(name, args)).stdout;
       } catch (error) {
-        if (error instanceof AppAccessError) {
-          throw error;
-        }
-        const http = error.stderr?.match(/\(HTTP (\d{3})\)/);
-        throw new Error(
-          "GitHub-App-Abfrage fehlgeschlagen" +
-            (http ? " (HTTP " + http[1] + ")" : "."),
-        );
+        throw appFailure(error);
       }
     },
     async recoveryEvidence(localBranch) {
@@ -524,7 +521,7 @@ export function createEpicGitHub({
 
         return {
           ...entry,
-          ...(config.policy?.feedback === "continue"
+          ...(config.policy.feedback === "continue"
             ? { correction: correctionSource(issue) }
             : {}),
           item: {
@@ -635,7 +632,7 @@ export function createEpicGitHub({
       const identity = await gh("users/" + config.owner);
       if (
         identity.id !== config.ownerId ||
-        (config.policy && repository.owner?.id !== config.ownerId)
+        repository.owner?.id !== config.ownerId
       ) {
         throw new Error(
           "Die GitHub-Identität für das Inhaberreview stimmt nicht.",
@@ -688,53 +685,51 @@ export function createEpicGitHub({
           "dev braucht PR-Schutz ohne Bypass, ohne Admin-Ausnahmen und ohne Force-Pushes.",
         );
       }
-      if (config.policy) {
-        const { checks, protection } = await checkBranchPolicy(
-          gh,
-          root,
-          config,
-          protectedBranch,
+      const { checks, protection } = await checkBranchPolicy(
+        gh,
+        root,
+        config,
+        protectedBranch,
+      );
+
+      if (access) {
+        checkGitAccess({ checkout, repo, config, dev: dev.commit.sha });
+      }
+      if (automatic) {
+        const bot = await gh(`users/${encodeURIComponent(config.appLogin)}`);
+        const reviewer = await gh(
+          `users/${encodeURIComponent(config.reviewer.login)}`,
         );
 
-        if (access) {
-          checkGitAccess({ checkout, repo, config, dev: dev.commit.sha });
-        }
-        if (automatic) {
-          const bot = await gh(`users/${encodeURIComponent(config.appLogin)}`);
-          const reviewer = await gh(
-            `users/${encodeURIComponent(config.reviewer.login)}`,
+        const method = repository.allow_squash_merge
+          ? "squash"
+          : repository.allow_merge_commit &&
+              !protectedBranch.required_linear_history?.enabled
+            ? "merge"
+            : null;
+
+        if (
+          !method ||
+          bot.type !== "Bot" ||
+          !positive(bot.id) ||
+          bot.login?.toLowerCase() !== config.appLogin ||
+          reviewer.type !== "Bot" ||
+          reviewer.id === bot.id ||
+          reviewer.id !== config.reviewer.id ||
+          reviewer.login?.toLowerCase() !== config.reviewer.login
+        ) {
+          throw new Error(
+            "Regulären Squash-/Merge-Weg und getrennte Identitäten für Controller und Review prüfen.",
           );
-
-          const method = repository.allow_squash_merge
-            ? "squash"
-            : repository.allow_merge_commit &&
-                !protectedBranch.required_linear_history?.enabled
-              ? "merge"
-              : null;
-
-          if (
-            !method ||
-            bot.type !== "Bot" ||
-            !positive(bot.id) ||
-            bot.login?.toLowerCase() !== config.appLogin ||
-            reviewer.type !== "Bot" ||
-            reviewer.id === bot.id ||
-            reviewer.id !== config.reviewer.id ||
-            reviewer.login?.toLowerCase() !== config.reviewer.login
-          ) {
-            throw new Error(
-              "Regulären Squash-/Merge-Weg und getrennte Identitäten für Controller und Review prüfen.",
-            );
-          }
-          appUser = bot.id;
-          integration = {
-            dev: dev.commit.sha,
-            checks,
-            protection,
-            policy: config.policy,
-            method,
-          };
         }
+        appUser = bot.id;
+        integration = {
+          dev: dev.commit.sha,
+          checks,
+          protection,
+          policy: config.policy,
+          method,
+        };
       }
       validateRepo = true;
 
@@ -798,8 +793,7 @@ export function createEpicGitHub({
             item.number +
             "\n\n<!-- ralph-epic:" +
             item.number +
-            " -->" +
-            (policyMarker ? `\n${policyMarker}` : ""),
+            ` -->\n${policyMarker}`,
         ]);
       }
 
@@ -1049,10 +1043,7 @@ export function createEpicGitHub({
           ? "Ralph wartet auf Review und Prüfungen"
           : reviewDescription(pr.number, config.policy);
 
-      if (
-        current?.state === state &&
-        (!config.policy || current.description === description)
-      ) {
+      if (current?.state === state && current.description === description) {
         return;
       }
       if (remote) {
@@ -1104,7 +1095,7 @@ export function createEpicGitHub({
     },
     async findFix(number, sha) {
       if (
-        config.policy?.feedback !== "continue" ||
+        config.policy.feedback !== "continue" ||
         !positive(number) ||
         !oid(sha)
       ) {
@@ -1118,7 +1109,7 @@ export function createEpicGitHub({
       const { sha, build, evidence, acceptance } = result;
       const pull = completion.pulls[0];
       if (
-        config.policy?.feedback !== "continue" ||
+        config.policy.feedback !== "continue" ||
         !oid(sha) ||
         completion.sha !== sha ||
         acceptance?.sha !== sha ||

@@ -15,6 +15,8 @@ sources:
     resource: ../../tools/signal-bridge/src/runtime.mjs
   - id: message-store
     resource: ../../tools/signal-bridge/src/store.mjs
+  - id: epic-feedback
+    resource: ../../tools/ralph/signal-lifecycle.mjs
   - id: tool-contract
     resource: ../../tools/signal-bridge/src/mcp.mjs
   - id: screenshots
@@ -34,7 +36,7 @@ sources:
     title: OpenCode 2.6.7 Goal-Schema und Ereignisvertrag
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-27T16:59:01Z"
 ---
 
 # Optionale Signal-Anbindung
@@ -141,6 +143,8 @@ Der ursprüngliche Hauptchat formuliert Rückfragen mit einer konkreten Frage, e
 ### Antwort über Signal oder im Chat
 
 **Initiative Nachrichten:** Authentifizierte Gruppennachrichten des registrierten Nutzers werden im privaten Eingangsjournal gespeichert, auch wenn keine Frage offen oder kein aktives Goal vorhanden ist. Konto, Projektgruppe und erlaubte Absender-ACI bleiben verpflichtend. Eigene Sendeechos, doppelte Zustellungen und fremde Absender werden nicht als neue Aufträge übernommen. Die Bridge kann während eines Dienstausfalls nicht aktiv empfangen; sie importiert keinen beliebigen alten Signalverlauf.
+
+**Ralph im Epic-Modus:** Bei [manueller Testfreigabe](../project/epic-loop.md#feedback-und-freigabe-über-signal) hält die Bridge den Bezug zur laufenden Lieferung beim Eingang fest. OpenCode ordnet die neuen Worte des Nutzers ohne Werkzeuge ein. Ralph prüft den Merge und die Zuordnung zur Revision, speichert die Entscheidung im privaten Journal und quittiert den Vorgang bei der Bridge. Sachfragen und ausdrücklich andere Versionen gehen in den normalen Chat. Eine Nachricht wird nur auf einem der beiden Wege verarbeitet. Eine offene Signal-Frage behält ihre eigene Zuordnung.
 
 Zitate auf offene Fragen oder ihre Erinnerungen, eine einzelne offene Frage und eindeutige Chatbindungen werden automatisch zugeordnet. Mehrdeutige Nachrichten bleiben gespeichert und über `routing` zugänglich. Der Chat liest Vorgänge mit `wait` beziehungsweise findet sie über `inbox` und prüft ihren Auftrag. `delivery.state: not_required` bedeutet bei `kind: incoming`, dass keine ursprüngliche Frage versandt werden musste. Erst nach der Verarbeitung folgt `continued`.
 

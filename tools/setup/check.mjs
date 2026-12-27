@@ -20,7 +20,7 @@ npm run setup:check -- dev <Entwurfs-SHA> <app> [weitere Apps]
 npm run setup:check -- ready <Produkt-Epic-Nummer> <Entwurfs-SHA> <app> [weitere Apps]
 Ohne geplante Oberfläche: bei dev und ready statt SHA und Apps --no-ui angeben.
 dev und ready führen die lokalen Projektbefehle auf dem integrierten dev-Stand aus.
-ready bereitet den ersten Aufruf von npm run ralph:run vor. Ralph bleibt aus.`;
+ready bereitet den ersten Aufruf von npm run ralph vor. Ralph bleibt aus.`;
 
 function checkSelection() {
   requireValue(
@@ -170,7 +170,6 @@ async function prepareStart(info, deps, journal, waiting, expected, sha) {
     flow.policy = deps.epic.config.policy;
     flow.profile = deps.profile;
     flow.setupReady = {
-      start: "terminal",
       signalRoute: route,
       sha,
       profile: deps.profile,
@@ -180,7 +179,7 @@ async function prepareStart(info, deps, journal, waiting, expected, sha) {
     };
   });
 
-  return { nextEpic: item.number, start: "npm run ralph:run" };
+  return { nextEpic: item.number, start: "npm run ralph" };
 }
 
 export async function checkSetup([stage, ...args]) {
@@ -226,9 +225,6 @@ export async function checkSetup([stage, ...args]) {
         const flow = waitingForSetup(info, fresh);
         flow.setupPending = true;
         delete flow.setupReady;
-        delete flow.setupReadyAt;
-        delete flow.setupTerminal;
-        delete flow.statusReply;
 
         return fresh;
       });

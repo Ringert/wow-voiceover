@@ -451,7 +451,6 @@ async function maintainSignal(journal, run, sessions, now, restartSession) {
     // Signal setup backoff must not delay detection of a deleted chat.
     if (
       (state === "unavailable" || state === "unpaired") &&
-      (!run.checkoutMove || run.checkoutMove.recovery) &&
       restartSession &&
       (await api.sessionMissing?.(session))
     ) {
@@ -499,7 +498,7 @@ async function maintainSignal(journal, run, sessions, now, restartSession) {
     const text = newAttempt
       ? "Die Signal-Anbindung für diesen Projektlauf ist ausdrücklich beauftragt. Lade im ursprünglichen Orchestratorchat den Skill signal-communication und binde diese Sitzung an die bestehende Projektgruppe des zugehörigen Quellcheckouts. Prüfe die Bindung vor einer Meldung. " +
         (run.epicLifecycle
-          ? "Nur die Verbindung einrichten. Der Controller sendet die Terminalmeldung und verarbeitet Ralph-Befehle selbst. Starte keine Arbeit, lege keine Tickets an und gib den Turn nach der Bindung frei."
+          ? "Nur die Verbindung einrichten. Der Controller sendet die Terminalmeldung und ordnet frei formuliertes Testfeedback und Freigaben selbst zu. Starte keine Arbeit, lege keine Tickets an und gib den Turn nach der Bindung frei."
           : "Verwende für die Startmeldung den stabilen messageKey ralph-start. Bearbeite Statusfragen aus der Gruppe mit dem aktuellen Ralph-Status, Feedback als referenziertes Epic oder Bug. Die Entwicklung steuert der Runner.")
       : run.signalSetupText;
 
@@ -934,11 +933,7 @@ export async function tick(journal, deps) {
     let run = journal.read();
     const now = deps.now ?? Date.now;
     const flow = run.epicLifecycle;
-    if (
-      !run.control &&
-      (flow?.setupPending ||
-        (flow?.setupReady?.start === "terminal" && !flow.started))
-    ) {
+    if (!run.control && flow && (flow.setupPending || !flow.started)) {
       return { changed: false };
     }
     if (flow && run.mode === "running" && !run.control) {
@@ -976,6 +971,11 @@ export async function tick(journal, deps) {
     await pollNotice(journal, run, deps, now);
     if (deps.signalOnly) {
       return { changed: false, advance: signalAdvance };
+    }
+    // Re-read the inbox before acting on a release: another point or a
+    // withdrawal may have arrived while OpenCode was interpreting the text.
+    if (signalAdvance && run.epicLifecycle?.beta) {
+      return { changed: true };
     }
     if (now() < run.retryAt && !run.control) {
       return { changed: false, retryAt: run.retryAt };

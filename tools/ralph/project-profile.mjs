@@ -26,7 +26,7 @@ export function locate(cwd, env = process.env) {
   if (repo.split("/").some((part) => part === "." || part === "..")) {
     throw new Error("Invalid GitHub repository path.");
   }
-  const previous = join(homedir(), ".local", "state", "ralph");
+  const homeBase = join(homedir(), ".local", "state", "ralph");
   const base =
     env.RALPH_STATE_DIR ||
     join(env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "ralph");
@@ -64,9 +64,9 @@ export function locate(cwd, env = process.env) {
       "--",
       relative(checkout, join(directory, "journal.sqlite")),
     );
-    if (existsSync(join(previous, repo, "journal.sqlite"))) {
+    if (existsSync(join(homeBase, repo, "journal.sqlite"))) {
       throw new Error(
-        "Bestehendes Ralph-Journal im Container-Home gefunden. Nicht neu starten; zuerst den alten Lauf migrieren.",
+        "Ralph-Journal im Container-Home gefunden. Kläre vor dem Start, welches Journal zu diesem Projekt gehört.",
       );
     }
   }
@@ -81,6 +81,11 @@ export function readConfig(directory) {
     throw new Error("config.json must contain an object.");
   }
 
+  if (value.epicFlow !== undefined) {
+    throw new Error(
+      "Die App-Zuordnung gehört in das erzeugte app-profile.json. Prüfe das Projekt mit npm run setup.",
+    );
+  }
   const generated = join(directory, "app-profile.json");
   if (existsSync(generated)) {
     const app = epicProfile(JSON.parse(readFileSync(generated, "utf8")));
@@ -90,7 +95,7 @@ export function readConfig(directory) {
         "App-Profil fehlt oder ist ungültig. Ralph-Setup erneut ausführen.",
       );
     }
-    value.epicFlow = { ...value.epicFlow, ...app };
+    value.epicFlow = app;
   }
   // Hash and use the same order at setup, start and each subsequent tick.
   // Keep the file and all order-sensitive fields (such as argv) untouched.

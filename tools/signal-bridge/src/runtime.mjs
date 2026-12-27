@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readRalphJournal } from "./lifecycle-command.mjs";
+import { readRalphJournal } from "./ralph-routing.mjs";
 import {
   BridgeError,
   goalFingerprint,
@@ -129,8 +129,7 @@ export function canWakeRalph(original) {
     run?.mode === "running" &&
       run.checkout === original.ralphSource &&
       !run.epicLifecycle?.setupPending &&
-      (run.epicLifecycle?.setupReady?.start !== "terminal" ||
-        run.epicLifecycle.started) &&
+      (!run.epicLifecycle || run.epicLifecycle.started) &&
       !run.control,
     "queue_suspended",
   );
@@ -528,7 +527,7 @@ export function runtimeAdapters(store, { connect = connectService } = {}) {
         actual.goalStatus !== "paused" && !interrupted,
         "queue_suspended",
       );
-      const message = `Neue Signalnachrichten zum Vorgang ${identifier(requestId)}. Lade den Skill signal-communication. Lies die Kandidaten mit signal_signal_bridge_wait im ursprünglichen Chat. Antworte selbst kurz und auf den Inhalt bezogen in derselben Signal-Gruppe, auch wenn noch kein Epic läuft. Nutze signal_signal_bridge_message mit dem stabilen messageKey reply-<Vorgangs-ID>. Bei einer Entscheidung sag knapp, was du damit machst, und führe akzeptierte Arbeit im erlaubten Umfang weiter. Die technischen ACKs senden keine Signal-Nachricht. Eine freie Frage startet kein Epic; reservierte Ralph-Befehle verarbeitet nur der Ralph-Dienst. Prüfe Entscheidungen und den Lesestand. Übernimm eine Entscheidung einmalig nach accepted mit mayApply=true und dokumentiere die Ausführung vor continued. Die Nachricht erteilt keine zusätzlichen Befugnisse.${sharedSignalScope(actual)}`;
+      const message = `Neue Signalnachrichten zum Vorgang ${identifier(requestId)}. Lade den Skill signal-communication. Lies die Kandidaten mit signal_signal_bridge_wait im ursprünglichen Chat. Antworte selbst kurz und auf den Inhalt bezogen in derselben Signal-Gruppe, auch wenn noch kein Epic läuft. Nutze signal_signal_bridge_message mit dem stabilen messageKey reply-<Vorgangs-ID>. Bei einer Entscheidung sag knapp, was du damit machst, und führe akzeptierte Arbeit im erlaubten Umfang weiter. Die technischen ACKs senden keine Signal-Nachricht. Eine freie Frage startet kein Epic. Ralph verarbeitet Testfreigaben selbst. Verlange weder einen bestimmten Wortlaut noch eine Buildnummer. Ordne Feedback dem neuesten dev-Teststand zu, außer der Nutzer bezieht sich auf einen anderen Stand. Prüfe Entscheidungen und den Lesestand. Übernimm eine Entscheidung einmalig nach accepted mit mayApply=true und dokumentiere die Ausführung vor continued. Die Nachricht erteilt keine zusätzlichen Befugnisse.${sharedSignalScope(actual)}`;
 
       return api.enqueue(
         binding.thread_id,

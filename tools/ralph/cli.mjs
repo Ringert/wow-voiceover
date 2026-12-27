@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -14,115 +13,15 @@ import { git, locate, readConfig } from "./project-profile.mjs";
 import { recordDiagnosis } from "./epic-diagnosis.mjs";
 import { createEpicGitHub, epicBranch } from "./epic-github.mjs";
 import { branchPolicy, recoverRemote } from "./remote-recovery.mjs";
-import { Journal, control, lock, receive, view } from "./state.mjs";
+import { Journal, control, receive, view } from "./state.mjs";
 import { runForeground, supervise } from "./foreground.mjs";
-import {
-  findSignalRecovery,
-  recoverMissingWorktree,
-  stageRalphRestart,
-} from "./restart-recovery.mjs";
+import { findSignalRecovery, stageRalphRestart } from "./restart-recovery.mjs";
 
 export { locate, readConfig, supervise };
 
 const filename = fileURLToPath(import.meta.url);
 const usage =
-  "ralph run | arm <GitHub URL> --signal [--setup] | start <GitHub URL> [--goal <product goal>] [--signal] | status | pause | resume | stop | epic-check | epic-feedback-input <number> --session <id> --operation <key> | adopt-checkout | abort-checkout-move | claim | wait | progress | report";
-
-// Recover old Epic branches without changing the open checkout midway.
-function syncRecoveredEpic(
-  cwd,
-  branch,
-  candidate,
-  integrationBranch,
-  missingLegacyPath,
-) {
-  const branchRef = "refs/heads/" + branch;
-  const integrationRef = "refs/remotes/origin/" + integrationBranch;
-  const listed = git(cwd, "worktree", "list", "--porcelain").split("\n\n");
-  if (
-    listed.some((entry) => {
-      const lines = entry.split("\n");
-      if (!lines.includes("branch " + branchRef)) {
-        return false;
-      }
-
-      return (
-        !missingLegacyPath ||
-        existsSync(missingLegacyPath) ||
-        !lines.includes("worktree " + missingLegacyPath)
-      );
-    })
-  ) {
-    throw new Error(
-      "Wiederanlauf: Epic-Branch ist bereits in einem anderen Git-Ordner registriert.",
-    );
-  }
-  git(
-    cwd,
-    "fetch",
-    "--no-tags",
-    "origin",
-    "refs/heads/" + integrationBranch + ":" + integrationRef,
-  );
-  git(
-    cwd,
-    "diff",
-    "--quiet",
-    "HEAD",
-    integrationRef,
-    "--",
-    "tools/ralph",
-    "tools/story-link",
-  );
-  const epicHead = git(cwd, "rev-parse", candidate);
-  const integrationHead = git(cwd, "rev-parse", integrationRef);
-  let tree;
-  try {
-    tree = git(cwd, "merge-tree", "--write-tree", epicHead, integrationHead);
-  } catch {
-    throw new Error(
-      "Wiederanlauf: Der Epic-Branch und dev haben einen Git-Mergekonflikt. Kein Branch oder lokaler Diff wurde überschrieben.",
-    );
-  }
-  if (!/^[0-9a-f]{40}$/.test(tree)) {
-    throw new Error(
-      "Wiederanlauf: Git lieferte keinen eindeutigen Merge-Stand.",
-    );
-  }
-  git(
-    cwd,
-    "diff",
-    "--quiet",
-    tree,
-    integrationRef,
-    "--",
-    "tools/ralph",
-    "tools/story-link",
-  );
-  const commit = git(
-    cwd,
-    "-c",
-    "user.name=Ralph",
-    "-c",
-    "user.email=ralph@users.noreply.github.com",
-    "commit-tree",
-    tree,
-    "-p",
-    epicHead,
-    "-p",
-    integrationHead,
-    "-m",
-    "Merge " + integrationBranch + " into " + branch + " for Ralph recovery",
-  );
-
-  git(
-    cwd,
-    "update-ref",
-    branchRef,
-    commit,
-    candidate === branchRef ? epicHead : "0".repeat(40),
-  );
-}
+  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --signal --setup | start <GitHub URL> [--goal <product goal>] [--signal] | epic-check | epic-feedback-input <number> --session <id> --operation <key> | claim | wait | progress | report";
 
 // Check the same baseline at handoff and again when the owner starts Ralph.
 // A pre-existing feature branch would resume different work in the checkout.
@@ -351,36 +250,12 @@ export function prepareEpicCheckout(
     if (error.status !== 1) {
       throw error;
     }
-    if (recovering) {
-      syncRecoveredEpic(
-        cwd,
-        branch,
-        base ?? "refs/heads/" + branch,
-        integrationBranch,
-        run.active.recoverySource ?? run.checkoutMove?.worktree,
-      );
-      base = undefined;
-    } else {
-      throw new Error(
-        "Ralph-Arbeitsordner: " +
-          branch +
-          " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Aktualisiere den Epic-Branch zuerst.",
-        { cause: error },
-      );
-    }
-  }
-  // A deleted legacy worktree can leave its branch registered. Reusing the
-  // same ref is safe only when that exact retired path is the sole other holder.
-  const source = run.active.recoverySource;
-  let missingHolder = false;
-  if (!base && source && !existsSync(source)) {
-    const holders = git(cwd, "worktree", "list", "--porcelain", "-z")
-      .split("\0\0")
-      .map((x) => x.split("\0"))
-      .filter((x) => x.includes("branch refs/heads/" + branch));
-
-    missingHolder =
-      holders.length === 1 && holders[0][0] === "worktree " + source;
+    throw new Error(
+      "Ralph-Arbeitsordner: " +
+        branch +
+        " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Aktualisiere den Epic-Branch zuerst.",
+      { cause: error },
+    );
   }
   // Git carries nonconflicting local work or refuses without discarding it.
   git(
@@ -388,179 +263,8 @@ export function prepareEpicCheckout(
     "switch",
     "--no-guess",
     "--no-overwrite-ignore",
-    ...(missingHolder ? ["--ignore-other-worktrees"] : []),
     ...(base ? ["--no-track", "-c", branch, base] : [branch]),
   );
-}
-
-// Deliberate, owner-run transition only. Leave the old checkout and chat
-// untouched, keep all Beta/receipt history, and let Signal bind the new session.
-export async function moveCheckout(
-  info,
-  journal,
-  { adapter, env, rollback = false },
-) {
-  const endSupervisor = lock(journal.directory, "supervisor");
-  if (!endSupervisor) {
-    throw new Error("Beende Ralph zuerst mit Strg+C.");
-  }
-  let endWorker;
-  let db;
-  try {
-    endWorker = lock(journal.directory, "worker");
-    if (!endWorker) {
-      throw new Error("Warte, bis der letzte Ralph-Schritt beendet ist.");
-    }
-    const run = journal.read();
-    const flow = run.epicLifecycle;
-    const standardPath = join(info.checkout, ".local", "ralph", info.repo);
-    if (
-      !flow ||
-      info.directory !== standardPath ||
-      run.checkout !== info.checkout ||
-      run.mode !== "running" ||
-      run.control ||
-      run.active ||
-      flow.beta?.phase === "triage" ||
-      flow.beta?.pendingFollowup ||
-      journal.queuedNoticeKeys().length
-    ) {
-      throw new Error(
-        "Wechsel erst nach dem laufenden Epic und nach Zustellung aller Signal-Meldungen. Eine wartende Beta bleibt erhalten.",
-      );
-    }
-    const source = rollback ? run.checkoutMove : run;
-    if (
-      (rollback ? run.worktree !== info.checkout : run.checkoutMove) ||
-      source?.worktree !== info.worktree ||
-      !source.sessionID ||
-      !run.signal
-    ) {
-      throw new Error("Kein passender alter Ralph-Lauf für diesen Wechsel.");
-    }
-    if (!rollback) {
-      ensureWorkspace(run);
-      if (
-        git(
-          info.checkout,
-          "status",
-          "--porcelain",
-          "--untracked-files=normal",
-        ) ||
-        git(info.worktree, "status", "--porcelain", "--untracked-files=normal")
-      ) {
-        throw new Error(
-          "Sichere lokale Änderungen in beiden Ordnern; Ralph ändert sie nicht.",
-        );
-      }
-      const api = await adapter();
-      if (
-        (
-          await api.inspect({
-            directory: source.worktree,
-            sessionID: source.sessionID,
-          })
-        ).state !== "idle"
-      ) {
-        throw new Error(
-          "Die bisherige OpenCode-Sitzung arbeitet noch oder ist pausiert.",
-        );
-      }
-    }
-    const bridgePath =
-      env.SIGNAL_BRIDGE_STATE_DIR ??
-      join(
-        env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"),
-        "codex-signal-bridge",
-      );
-
-    const database = join(bridgePath, "bridge.sqlite");
-    if (!existsSync(database)) {
-      throw new Error("Signal-Journal nicht gefunden.");
-    }
-    // Serialize the short journal handoff against incoming routing and the new bind.
-    db = new DatabaseSync(database, { timeout: 500 });
-    db.exec("BEGIN IMMEDIATE");
-    const old = db
-      .prepare(
-        "SELECT b.id,b.project_id FROM bindings b JOIN ralph_bindings rb ON rb.binding_id=b.id WHERE b.active=1 AND b.thread_id=? AND b.cwd=?",
-      )
-      .all(source.sessionID, source.worktree);
-
-    if (old.length !== 1) {
-      throw new Error(
-        "Die alte Signal-Route ist nicht eindeutig aktiv. Nichts wurde geändert.",
-      );
-    }
-    const draft = old[0];
-    const other = db
-      .prepare(
-        "SELECT 1 FROM bindings b JOIN ralph_bindings rb ON rb.binding_id=b.id WHERE b.active=1 AND b.project_id=? AND b.id<>?",
-      )
-      .get(draft.project_id, draft.id);
-
-    if (other) {
-      throw new Error(
-        "Es gibt bereits eine weitere Ralph-Route. Nichts wurde geändert.",
-      );
-    }
-    if (
-      !rollback &&
-      db
-        .prepare(
-          `SELECT 1 WHERE EXISTS(SELECT 1 FROM requests WHERE binding_id=? AND state IN ('open','answered','received'))
-       OR EXISTS(SELECT 1 FROM outbox WHERE binding_id=? AND state IN ('pending','sending','uncertain'))`,
-        )
-        .get(draft.id, draft.id)
-    ) {
-      throw new Error(
-        "Die alte Signal-Sitzung hat noch eine offene Frage oder Zustellung.",
-      );
-    }
-    journal.edit((fresh) => {
-      if (rollback) {
-        const previous = fresh.checkoutMove;
-        for (const [key, value] of Object.entries(previous.fields)) {
-          fresh[key] = value;
-        }
-        fresh.worktree = previous.worktree;
-        fresh.sessionID = previous.sessionID;
-        delete fresh.checkoutMove;
-
-        return;
-      }
-      const reset = {
-        sessionKey: randomUUID(),
-        signalSetupKey: randomUUID(),
-        signalSetupText: null,
-        signalSetupQueued: false,
-        signalSetupAttempts: 0,
-        signalSetupRetryAt: 0,
-        signalSetupError: null,
-        signalReady: false,
-        signalConnection: null,
-        signalBinding: null,
-        workspaceReady: false,
-        error: null,
-        retryAt: 0,
-        failures: 0,
-      };
-
-      fresh.checkoutMove = {
-        bindingId: draft.id,
-        worktree: source.worktree,
-        sessionID: source.sessionID,
-        fields: Object.fromEntries(
-          Object.keys(reset).map((key) => [key, fresh[key] ?? null]),
-        ),
-      };
-      Object.assign(fresh, reset, { worktree: info.checkout, sessionID: null });
-    });
-  } finally {
-    db?.close();
-    endWorker?.();
-    endSupervisor();
-  }
 }
 
 async function integrations(info, config, { githubOnly = false } = {}) {
@@ -568,6 +272,9 @@ async function integrations(info, config, { githubOnly = false } = {}) {
   const epic = epicProfile(config.epicFlow);
   if (epic) {
     epic.policy = epicPolicy(info.repo, config.epicPolicy);
+    if (!epic.policy) {
+      throw new Error("Merge und Testweg zuerst mit npm run setup einrichten.");
+    }
   }
   if (epic && !githubOnly && config.signal !== true) {
     throw new Error("Im Epic-Profil signal auf true setzen.");
@@ -686,7 +393,9 @@ async function checkFirstStart(info, journal, run, adapters) {
     throw new Error(changed);
   }
   checkPolicy(flow, deps.epic.config.policy, deps.profile);
-  await deps.epic.github.preflight({ access: true });
+  if (!(await deps.epic.github.preflight({ access: true }))) {
+    throw new Error(changed);
+  }
   const item = await deps.github.select({
     completed: journal.completed(),
     epicOnly: true,
@@ -739,7 +448,7 @@ function feedbackRound(run, { session, operation }) {
 }
 
 function readFeedbackPoint(info, target, values) {
-  // The regular Journal constructor can initialize or migrate the database.
+  // Read only the assigned feedback while the controller owns the journal.
   const db = new DatabaseSync(join(info.directory, "journal.sqlite"), {
     readOnly: true,
     timeout: 5000,
@@ -805,6 +514,7 @@ export async function main(
   });
 
   const [command, target] = positionals;
+  const launch = argv.length === 0;
   if (values.help) {
     output(usage);
 
@@ -812,29 +522,27 @@ export async function main(
   }
   const needsTarget = ["start", "arm", "epic-feedback-input"].includes(command);
   if (
-    (values.setup && command !== "arm") ||
-    positionals.length !== (needsTarget ? 2 : 1) ||
-    ![
-      "start",
-      "arm",
-      "epic-check",
-      "epic-feedback-input",
-      "epic-feedback-report",
-      "epic-diagnosis-report",
-      "adopt-checkout",
-      "abort-checkout-move",
-      "status",
-      "pause",
-      "resume",
-      "stop",
-      "run",
-      "tick",
-      "signal-tick",
-      "claim",
-      "report",
-      "progress",
-      "wait",
-    ].includes(command)
+    !launch &&
+    (Boolean(values.setup) !== (command === "arm") ||
+      positionals.length !== (needsTarget ? 2 : 1) ||
+      ![
+        "start",
+        "arm",
+        "epic-check",
+        "epic-feedback-input",
+        "epic-feedback-report",
+        "epic-diagnosis-report",
+        "status",
+        "pause",
+        "resume",
+        "stop",
+        "tick",
+        "signal-tick",
+        "claim",
+        "report",
+        "progress",
+        "wait",
+      ].includes(command))
   ) {
     throw new Error(usage);
   }
@@ -859,14 +567,14 @@ export async function main(
   }
   const missingJournal = !existsSync(join(info.directory, "journal.sqlite"));
   let recovery;
-  if (command === "run" && missingJournal) {
+  if (launch && missingJournal) {
     const config = readConfig(info.directory);
     if (
       !config.epicFlow ||
       info.directory !== join(info.checkout, ".local", "ralph", info.repo)
     ) {
       throw new Error(
-        "Ralphs Projektprofil fehlt. Stelle die Einrichtung wieder her; es wurde nichts gestartet.",
+        "Ralphs Projektprofil fehlt. Führe zuerst npm run setup aus.",
       );
     }
     const deps = await adapters({ ...info, worktree: info.checkout }, config);
@@ -882,14 +590,15 @@ export async function main(
     );
 
     const checkoutMove = await findSignalRecovery(info, env);
-    if (active && deps.epic.config?.policy && !checkoutMove) {
+    if (active && !checkoutMove) {
       throw new Error(
         "Vorhandene Epic-Arbeit ohne frühere Signal-Bindung. Wiederanlauf in npm run setup prüfen.",
       );
     }
-    if (active && checkoutMove?.worktree !== info.checkout) {
-      const continuation = active.nextRecovered ?? active;
-      continuation.recoverySource = checkoutMove?.worktree ?? null;
+    if (checkoutMove && checkoutMove.worktree !== info.checkout) {
+      throw new Error(
+        "Die Signal-Bindung gehört zu einem anderen Arbeitsordner. In npm run setup prüfen.",
+      );
     }
     recovery = {
       active,
@@ -911,7 +620,7 @@ export async function main(
       return;
     }
     throw new Error(
-      "Ralph ist für dieses Projekt noch nicht eingerichtet. Führe zuerst arm aus.",
+      "Ralph ist für dieses Projekt noch nicht eingerichtet. Führe zuerst npm run setup aus.",
     );
   }
   if (["start", "arm"].includes(command)) {
@@ -925,13 +634,9 @@ export async function main(
       if (!deps.epic || !values.signal) {
         throw new Error("Arm benötigt Epic-Profil und --signal.");
       }
-      if (!values.setup && deps.epic.config?.policy) {
-        throw new Error("Das gewählte Profil über npm run setup vorbereiten.");
-      }
       if (
-        values.setup &&
-        (info.repo === "ringert/codex-projektvorlage" ||
-          info.directory !== join(info.checkout, ".local", "ralph", info.repo))
+        info.repo === "ringert/codex-projektvorlage" ||
+        info.directory !== join(info.checkout, ".local", "ralph", info.repo)
       ) {
         throw new Error(
           "Setup nur im Zielprojekt mit dem privaten Projektprofil ausführen.",
@@ -940,7 +645,7 @@ export async function main(
       await deps.epic.github.preflight();
     } else if (deps.epic) {
       throw new Error(
-        "Epic-Modus mit npm run setup vorbereiten und mit npm run ralph:run starten.",
+        "Epic-Modus mit npm run setup vorbereiten und mit npm run ralph starten.",
       );
     }
     const resolved = await deps.github.resolveTarget(target);
@@ -959,16 +664,11 @@ export async function main(
     if (["start", "arm"].includes(command)) {
       journal.initialize({
         ...info,
-        worktree:
-          command === "arm" &&
-          info.directory === join(info.checkout, ".local", "ralph", info.repo)
-            ? info.checkout
-            : info.worktree,
+        worktree: command === "arm" ? info.checkout : info.worktree,
         target,
         goal: values.goal?.trim(),
         signal: values.signal,
         armedAt: command === "arm" ? Date.now() : null,
-        setup: values.setup,
       });
 
       const configured = readConfig(info.directory).signal === true;
@@ -976,7 +676,7 @@ export async function main(
         if (values.setup) {
           const flow = fresh.epicLifecycle;
           if (
-            !flow ||
+            !flow?.setupPending ||
             flow.started ||
             flow.setupReady ||
             flow.beta ||
@@ -992,21 +692,6 @@ export async function main(
               "Vorhandenen Ralph-Lauf prüfen. Kein neues Setup darüber starten.",
             );
           }
-          // An idle arm without --setup can still be secured before first use.
-          flow.setupPending = true;
-        }
-        if (command === "arm" && !fresh.epicLifecycle) {
-          if (fresh.active || fresh.lastDelivery) {
-            throw new Error(
-              "Bestehenden Ralph-Lauf vor Umstellung sicher beenden.",
-            );
-          }
-          fresh.epicLifecycle = {
-            armedAt: Date.now(),
-            started: false,
-            signalCursor: 0,
-            beta: null,
-          };
         }
         if (values.goal && fresh.goal !== values.goal.trim()) {
           if (
@@ -1025,26 +710,7 @@ export async function main(
         fresh.signalRequested = Boolean(fresh.signalRequested || values.signal);
         fresh.signal = fresh.signalRequested || configured;
       });
-    } else if (
-      command === "adopt-checkout" ||
-      command === "abort-checkout-move"
-    ) {
-      const adapter = async () =>
-        (await adapters(info, readConfig(info.directory))).sessions();
-
-      await moveCheckout(info, journal, {
-        adapter,
-        env,
-        rollback: command === "abort-checkout-move",
-      });
-      output(
-        command === "adopt-checkout"
-          ? "Wechsel vorbereitet. Starte npm run ralph:run; den bisherigen Ordner nicht entfernen."
-          : "Wechsel abgebrochen. Die alte Ralph-Sitzung bleibt zuständig.",
-      );
-
-      return;
-    } else if (command === "run") {
+    } else if (launch) {
       if (recovery) {
         journal.initialize({
           ...info,
@@ -1052,7 +718,6 @@ export async function main(
           signal: true,
           target: "https://github.com/" + info.repo,
           armedAt: Date.now(),
-          setup: !recovery.active,
           policy: recovery.active ? recovery.policy : undefined,
           recovery,
         });
@@ -1072,9 +737,6 @@ export async function main(
         beforeStart: (run) => checkFirstStart(info, journal, run, adapters),
       });
     } else if (command === "tick" || command === "signal-tick") {
-      if (command === "tick") {
-        recoverMissingWorktree(info, journal, env);
-      }
       const run = journal.read();
       const config = readConfig(info.directory);
       const enabled = Boolean(run.signalRequested || config.signal === true);
