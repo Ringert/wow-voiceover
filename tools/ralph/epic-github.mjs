@@ -401,6 +401,15 @@ export function createEpicGitHub({
       if (config.branch !== "dev" || config.policy.repo !== repo) {
         throw new Error("Projekt-App und dev-Profil im Setup prüfen.");
       }
+      const repository = await gh(root);
+      if (
+        !["main", "dev"].includes(repository.default_branch) ||
+        repository.private !== true
+      ) {
+        throw new Error(
+          "Epic-Modus erwartet ein privates Repo mit main oder dev als Standardbranch.",
+        );
+      }
       const dev = await gh(root + "/branches/dev");
       if (!oid(dev.commit?.sha)) {
         throw new Error("Der Integrationszweig dev fehlt.");
@@ -409,7 +418,6 @@ export function createEpicGitHub({
         checkGitAccess({ checkout, repo, dev: dev.commit.sha });
       }
       if (automatic) {
-        const repository = await gh(root);
         const method = repository.allow_squash_merge
           ? "squash"
           : repository.allow_rebase_merge

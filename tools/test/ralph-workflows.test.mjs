@@ -94,6 +94,11 @@ function fixture(t, merge = "ralph") {
   const config = { ...app, policy };
   const checkout = temporary(t);
   const remote = {
+    repository: {
+      private: true,
+      default_branch: "main",
+      allow_squash_merge: true,
+    },
     merges: [],
     reviews: [],
     checks: [],
@@ -116,7 +121,7 @@ function fixture(t, merge = "ralph") {
   function respond(endpoint, args) {
     switch (endpoint) {
       case root:
-        return { allow_squash_merge: true };
+        return remote.repository;
       case `${root}/branches/dev`:
         return { commit: { sha: integrated } };
       case `${root}/pulls?per_page=100`:
@@ -233,6 +238,22 @@ function fixture(t, merge = "ralph") {
     });
   return { github, remote, journal, step, review, policy };
 }
+
+test("Epic setup and recovery stay disabled on the public fork", async (t) => {
+  for (const merge of ["owner", "ralph"]) {
+    const { github, remote } = fixture(t, merge);
+    remote.repository.private = false;
+    await assert.rejects(github.preflight(), /privates Repo/);
+    remote.repository.default_branch = "master";
+    await assert.rejects(github.recoveryEvidence("master"), /privates Repo/);
+    remote.repository.private = true;
+    await assert.rejects(github.preflight(), /main oder dev/);
+    remote.repository.default_branch = "dev";
+    assert.equal(await github.preflight(), true);
+    assert.equal(remote.created, 0);
+    assert.deepEqual(remote.merges, []);
+  }
+});
 
 test("Ralph requests an independent review and merges only its reported head", async (t) => {
   const { remote, step, review, journal } = fixture(t);
