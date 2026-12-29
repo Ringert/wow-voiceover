@@ -406,6 +406,78 @@ test("Erinnerungen richten sich nach Intervall und Ereignis, unabhängige Sperre
   assert.equal(f.calls.length, 1);
 });
 
+test("Im klassischen Auftrag steuern die Projekteinstellungen Push und Erinnerungen, die Frage bleibt bedienbar", async (t) => {
+  const f = fixture(t);
+  f.journal.edit((run) => {
+    delete run.epicLifecycle;
+    run.active = {
+      item: { number: 7 },
+      operation: "story",
+      phase: "waiting",
+      question: {
+        message: "Welches Gerät?",
+        requestId: "device",
+        reference: "device",
+      },
+    };
+  });
+  const projectID = "project";
+  const settings = {
+    communication: {
+      channel: "opencode",
+      notifications: [],
+      reminderMinutes: 1,
+    },
+  };
+  const chat = () =>
+    tick(f.journal, {
+      now: f.now,
+      chatOnly: true,
+      foregroundId: "one",
+      settings,
+      sessions: async () => ({
+        ...f.api,
+        sessionMissing: () => false,
+        checkChat: () => ({ projectID, pushDevices: 1 }),
+        ensure: () => ({ sessionID, projectID }),
+        messages: () => ({ messages: [] }),
+      }),
+    });
+  for (let n = 0; n < 4; n++) assert.equal((await chat()).error, undefined);
+  const form = pendingForm(f.read());
+  assert.equal(f.read().chatForm.id, form.id);
+  assert.deepEqual(
+    f.calls.map(([event]) => event),
+    ["announce"],
+  );
+  assert.equal(routeFor(f.read()).notifyDecision, false);
+  f.advance(600_000);
+  await chat();
+  assert.equal(f.calls.length, 1);
+  settings.communication.notifications = ["decision"];
+  settings.communication.reminderMinutes = 0;
+  await chat();
+  await chat();
+  assert.equal(routeFor(f.read()).notifyDecision, true);
+  assert.equal(f.calls.length, 1);
+  settings.communication.reminderMinutes = 1;
+  await chat();
+  await chat();
+  f.advance(59_999);
+  await chat();
+  assert.deepEqual(
+    f.calls.map(([event]) => event),
+    ["announce", "decision"],
+  );
+  f.advance(1);
+  await chat();
+  assert.equal(f.calls.at(-1)[1], f.calls[1][1]);
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.read().chatForm.id, form.id);
+  assert.equal(f.reply(form, "Tablet"), true);
+  assert.equal(f.read().active.question.answer.text, "Tablet");
+});
+
 test("Nach fehlgeschlagenem Push bleibt die Chatmeldung einmalig, ein überholter Hinweis entfällt", async (t) => {
   const f = fixture(t);
   f.journal.edit((run) => {

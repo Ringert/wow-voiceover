@@ -31,6 +31,41 @@ export function devRevision(checkout, refs) {
   return sha;
 }
 
+export function commonDirectory(checkout) {
+  return realpathSync(
+    git(checkout, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+  );
+}
+
+// The classic chat runs in a linked worktree below the private directory.
+// The shared OpenCode server may not inherit the terminal's RALPH_STATE_DIR.
+// Only the registered pair may use the enclosing checkout's project profile.
+function stateCheckout(checkout, repo, stateBase) {
+  const suffix = sep + join(".local", "ralph", repo, "worktree");
+  if (!checkout.endsWith(suffix)) return checkout;
+  const owner = checkout.slice(0, -suffix.length);
+  const entries = git(checkout, "worktree", "list", "--porcelain", "-z").split(
+    "\0",
+  );
+  // XDG_STATE_HOME=$HOME/.local also ends in .local/ralph. In that case the
+  // enclosing directory need not be a checkout. savedRun checks the actual
+  // source repository from the assigned journal before any worker can use it.
+  if (
+    !entries.includes("worktree " + owner) &&
+    checkout === join(stateBase, repo, "worktree")
+  )
+    return checkout;
+  if (
+    !owner ||
+    !entries.includes("worktree " + owner) ||
+    !entries.includes("worktree " + checkout) ||
+    commonDirectory(owner) !== commonDirectory(checkout)
+  ) {
+    throw new Error("Zuordnung des privaten Ralph-Arbeitsordners prüfen.");
+  }
+  return owner;
+}
+
 export function locate(cwd, env = process.env) {
   const checkout = realpathSync(git(cwd, "rev-parse", "--show-toplevel"));
   const repo = repositoryFromRemote(
@@ -44,17 +79,21 @@ export function locate(cwd, env = process.env) {
   const stateBase = env.XDG_STATE_HOME
     ? join(env.XDG_STATE_HOME, "ralph")
     : homeBase;
-  const projectBase = join(checkout, ".local", "ralph");
+  const owner = stateCheckout(checkout, repo, env.RALPH_STATE_DIR || stateBase);
+  const projectBase = join(owner, ".local", "ralph");
   const configured = ["journal.sqlite", "config.json", "app-profile.json"].some(
     (file) => existsSync(join(projectBase, repo, file)),
   );
-  const base = env.RALPH_STATE_DIR || (configured ? projectBase : stateBase);
+  const base =
+    env.RALPH_STATE_DIR ||
+    (owner !== checkout || configured ? projectBase : stateBase);
 
   if (!isAbsolute(base)) {
     throw new Error("Ralph state requires an absolute directory.");
   }
   const directory = join(base, repo);
-  const pathFromCheckout = relative(checkout, directory);
+  const worktree = join(directory, "worktree");
+  const pathFromCheckout = relative(owner, directory);
   const inProject =
     !pathFromCheckout ||
     (!isAbsolute(pathFromCheckout) &&
@@ -63,7 +102,12 @@ export function locate(cwd, env = process.env) {
 
   // Neither a changed container environment nor a manual invocation outside
   // the container may silently initialize a second run for the same project.
-  for (const other of new Set([homeBase, stateBase, projectBase])) {
+  for (const other of new Set([
+    homeBase,
+    stateBase,
+    projectBase,
+    join(worktree, ".local", "ralph"),
+  ])) {
     if (
       resolve(other) !== resolve(base) &&
       ["journal.sqlite", "journal.sqlite-wal", "journal.sqlite-journal"].some(
@@ -75,6 +119,12 @@ export function locate(cwd, env = process.env) {
       );
     }
   }
+  if (
+    (owner !== checkout && checkout !== worktree) ||
+    (checkout === worktree && !existsSync(join(directory, "journal.sqlite")))
+  ) {
+    throw new Error("Ralph-Journal im ursprünglichen Projekt prüfen.");
+  }
   if (inProject && resolve(base) !== projectBase) {
     throw new Error(
       "Project Ralph state must use the ignored .local/ralph directory.",
@@ -82,7 +132,7 @@ export function locate(cwd, env = process.env) {
   }
   if (inProject) {
     for (const dir of [
-      join(checkout, ".local"),
+      join(owner, ".local"),
       projectBase,
       join(projectBase, repo.split("/")[0]),
       directory,
@@ -92,15 +142,21 @@ export function locate(cwd, env = process.env) {
       }
     }
     git(
-      checkout,
+      owner,
       "check-ignore",
       "-q",
       "--",
-      relative(checkout, join(directory, "journal.sqlite")),
+      relative(owner, join(directory, "journal.sqlite")),
     );
   }
 
-  return { repo, checkout, directory, worktree: join(directory, "worktree") };
+  return {
+    repo,
+    checkout,
+    directory,
+    worktree,
+    ...(owner !== checkout ? { stateCheckout: owner } : {}),
+  };
 }
 
 export function readConfig(directory) {

@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { git, locate } from "../ralph/project-profile.mjs";
+import { commonDirectory, git, locate } from "../ralph/project-profile.mjs";
 import { readSettings } from "../ralph/settings.mjs";
 
 export function savedRun(info, { assignedWorktree = false } = {}) {
@@ -14,15 +14,18 @@ export function savedRun(info, { assignedWorktree = false } = {}) {
   try {
     const row = db.prepare("SELECT data FROM run WHERE id=1").get();
     const run = row && JSON.parse(row.data);
-    const classic =
-      assignedWorktree &&
-      !run?.epicLifecycle &&
-      run?.worktree === info.worktree &&
-      info.worktree === info.checkout;
     if (
       !run ||
       run.repo !== info.repo ||
-      (!classic && run.checkout !== info.checkout)
+      (info.checkout === info.worktree
+        ? !assignedWorktree ||
+          run.epicLifecycle ||
+          run.worktree !== info.checkout ||
+          run.checkout === info.checkout ||
+          (info.stateCheckout
+            ? run.checkout !== info.stateCheckout
+            : commonDirectory(run.checkout) !== commonDirectory(info.checkout))
+        : run.checkout !== info.checkout)
     )
       throw new Error("Zuordnung des Ralph-Journals prüfen.");
     return run;

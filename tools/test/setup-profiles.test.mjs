@@ -18,7 +18,9 @@ import {
   checkBranchRules,
   verifyBranches,
 } from "../setup/branches.mjs";
-import { inventory } from "../setup/inventory.mjs";
+import { inventory, savedRun } from "../setup/inventory.mjs";
+import { ralphSessionId } from "../runtime/contracts.mjs";
+import { routeFor } from "../communication/context.mjs";
 
 const repo = "example/app";
 const target = `https://github.com/${repo}`;
@@ -126,6 +128,150 @@ test("Klassische Integration behält ihre privaten Befehle und aktiviert kein al
   );
 });
 
+test("Der zugeordnete klassische Worktree findet das Projektjournal auch ohne RALPH_STATE_DIR", async (t) => {
+  const { info, change } = fixture(t, "classic");
+  const env = { ...process.env, HOME: info.checkout };
+  delete env.RALPH_STATE_DIR;
+  delete env.XDG_STATE_HOME;
+  const worktree = join(info.directory, "worktree");
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: info.checkout, env, stdio: "pipe" });
+  git("add", ".gitignore", "project.config.json");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=t@example.org",
+    "commit",
+    "-qm",
+    "start",
+  );
+  const journal = new Journal(info.directory);
+  t.after(() => journal.close());
+  journal.initialize({ ...info, worktree, target });
+  journal.edit((fresh) => {
+    fresh.sessionID = ralphSessionId(worktree, fresh.sessionKey);
+    fresh.active = {
+      item: { number: 9 },
+      phase: "working",
+      sessionID: fresh.sessionID,
+      operation: "op",
+    };
+  });
+  git("worktree", "add", "--detach", worktree, "HEAD");
+  const run = journal.read();
+  const context = (id) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "--no-warnings",
+          join(import.meta.dirname, "../communication/context.mjs"),
+          id,
+        ],
+        { cwd: worktree, env },
+      ),
+    );
+  assert.deepEqual(
+    context(run.sessionID),
+    JSON.parse(JSON.stringify(routeFor(run))),
+  );
+  assert.equal(context("ses_wrong"), null);
+  await main(
+    [
+      "wait",
+      "--operation",
+      "op",
+      "--session",
+      run.sessionID,
+      "--receipt",
+      "q",
+      "--message",
+      "Welche Größe?",
+    ],
+    {
+      cwd: worktree,
+      env,
+      output() {},
+    },
+  );
+  assert.equal(journal.read().active.question.message, "Welche Größe?");
+  await assert.rejects(main(["tick"], { cwd: worktree, env }), /Zuordnung/);
+  assert.equal(
+    locate(worktree, {
+      ...env,
+      RALPH_STATE_DIR: join(info.checkout, ".local/ralph"),
+    }).directory,
+    info.directory,
+  );
+  await main(["pause"], { cwd: worktree, env, output() {} });
+  change({ mode: "disabled" });
+  await assert.rejects(main(["resume"], { cwd: worktree, env }), /deaktiviert/);
+  assert.equal(journal.read().mode, "paused");
+  journal.edit((fresh) => {
+    fresh.checkout = worktree;
+  });
+  await assert.rejects(main(["status"], { cwd: worktree, env }), /Zuordnung/);
+  const conflict = join(worktree, ".local/ralph", repo);
+  mkdirSync(conflict, { recursive: true });
+  for (const suffix of ["-wal", "-journal", ""]) {
+    const file = join(conflict, "journal.sqlite" + suffix);
+    writeFileSync(file, "Fremder Zustand");
+    for (const from of [worktree, info.checkout])
+      assert.throws(() => locate(from, env), /Weiteres Ralph-Journal/);
+    rmSync(file);
+  }
+});
+
+test("XDG_STATE_HOME im externen .local bleibt auch mit gleichnamigem privaten Worktree nutzbar", (t) => {
+  const { info } = fixture(t, "classic");
+  rmSync(info.directory, { recursive: true });
+  const home = mkdtempSync(join(tmpdir(), "ralph-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home, XDG_STATE_HOME: join(home, ".local") };
+  const original = locate(info.checkout, env);
+  assert.equal(original.directory, join(home, ".local/ralph", repo));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: info.checkout, env, stdio: "pipe" });
+  git("add", ".gitignore", "project.config.json");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=t@example.org",
+    "commit",
+    "-qm",
+    "start",
+  );
+  const journal = new Journal(original.directory);
+  t.after(() => journal.close());
+  journal.initialize({ ...original, target });
+  journal.edit((fresh) => {
+    fresh.active = { item: { number: 7 }, phase: "working" };
+  });
+  git("worktree", "add", "--detach", original.worktree, "HEAD");
+  for (const environment of [
+    env,
+    { HOME: home, RALPH_STATE_DIR: join(home, ".local/ralph") },
+  ]) {
+    const linked = locate(original.worktree, environment);
+    assert.equal(linked.directory, original.directory);
+    assert.deepEqual(
+      savedRun(linked, { assignedWorktree: true }),
+      savedRun(original),
+    );
+    assert.throws(() => savedRun(linked), /Zuordnung/);
+  }
+});
+
+test("Ein unabhängiges Repository am privaten Worktree-Pfad darf das Journal des übergeordneten Projekts nicht verwenden", (t) => {
+  const { info } = fixture(t, "classic");
+  const worktree = join(info.directory, "worktree");
+  mkdirSync(worktree);
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: worktree });
+  execFileSync("git", ["remote", "add", "origin", target], { cwd: worktree });
+  assert.throws(() => locate(worktree, {}), /Zuordnung/);
+});
 test("Ausgeschaltetes Projekt verweigert Erststart, Wiederaufnahme und Worker vor jedem Zugriff", async (t) => {
   const { info, invoke } = fixture(t, "disabled");
   await assert.rejects(invoke("start", target), /deaktiviert/);

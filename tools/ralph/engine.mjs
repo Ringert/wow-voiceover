@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { lock } from "./state.mjs";
 import { checkPolicy } from "./epic-policy.mjs";
 import { bindResponse, stepEpic } from "./epic-engine.mjs";
@@ -130,11 +131,13 @@ async function connectChat(journal, run, api, deps) {
     (run.sessionID && session.sessionID !== run.sessionID)
   )
     throw new Error("OpenCode-Sitzung gehört nicht zur Übergabe.");
+  const communication = deps.settings?.communication ?? run.communication;
   if (
     run.chatReady &&
     run.sessionID &&
     run.pushDevices === pushDevices &&
     run.chatProject === projectID &&
+    (flow || isDeepStrictEqual(run.communication, communication)) &&
     (run.mode !== "running" ||
       !deps.foregroundId ||
       run.foregroundNotice === deps.foregroundId)
@@ -173,6 +176,7 @@ async function connectChat(journal, run, api, deps) {
     fresh.chatReady = true;
     fresh.chatProject = projectID;
     fresh.pushDevices = pushDevices;
+    if (!fresh.epicLifecycle) fresh.communication = communication;
     fresh.chatSince ??= flow?.armedAt ?? 0;
     if (fresh.epicLifecycle) fresh.epicLifecycle.projectID = projectID;
     if (

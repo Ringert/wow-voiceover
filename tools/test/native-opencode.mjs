@@ -153,6 +153,94 @@ async function eventually(check) {
 }
 const info = locate(directory);
 const journal = new Journal(info.directory);
+// The service, unlike the CLI, may start outside the project terminal.
+delete process.env.RALPH_STATE_DIR;
+async function checkClassic(client) {
+  const source = join(root, "classic");
+  mkdirSync(source);
+  const cmd = (...args) => git("-C", source, ...args);
+  cmd("init", "-q", "-b", "main");
+  cmd("remote", "add", "origin", "https://github.com/example/classic.git");
+  for (const dir of [
+    ".gitignore",
+    ".opencode/plugins/ralph",
+    ".opencode/agents",
+    "opencode.json",
+    "tools",
+  ])
+    cpSync(join(directory, dir), join(source, dir), { recursive: true });
+  cmd("add", "--force", "--", ".");
+  cmd(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=t@example.org",
+    "commit",
+    "-qm",
+    "Classic",
+  );
+  const classic = locate(source, {
+    RALPH_STATE_DIR: join(source, ".local/ralph"),
+  });
+  const db = new Journal(classic.directory);
+  try {
+    const { sessionKey } = db.initialize(classic);
+    cmd("worktree", "add", "--detach", classic.worktree, "HEAD");
+    const location = { directory: classic.worktree };
+    await client.location.get({ location });
+    const chat = connectSessions({ repo: classic.repo });
+    await chat.checkChat(location);
+    const { sessionID } = await chat.ensure({
+      ...location,
+      sourceDirectory: source,
+      key: sessionKey,
+    });
+    db.edit((run) => {
+      run.sessionID = sessionID;
+      run.chatReady = true;
+      run.active = {
+        phase: "working",
+        sessionID,
+        operation: "s",
+        item: { number: 7, kind: "story" },
+      };
+      run.communication = { notifications: [], reminderMinutes: 0 };
+    });
+    await client.session.prompt({ sessionID, text: "Wie weit?" });
+    await client.session.wait(
+      { sessionID },
+      { signal: AbortSignal.timeout(15000) },
+    );
+    const messages = await chat.messages({ ...location, sessionID, since: 0 });
+    assert.deepEqual(
+      messages.messages.map((m) => m.text),
+      ["Wie weit?"],
+    );
+    receive(db, {
+      session: sessionID,
+      operation: "s",
+      action: "wait",
+      message: "Farbe?",
+      receipt: "1",
+    });
+    for (let i = 0; i < 2; i++)
+      await reconcileQuestions(db, db.read(), chat, Date.now);
+    const [card] = await client.session.form.list({ sessionID });
+    await client.session.form.reply({
+      sessionID,
+      formID: card.id,
+      answer: { answer: "Blau" },
+    });
+    await eventually(() => db.read().active.question.answer);
+    assert.equal(db.read().active.question.answer.text, "Blau");
+    assert.equal(locate(classic.worktree).directory, classic.directory);
+    console.log(
+      "OK: classic linked worktree, admitted input and durable answer",
+    );
+  } finally {
+    db.close();
+  }
+}
 try {
   const service = await projectOpenCode(true);
   const { client } = service;
@@ -481,6 +569,7 @@ try {
     assert.equal(journal.read().epicLifecycle.beta.approvalId, test.id);
   }
   console.log("OK: native test approval, control messages, replay protection");
+  await checkClassic(client);
 } catch (error) {
   console.error(error.message, error._tag, error.reason);
   throw error;

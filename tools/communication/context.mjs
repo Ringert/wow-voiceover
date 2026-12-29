@@ -37,7 +37,7 @@ export function routeFor(run) {
     mode: run.mode,
     epoch: run.epoch,
     notifyDecision: (
-      flow?.communication?.notifications ?? ["decision"]
+      (flow ?? run).communication?.notifications ?? ["decision"]
     ).includes(beta ? "test" : "decision"),
   };
 }

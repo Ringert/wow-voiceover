@@ -68,7 +68,7 @@ export async function publishNotice(journal, run, api, now) {
         notice.admitted = true;
         journal.saveNotice(notice, now());
       }
-      const settings = run.epicLifecycle?.communication;
+      const settings = (run.epicLifecycle ?? run).communication;
       if (
         current() &&
         notice.event !== "test" &&
@@ -499,14 +499,13 @@ export async function reconcileQuestions(journal, run, api, now) {
   const detail = await api.form(session, form, true);
   if (detail.state.status !== "pending")
     return storeAnswer(journal, run.sessionID, form.id, detail, now());
-  const minutes = run.epicLifecycle?.communication?.reminderMinutes ?? 10;
+  const settings = (run.epicLifecycle ?? run).communication;
+  const minutes = settings?.reminderMinutes ?? 10;
   const event = run.active ? "decision" : "test";
   if (
     minutes > 0 &&
     now() >= run.chatForm.lastAt + minutes * 60000 &&
-    (run.epicLifecycle?.communication?.notifications ?? [event]).includes(
-      event,
-    ) &&
+    (settings?.notifications ?? [event]).includes(event) &&
     current()
   ) {
     let failed = false;

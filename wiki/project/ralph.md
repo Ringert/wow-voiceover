@@ -30,7 +30,7 @@ sources:
     resource: setup-infrastructure.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T15:09:47Z"
+  at: "2026-12-29T17:38:34Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -78,6 +78,14 @@ install -d -m 700 "${RALPH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ralp
 ```
 
 `config.json` (Modus 600) enthält nur projektbezogene lokale Adapter und bei Bedarf GitHub-Project-Felder. `app-profile.json` erzeugt der [Bootstrap](erste-einrichtung.md#4-prüfen-und-erst-danach-starten). Die [Projektentscheidungen](../../project.config.json) und der lokale Abnahmevertrag liegen versioniert im Projektstamm. Ein Neustart erteilt keine zusätzlichen Rechte und hebt keine Pause auf.
+
+### Klassischer Arbeitsordner
+
+Bei `ralph.mode: "classic"` startet Ralph im ursprünglichen Projekt. Der Hauptchat arbeitet in einem eigenen Git-Worktree unter `<Zustandsordner>/<owner>/<repo>/worktree`. Dort greifen Fragen, Antworten und Fortschrittsmeldungen auf dasselbe Journal zu. Bei einer privaten Ablage im Projekt prüft Ralph die Zuordnung beider Arbeitsordner auch ohne `RALPH_STATE_DIR` im OpenCode-Dienst. Ein konkurrierendes Journal stoppt den Zugriff. Prüfe in diesem Fall beide Arbeitsordner im Setup.
+
+Bei externer Ablage müssen Terminal und OpenCode-Dienst denselben Zustandsordner verwenden. Das gilt auch für `XDG_STATE_HOME=$HOME/.local`. In diesem Fall liegt der Worktree unter `$HOME/.local/ralph/<owner>/<repo>/worktree`.
+
+Die `communication`-Einstellungen des ursprünglichen Projekts steuern Pushs und Erinnerungen auch im klassischen Ablauf. `notifications: []` schaltet die Meldungen von Ralph auf dem Handy aus. Die Fragen bleiben im Chat zugänglich. `reminderMinutes: 0` schaltet nur die Wiederholungen aus.
 
 ## Starten und wieder übernehmen
 

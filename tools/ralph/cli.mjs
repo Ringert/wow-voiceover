@@ -10,7 +10,12 @@ import { verifyBranches } from "../setup/branches.mjs";
 import { tick } from "./engine.mjs";
 import { epicProfile } from "./epic-state.mjs";
 import { checkPolicy, epicPolicy } from "./epic-policy.mjs";
-import { git, locate, readConfig } from "./project-profile.mjs";
+import {
+  commonDirectory,
+  git,
+  locate,
+  readConfig,
+} from "./project-profile.mjs";
 import { recordDiagnosis } from "./epic-diagnosis.mjs";
 import { createEpicGitHub, epicBranch } from "./epic-github.mjs";
 import { branchPolicy } from "./remote-recovery.mjs";
@@ -99,15 +104,10 @@ export function ensureWorkspace({
     );
   }
   const root = realpathSync(git(worktree, "rev-parse", "--show-toplevel"));
-  const common = (where) =>
-    realpathSync(
-      git(where, "rev-parse", "--path-format=absolute", "--git-common-dir"),
-    );
-
   if (
     root !== realpathSync(worktree) ||
     root === realpathSync(checkout) ||
-    common(root) !== common(checkout)
+    commonDirectory(root) !== commonDirectory(checkout)
   ) {
     throw new Error(
       "The private Ralph worktree is not attached to this checkout.",
@@ -563,7 +563,8 @@ export async function main(
         "Bestehenden Ralph-Lauf im Setup abgleichen. Kein automatischer Kanal- oder Moduswechsel.",
       );
     }
-    if (launch || command === "resume") effectiveConfig(info, saved);
+    if (launch || command === "resume")
+      effectiveConfig({ ...info, checkout: saved.checkout }, saved);
   }
   if (["start", "arm"].includes(command)) {
     const deps = await adapters(info, effectiveConfig(info));

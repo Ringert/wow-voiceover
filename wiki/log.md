@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- [Klassische Arbeitsordner](project/ralph.md#klassischer-arbeitsordner) übernehmen die OpenCode-Einstellungen aus dem Ursprungsprojekt. Der gewählte [Betriebsmodus](../project.config.json) bleibt erhalten.
 - [Vorlage 4.0](sources/repository-baseline.md): Das [Setup](project/project-initialization.md) ändert Einstellungen im selben Dialog. Der OpenCode-Hauptchat übernimmt Bildwahl und Rückfragen. Der öffentliche Fork bleibt auf `master` ohne Ralph-Aktivierung.
 
 ## 2026-12-27
