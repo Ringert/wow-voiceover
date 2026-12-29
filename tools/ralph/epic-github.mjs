@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { promisify } from "node:util";
+import { bugCycle, isOid as oid } from "../story-link/contracts.mjs";
+import { bugFields, standaloneBug } from "./github.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 import { policyId } from "./epic-policy.mjs";
 import { checkIntegratedPull, mergeEpic } from "./epic-merge.mjs";
@@ -15,18 +17,14 @@ import {
 } from "./epic-completion.mjs";
 
 const exec = promisify(execFile);
-const oid = (x) => typeof x === "string" && /^[a-f0-9]{40}$/.test(x);
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 
 class AppAccessError extends Error {}
 
 // Never propagate gh's process error, command arguments or response body.
 function appFailure(error, endpoint) {
-  if (error instanceof AppAccessError) {
-    return error;
-  }
+  if (error instanceof AppAccessError) return error;
   const http = error.stderr?.match(/\(HTTP (\d{3})\)/);
-
   return new Error(
     "GitHub-App-Abfrage fehlgeschlagen" +
       (endpoint ? ": " + endpoint.split("?")[0] : "") +
@@ -40,6 +38,21 @@ export const epicBranch = (item) =>
   "-" +
   item.number +
   (item.cycle ? "-r" + item.cycle : "");
+
+function ticketMarker(item) {
+  if (
+    item.kind === "bug" &&
+    positive(item.number) &&
+    Number.isSafeInteger(item.cycle) &&
+    item.cycle >= 0
+  ) {
+    return `<!-- ralph-bug:${item.number}:${item.cycle} -->`;
+  }
+  if (item.kind === "epic" && positive(item.number)) {
+    return `<!-- ralph-epic:${item.number} -->`;
+  }
+  throw new Error("Ungültige Ticketzuordnung für den PR.");
+}
 
 function bySubmission(a, b) {
   return Date.parse(a.submitted_at) - Date.parse(b.submitted_at) || a.id - b.id;
@@ -65,13 +78,12 @@ export function createEpicGitHub({
   repo,
   directory,
   config,
+  deliveryTargets,
   execute = exec,
   workspace = workspaceApp,
 }) {
   const checkout = realpathSync(directory);
-  if (!config.policy) {
-    throw new Error("Epic-Profil im Setup vervollständigen.");
-  }
+  if (!config.policy) throw new Error("Epic-Profil im Setup vervollständigen.");
   const automatic = config.policy.merge === "ralph";
   const root = "repos/" + repo;
   const policyMarker = `<!-- ralph-policy:${policyId(config.policy)} -->`;
@@ -97,10 +109,8 @@ export function createEpicGitHub({
       });
       issuedAt = Date.now();
     }
-
     return credential;
   }
-
   async function appCommand(name, args, options = {}) {
     if (name !== "gh" || args[0] !== "api") {
       throw new Error(
@@ -140,27 +150,18 @@ export function createEpicGitHub({
         ],
         { maxBuffer: 4 * 1024 * 1024 },
       );
-
-      if (!pages) {
-        return JSON.parse(stdout);
-      }
+      if (!pages) return JSON.parse(stdout);
       const output = stdout.trim();
-      if (!output) {
-        throw new Error("Incomplete pages");
-      }
+      if (!output) throw new Error("Incomplete pages");
       const data = output.split(/\r?\n/).map((line) => {
         const chunk = Buffer.from(line, "base64");
         if (chunk.toString("base64") !== line) {
           throw new Error("Invalid page framing");
         }
         const page = JSON.parse(chunk.toString("utf8"));
-        if (!Array.isArray(page)) {
-          throw new Error("Invalid GitHub page");
-        }
-
+        if (!Array.isArray(page)) throw new Error("Invalid GitHub page");
         return page;
       });
-
       return data.flat();
     } catch (error) {
       throw appFailure(error, endpoint);
@@ -169,9 +170,44 @@ export function createEpicGitHub({
 
   const lookup = (number) => gh(root + "/pulls/" + number);
 
+  // REST does not expose the native reopen count. Read the issue by node ID
+  // and bind that count to the same repository and issue before any closure.
+  async function currentBug(item, { recovery = false, closed = false } = {}) {
+    const result = await gh("graphql", [
+      "-f",
+      `query=query BugState($id:ID!){node(id:$id){... on Issue {${bugFields}}}}`,
+      "-f",
+      `id=${item.id}`,
+    ]);
+    const issue = result.data?.node;
+    if (
+      result.errors ||
+      !item.id ||
+      issue?.id !== item.id ||
+      issue.number !== item.number ||
+      issue.repository?.nameWithOwner?.toLowerCase() !== repo.toLowerCase()
+    ) {
+      throw new Error("GitHub-Zuordnung des Bugs prüfen.");
+    }
+    const cycle = bugCycle(issue);
+    if (recovery && cycle > item.cycle) return false;
+    if (
+      (item.cycle !== undefined && cycle !== item.cycle) ||
+      !standaloneBug(issue) ||
+      !(issue.state === "OPEN" || (closed && issue.state === "CLOSED"))
+    ) {
+      throw new Error(
+        `Zyklus oder Voraussetzungen von Bug #${item.number} prüfen.`,
+      );
+    }
+    return cycle;
+  }
+
   function validate(pr, item) {
     const lines = pr.body?.split(/\r?\n/) ?? [];
-    const epics = lines.filter((line) => line.startsWith("<!-- ralph-epic:"));
+    const tickets = lines.filter((line) =>
+      /^<!-- ralph-(?:epic|bug):/.test(line),
+    );
     const markers = lines.filter((line) =>
       line.startsWith("<!-- ralph-policy:"),
     );
@@ -186,14 +222,13 @@ export function createEpicGitHub({
       pr.base?.repo?.full_name?.toLowerCase() !== repo.toLowerCase() ||
       pr.head?.repo?.full_name?.toLowerCase() !== repo.toLowerCase() ||
       !oid(pr.head?.sha) ||
-      epics.length !== 1 ||
-      epics[0] !== "<!-- ralph-epic:" + item.number + " -->"
+      tickets.length !== 1 ||
+      tickets[0] !== ticketMarker(item)
     ) {
       throw new Error(
-        "PR muss den erwarteten Epic-Branch im Projekt nach dev integrieren.",
+        "PR muss den erwarteten Feature-Branch im Projekt nach dev integrieren.",
       );
     }
-
     return pr;
   }
 
@@ -222,12 +257,38 @@ export function createEpicGitHub({
       " -->"
     );
   }
-
   const exactApproval = (comment, body) =>
     comment.body === body &&
     comment.user?.type === "Bot" &&
     comment.user.login?.toLowerCase() === config.appLogin &&
     comment.performed_via_github_app?.id === config.appId;
+
+  async function closeTicket(item, current) {
+    const issue = await gh(root + "/issues/" + item.number);
+    checkEpicForClosure(item, issue);
+    if (item.kind === "bug") {
+      await currentBug(item, { closed: issue.state === "closed" });
+    }
+    if (issue.state === "closed") return;
+    if (!current()) {
+      throw new Error("Lauf vor dem Ticketabschluss angehalten.");
+    }
+    const updated = await gh(root + "/issues/" + item.number, [
+      "-X",
+      "PATCH",
+      "-f",
+      "state=closed",
+      "-f",
+      "state_reason=completed",
+    ]);
+    if (
+      updated.node_id !== issue.node_id ||
+      updated.state !== "closed" ||
+      updated.state_reason !== "completed"
+    ) {
+      throw new Error(`Abschluss von #${item.number} in GitHub prüfen.`);
+    }
+  }
 
   return {
     async runGitHub(name, args) {
@@ -238,27 +299,20 @@ export function createEpicGitHub({
       }
     },
     async recoveryEvidence(localBranch) {
-      if (!validateRepo) {
-        await this.preflight();
-      }
+      if (!validateRepo) await this.preflight();
       const branchItem = (branch) => {
-        const match = /^feature\/epic-([1-9]\d*)(?:-r([1-9]\d*))?$/.exec(
+        const match = /^feature\/(epic|bug)-([1-9]\d*)(?:-r([1-9]\d*))?$/.exec(
           branch ?? "",
         );
-
-        if (!match) {
-          return null;
-        }
-        const number = Number(match[1]);
-        const cycle = Number(match[2] ?? 0);
-
+        if (!match) return null;
+        const number = Number(match[2]);
+        const cycle = Number(match[3] ?? 0);
         return positive(number) && Number.isSafeInteger(cycle)
-          ? { kind: "epic", number, cycle }
+          ? { kind: match[1], number, cycle }
           : null;
       };
-
       const [refs, pulls] = await Promise.all([
-        gh(root + "/git/matching-refs/heads/feature/epic-"),
+        gh(root + "/git/matching-refs/heads/feature/"),
         gh(
           root + "/pulls?per_page=100",
           ["-X", "GET", "-f", "state=all", "-f", "base=" + config.branch],
@@ -275,13 +329,10 @@ export function createEpicGitHub({
           .filter((r) => r.ref?.startsWith(namespace) && oid(r.object?.sha))
           .map((r) => r.ref.slice(namespace.length)),
       );
-
       const candidates = new Map();
       for (const branch of [...branches, localBranch]) {
         const item = branchItem(branch);
-        if (item) {
-          candidates.set(branch, { item, branch });
-        }
+        if (item) candidates.set(branch, { item, branch });
       }
       const merged = [];
       for (const summary of pulls) {
@@ -290,18 +341,14 @@ export function createEpicGitHub({
           !item ||
           (summary.head.repo &&
             summary.head.repo.full_name?.toLowerCase() !== repo.toLowerCase())
-        ) {
+        )
           continue;
-        }
         const branch = epicBranch(item);
-        // Rank all integrated Epic branches before looking at editable text.
+        // Rank all integrated branches before looking at editable text.
         // A missing marker on the latest merge must never select an older one.
         const previous = candidates.get(branch)?.pull;
-        if (
-          previous &&
-          (previous.state === "open" || summary.state === "open")
-        ) {
-          throw new Error("Mehrere PRs für denselben offenen Epic-Branch.");
+        if (previous) {
+          throw new Error("Mehrere PRs für denselben Epic-Branch.");
         }
         if (summary.merged_at != null || summary.merged === true) {
           if (!Number.isFinite(Date.parse(summary.merged_at))) {
@@ -318,7 +365,7 @@ export function createEpicGitHub({
           issue.number !== entry.item.number ||
           issue.pull_request ||
           !issue.node_id ||
-          !issue.labels?.some((l) => l.name === "type:epic")
+          !issue.labels?.some((l) => l.name === "type:" + entry.item.kind)
         ) {
           return null;
         }
@@ -329,11 +376,21 @@ export function createEpicGitHub({
           return null;
         }
 
+        if (entry.item.kind === "bug") {
+          const cycle = await currentBug(
+            { ...entry.item, id: issue.node_id },
+            {
+              recovery: true,
+              closed: entry.pull?.merged === true,
+            },
+          );
+          // A superseded cycle cannot resume work or release an older merge.
+          if (cycle === false) return false;
+        }
+
         return {
           ...entry,
-          ...(config.policy.feedback === "continue"
-            ? { correction: correctionSource(issue) }
-            : {}),
+          correction: correctionSource(issue),
           item: {
             ...entry.item,
             id: issue.node_id,
@@ -342,27 +399,29 @@ export function createEpicGitHub({
           },
         };
       };
-
       const active = [];
       for (const entry of candidates.values()) {
-        if (entry.pull) {
-          if (entry.pull.state !== "open") {
-            continue;
-          }
-          const pr = validate(await lookup(entry.pull.number), entry.item);
+        const summary = entry.pull;
+        if (summary?.merged_at != null || summary?.merged === true) continue;
+        const loaded = await load(entry);
+        if (!loaded) continue;
+        if (summary) {
+          // A closed, unmerged PR on a current ticket is still an assignment.
+          // Bind only the single head and state seen in both GitHub reads.
+          const pr = validate(await lookup(summary.number), entry.item);
           if (
-            pr.number !== entry.pull.number ||
-            pr.state !== "open" ||
-            pr.merged !== false
+            pr.number !== summary.number ||
+            pr.head.sha !== summary.head.sha ||
+            !["open", "closed"].includes(pr.state) ||
+            pr.state !== summary.state ||
+            pr.merged !== false ||
+            pr.merged_at != null
           ) {
             throw new Error("Epic-PR während des Wiederanlaufs geändert.");
           }
-          entry.pull = pr;
+          loaded.pull = pr;
         }
-        const loaded = await load(entry);
-        if (loaded) {
-          active.push(loaded);
-        }
+        active.push(loaded);
       }
       merged.sort(
         (a, b) => Date.parse(b.pull.merged_at) - Date.parse(a.pull.merged_at),
@@ -389,13 +448,13 @@ export function createEpicGitHub({
         );
       }
       const last = merged[0] ? await load(merged[0]) : null;
-      if (merged.length && !last) {
+      if (merged.length && last === null) {
         throw new Error(
           "Epic des letzten Merge-Commits beim Wiederanlauf prüfen.",
         );
       }
 
-      return { active, merged: last };
+      return { active, merged: last || null };
     },
     async preflight({ access = false } = {}) {
       if (config.branch !== "dev" || config.policy.repo !== repo) {
@@ -411,9 +470,8 @@ export function createEpicGitHub({
         );
       }
       const dev = await gh(root + "/branches/dev");
-      if (!oid(dev.commit?.sha)) {
+      if (!oid(dev.commit?.sha))
         throw new Error("Der Integrationszweig dev fehlt.");
-      }
       if (access) {
         checkGitAccess({ checkout, repo, dev: dev.commit.sha });
       }
@@ -437,13 +495,11 @@ export function createEpicGitHub({
         };
       }
       validateRepo = true;
-
       return true;
     },
     async snapshot(item, { create = false, prNumber = null } = {}) {
-      if (!validateRepo) {
-        await this.preflight();
-      }
+      if (!validateRepo) await this.preflight();
+      const marker = ticketMarker(item);
       const flags = [
         "-X",
         "GET",
@@ -452,11 +508,9 @@ export function createEpicGitHub({
         "-f",
         "head=" + repo.split("/")[0] + ":" + epicBranch(item),
       ];
-
       const list = await gh(root + "/pulls?per_page=100", flags, {
         pages: true,
       });
-
       if (list.length > 1 || (prNumber && list[0]?.number !== prNumber)) {
         throw new Error("Epic-PR fehlt oder ist nicht eindeutig.");
       }
@@ -466,12 +520,11 @@ export function createEpicGitHub({
         const branches = await gh(
           root + "/git/matching-refs/heads/" + epicBranch(item),
         );
-
         if (
           !branches.some((ref) => ref.ref === "refs/heads/" + epicBranch(item))
-        ) {
+        )
           return null;
-        }
+        if (item.kind === "bug") await currentBug(item);
         pr = await gh(root + "/pulls", [
           "-X",
           "POST",
@@ -482,15 +535,16 @@ export function createEpicGitHub({
           "-f",
           "title=#" + item.number + " " + item.title,
           "-f",
-          "body=Refs #" +
-            item.number +
-            "\n\n<!-- ralph-epic:" +
-            item.number +
-            ` -->\n${policyMarker}`,
+          "body=Refs #" + item.number + `\n\n${marker}\n${policyMarker}`,
         ]);
       }
-
-      return pr ? validate(await lookup(pr.number), item) : null;
+      if (!pr) return null;
+      const fresh = validate(await lookup(pr.number), item);
+      if (fresh.number !== pr.number) throw new Error("PR-Zuordnung geändert.");
+      if (item.kind === "bug" && list.length) {
+        await currentBug(item, { closed: fresh.merged === true });
+      }
+      return fresh;
     },
     async review(item, pr, state = {}) {
       validate(pr, item);
@@ -512,9 +566,7 @@ export function createEpicGitHub({
       const handled = new Set((state.handled ?? []).map(String));
       for (const review of reviews) {
         const reviewId = String(review.id);
-        if (!positive(review.id) || handled.has(reviewId)) {
-          continue;
-        }
+        if (!positive(review.id) || handled.has(reviewId)) continue;
         const decision = decisions.get(review.user?.id);
         const objection =
           review.state === "CHANGES_REQUESTED" && decision === review;
@@ -522,9 +574,7 @@ export function createEpicGitHub({
           review.state === "COMMENTED" &&
           review.user?.login?.toLowerCase() !== config.appLogin &&
           (!decision || bySubmission(review, decision) > 0);
-        if (!objection && !note) {
-          continue;
-        }
+        if (!objection && !note) continue;
         const stale = review.commit_id !== pr.head.sha;
         if (
           stale &&
@@ -533,13 +583,10 @@ export function createEpicGitHub({
             Date.parse(review.submitted_at) >=
               Math.floor(state.waitingSince / 1000) * 1000
           )
-        ) {
+        )
           continue;
-        }
         const comments = await list(`/reviews/${reviewId}/comments`);
-        if (note && !review.body?.trim() && !comments.length) {
-          continue;
-        }
+        if (note && !review.body?.trim() && !comments.length) continue;
 
         return {
           state: stale ? "review-recheck" : "changes-requested",
@@ -572,6 +619,7 @@ export function createEpicGitHub({
         throw new Error("Für diesen PR liegt keine Ralph-Mergefreigabe vor.");
       }
       validate(pr, item);
+      if (item.kind === "bug") await currentBug(item);
       return mergeEpic({
         gh,
         root,
@@ -584,125 +632,32 @@ export function createEpicGitHub({
     },
     async verifyMerge(item, pr) {
       validate(pr, item);
+      if (item.kind === "bug") await currentBug(item, { closed: true });
       await checkIntegratedPull(gh, root, pr, config);
     },
-    async finish(item, sha, current = () => true) {
-      if (!oid(sha)) {
-        throw new Error("Merge-Commit fehlt.");
+    async finish(item, sha, current, completion, result, correction) {
+      if (config.policy.feedback !== "required" || result?.sha !== sha) {
+        throw new Error("PR- und Testbeleg für die manuelle Testrunde fehlt.");
       }
-      const issue = await gh(root + "/issues/" + item.number);
-      checkEpicForClosure(item, issue);
-      if (issue.state === "closed") {
-        return;
-      }
-      if (!current()) {
-        throw new Error("Lauf vor dem Epic-Abschluss angehalten.");
-      }
-      const updated = await gh(root + "/issues/" + item.number, [
-        "-X",
-        "PATCH",
-        "-f",
-        "state=closed",
-        "-f",
-        "state_reason=completed",
-      ]);
-
-      if (
-        updated.node_id !== issue.node_id ||
-        updated.state !== "closed" ||
-        updated.state_reason !== "completed"
-      ) {
-        throw new Error(`Abschluss von Epic #${item.number} in GitHub prüfen.`);
-      }
+      return complete.call(
+        this,
+        { item, completion, correction },
+        result,
+        current,
+        false,
+      );
     },
     async findFix(number, sha) {
-      if (
-        config.policy.feedback !== "continue" ||
-        !positive(number) ||
-        !oid(sha)
-      ) {
+      if (!positive(number) || !oid(sha)) {
         throw new Error("Ungültiger Bezug für ein Fix-Epic.");
       }
 
       return findCorrection(gh, root, number, sha);
     },
     async completeAutomatic(active, result, current) {
-      const { item, completion, correction } = active;
-      const { sha, build, evidence, acceptance } = result;
-      const pull = completion.pulls[0];
-      if (
-        config.policy.feedback !== "continue" ||
-        !oid(sha) ||
-        completion.sha !== sha ||
-        acceptance?.sha !== sha ||
-        !positive(pull?.number) ||
-        !current()
-      ) {
-        throw new Error(
-          "Automatische Abnahme ohne gültigen Merge- und Testbeleg.",
-        );
-      }
-      const integrated = await this.snapshot(item, { prNumber: pull.number });
-      if (
-        integrated?.merge_commit_sha !== sha ||
-        integrated.head.sha !== pull.head
-      ) {
-        throw new Error("Geänderter Stand bei der automatischen Abnahme.");
-      }
-      await this.verifyMerge(item, integrated);
-      const ticket = await gh(`${root}/issues/${item.number}`);
-      const link = correctionSource(ticket);
-      if (
-        link?.sha !== correction?.sha ||
-        link?.number !== correction?.number
-      ) {
-        throw new Error("Zuordnung der Korrektur hat sich geändert.");
-      }
-      const items = [item];
-      if (link) {
-        const source = await gh(`${root}/issues/${link.number}`);
-        const original = {
-          kind: "epic",
-          number: link.number,
-          id: source.node_id,
-        };
-
-        const previous = await this.snapshot(original);
-        const comparison = await gh(`${root}/compare/${link.sha}...${sha}`);
-
-        if (
-          correctionSource(source) ||
-          previous?.merge_commit_sha !== link.sha ||
-          comparison.status !== "ahead" ||
-          comparison.merge_base_commit?.sha !== link.sha
-        ) {
-          throw new Error(
-            "Die Korrektur enthält den ursprünglichen Merge nicht eindeutig.",
-          );
-        }
-        await this.verifyMerge(original, previous);
-        items.push(original);
-      }
-      const stories = acceptance.stories ?? [];
-      for (const target of items) {
-        await closeAcceptedStories(gh, root, target, stories, current);
-      }
-      for (const target of items) {
-        await this.recordBetaApproval(
-          {
-            issue: target.number,
-            sha,
-            build,
-            automatic: true,
-            pull: pull.number,
-            stories,
-            evidence,
-            correction,
-          },
-          current,
-        );
-        await this.finish(target, sha, current);
-      }
+      if (config.policy.feedback !== "continue")
+        throw new Error("Manuelle Testfreigabe erforderlich.");
+      return complete.call(this, active, result, current, true);
     },
     async betaApproved(receipt) {
       const body = marker(receipt);
@@ -711,14 +666,11 @@ export function createEpicGitHub({
         [],
         { pages: true },
       );
-
       return comments.some((comment) => exactApproval(comment, body));
     },
     async recordBetaApproval(receipt, current = () => true) {
       const body = marker(receipt);
-      if (await this.betaApproved(receipt)) {
-        return;
-      }
+      if (await this.betaApproved(receipt)) return;
       if (!current()) {
         throw new Error("Lauf vor der Abnahme angehalten.");
       }
@@ -734,11 +686,8 @@ export function createEpicGitHub({
       }
     },
     async followup(parent, number, marker) {
-      if (!positive(number) || parent === number) {
-        return false;
-      }
+      if (!positive(number) || parent === number) return false;
       const issue = await gh(root + "/issues/" + number);
-
       return (
         issue.state === "open" &&
         !issue.pull_request &&
@@ -748,4 +697,107 @@ export function createEpicGitHub({
       );
     },
   };
+
+  // Both profiles need the same integration, ticket and test evidence. Only
+  // the automatic profile may record an approval before human feedback.
+  async function complete(active, result, current, autoApprove) {
+    const { item, completion, correction } = active;
+    const { sha, build, evidence, acceptance } = result;
+    const pull = completion?.pulls?.[0];
+    if (
+      !oid(sha) ||
+      completion?.sha !== sha ||
+      completion.pulls?.length !== 1 ||
+      !oid(pull?.head) ||
+      acceptance?.sha !== sha ||
+      result.status !== "available" ||
+      !Number.isFinite(Date.parse(acceptance?.verifiedAt)) ||
+      (deliveryTargets ?? config.policy.targets).some(
+        (target) =>
+          !evidence?.some(
+            (entry) =>
+              entry.target === target &&
+              entry.sha === sha &&
+              entry.status === "available" &&
+              entry.receipt,
+          ),
+      ) ||
+      !positive(pull?.number) ||
+      !current()
+    ) {
+      throw new Error("Abnahme ohne gültigen Merge- und Testbeleg.");
+    }
+    const integrated = await this.snapshot(item, { prNumber: pull.number });
+    if (
+      integrated?.merge_commit_sha !== sha ||
+      integrated.head.sha !== pull.head
+    ) {
+      throw new Error("Geänderter Stand bei der Abnahme.");
+    }
+    await this.verifyMerge(item, integrated);
+    const ticket = await gh(`${root}/issues/${item.number}`);
+    const link = correctionSource(ticket);
+    if (link?.sha !== correction?.sha || link?.number !== correction?.number) {
+      throw new Error("Zuordnung der Korrektur hat sich geändert.");
+    }
+    const items = [item];
+    if (link) {
+      const source = await gh(`${root}/issues/${link.number}`);
+      const original = {
+        kind: source.labels?.some((label) => label.name === "type:bug")
+          ? "bug"
+          : "epic",
+        number: link.number,
+        id: source.node_id,
+      };
+      if (original.kind === "bug") {
+        original.cycle = await currentBug(original, { closed: true });
+      }
+      if (
+        (correction.kind && correction.kind !== original.kind) ||
+        (correction.cycle != null && correction.cycle !== (original.cycle ?? 0))
+      ) {
+        throw new Error(
+          "Ursprüngliches Ticket oder Zyklus der Korrektur geändert.",
+        );
+      }
+
+      const previous = await this.snapshot(original);
+      const comparison = await gh(`${root}/compare/${link.sha}...${sha}`);
+
+      if (
+        correctionSource(source) ||
+        previous?.merge_commit_sha !== link.sha ||
+        comparison.status !== "ahead" ||
+        comparison.merge_base_commit?.sha !== link.sha
+      ) {
+        throw new Error(
+          "Die Korrektur enthält den ursprünglichen Merge nicht eindeutig.",
+        );
+      }
+      await this.verifyMerge(original, previous);
+      items.push(original);
+    }
+    const stories = acceptance.stories ?? [];
+    for (const target of items) {
+      await closeAcceptedStories(gh, root, target, stories, current);
+    }
+    for (const target of items) {
+      if (autoApprove)
+        await this.recordBetaApproval(
+          {
+            issue: target.number,
+            sha,
+            build,
+            automatic: true,
+            pull: pull.number,
+            stories,
+            evidence,
+            correction,
+          },
+          current,
+        );
+      await closeTicket(target, current);
+    }
+  }
 }

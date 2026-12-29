@@ -1,11 +1,9 @@
 import { createHash } from "node:crypto";
 
-// The private profile selects who initiates the merge. GitHub enforces the
+// The active project profile selects who initiates the merge. GitHub enforces the
 // repository's branch rules for the shared project App.
 export function epicPolicy(repo, value, deployment) {
-  if (value === undefined) {
-    return null;
-  }
+  if (value === undefined) return null;
   if (
     value?.repo !== repo ||
     !["owner", "ralph"].includes(value.merge) ||

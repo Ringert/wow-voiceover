@@ -1,13 +1,14 @@
 ---
 okf_version: "0.2"
 ---
+
 # LLM Wiki – wow-voiceover
 
 Die gemeinsame Wissensbasis verbindet vollständige Regeln, belegten Projektkontext, Themensynthesen und nachvollziehbare Quellen. Lade zuerst den Auftrag, den einschlägigen Rollenvertrag und direkt betroffene Dateien. Die [Ladematrix](../AGENTS.md#kontext-gezielt-laden) benennt Pflichtquellen nach Anlass. Bereits vollständig vorhandene unveränderte Regeln und gültige Evidenz werden weiterverwendet.
 
 ## Einstieg
 
-- [Projekt einrichten](project/project-initialization.md) – Vorhandene Arbeit, Designwahl und Testwege.
+- [Projekt einrichten oder ändern](project/project-initialization.md) – lokaler Status, Designwahl und Testwege. Ralph bleibt im öffentlichen Fork deaktiviert.
 - [wow-voiceover im Zusammenhang](overview.md) - Verbindet Addon, Audiogenerierung, Rollen, Entwicklung und Wissenspflege.
 - [Aufbau und Pflege des LLM Wikis](schema.md) - Lokale Regeln für OKF-Seiten, Quellenaufnahme, belegte Antworten und die Pflege zusammenhängenden Wissens.
 

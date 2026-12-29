@@ -1,23 +1,25 @@
 ---
 type: Policy
 title: Projektspezifische Skills
-description: belegte Rollen-/Stackabdeckung, gezielte Installation unter `.codex`, lokaler Prüfstatus und Quellenprüfung alle
+description:
+  belegte Rollen-/Stackabdeckung, gezielte Installation unter `.codex`, lokaler Prüfstatus und Quellenprüfung alle
   sieben Tage oder bei Änderungen.
 tags:
-- shared
-- skills
+  - shared
+  - skills
 status: stable
 scope: shared
 sources:
-- id: template-adoption
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/skills.md
-- id: original
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/skills.md
-  title: 'Vorlage vor der Wiki-Migration: standards/skills.md'
+  - id: template-adoption
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/skills.md
+  - id: original
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/skills.md
+    title: "Vorlage vor der Wiki-Migration: standards/skills.md"
 generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-27T10:48:08Z"
 ---
+
 # Projektspezifische Skills
 
 Die folgenden Pfade, die serielle Auswahl durch den Tech Lead und der lokale Prüfstatus gehören zu Codex. Für OpenCode prüft der Orchestrator die [Projekt-Skills](../../.opencode/skills/) nach dem [OpenCode-Leitfaden](../project/opencode.md). Technische Fragen klärt er mit dem Developer.
@@ -28,17 +30,23 @@ Prüfe die benötigten Fähigkeiten für die vorhandenen Rollen und den bestäti
 
 Der Hauptchat koordiniert Abgleich, Installation und lokalen Status. Im Goal übernimmt der Tech Lead erforderliche Auswahl- und Kompatibilitätsentscheidungen seriell; der Orchestrator setzt die begründete Auswahl um. Bei direktem Einrichtungsauftrag arbeitet der Hauptchat im erteilten Scope. Fachrollen melden konkrete Lücken und installieren nicht unabhängig voneinander. Keine künstlichen Release-Tickets, zusätzlichen Implementierungs-PRs oder parallelen Rollenaufträge.
 
-| Anlass | Erforderliche Aktion |
-| --- | --- |
+| Anlass                                                                                                                               | Erforderliche Aktion                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Erster Projektauftrag, Beginn einer Sitzung oder eines Goals, Wiederaufnahme einschließlich automatischer Fortsetzung, nächste Story | lokaler Abgleich von Cache, Projektbindung, relevanten Eingangsänderungen, installierten Dateien und Suchpfaden; bei gültigem Nachweis keine erneute Recherche oder Netzabfrage |
-| Letzte erfolgreiche Quellenprüfung mindestens sieben Tage alt oder kein gültiger Quellennachweis | betroffene Originalquellen aktuell prüfen; unveränderte Auswahl und Downloads weiterverwenden |
-| Bestätigte Änderung an Rollen, Rollenverträgen, Stack, relevanten Versionen, Skillbedarf oder Laufzeit/Suchpfaden | betroffene Abdeckung und Kompatibilität sofort neu prüfen; betroffene Skillquellen unabhängig von der Frist abgleichen |
-| Konkreter Sicherheits- oder Kompatibilitätshinweis | betroffenen Nachweis sofort neu bewerten und Quelle prüfen; sicherheitsrelevante nötige Korrektur nicht bis zum Wochenabgleich verschieben |
-| Einzelner Werkzeugaufruf oder Rollenübergabe ohne diese Änderungen | kein zusätzlicher Skill-Abgleich |
+| Letzte erfolgreiche Quellenprüfung mindestens sieben Tage alt oder kein gültiger Quellennachweis                                     | betroffene Originalquellen aktuell prüfen; unveränderte Auswahl und Downloads weiterverwenden                                                                                   |
+| Bestätigte Änderung an Rollen, Rollenverträgen, Stack, relevanten Versionen, Skillbedarf oder Laufzeit/Suchpfaden                    | betroffene Abdeckung und Kompatibilität sofort neu prüfen; betroffene Skillquellen unabhängig von der Frist abgleichen                                                          |
+| Konkreter Sicherheits- oder Kompatibilitätshinweis                                                                                   | betroffenen Nachweis sofort neu bewerten und Quelle prüfen; sicherheitsrelevante nötige Korrektur nicht bis zum Wochenabgleich verschieben                                      |
+| Einzelner Werkzeugaufruf oder Rollenübergabe ohne diese Änderungen                                                                   | kein zusätzlicher Skill-Abgleich                                                                                                                                                |
 
 Zusammenfallende Anlässe im selben Hauptchat-Turn werden einmal behandelt. „Sofort“ bedeutet vor der davon abhängigen Aktion im laufenden Arbeitskontext, keinen Hintergrunddienst. Einrichtung und Prüfung erfolgen ausschließlich bei Bedarf im gestarteten Container, niemals über Containerstart, Lifecycle-Hooks, Shellprofile oder Editor-Tasks; `.devcontainer/` bleibt unverändert.
 
 ## Bedarf und Auswahl
+
+In OpenCode gelten die Projektrollen und deren Modelle auch für Skills. Die für das Ergebnis verantwortliche Rolle entscheidet am konkreten Auftrag. Kann sie den Nutzerweg mit vorhandenem Code, Werkzeugen und Vertrag prüfen, beginnt sie damit. Bei einer wiederkehrenden, ungeklärten Fehlerursache kommt [systematic-debugging](../../.opencode/skills/systematic-debugging/SKILL.md) infrage, bei einer beauftragten Vereinfachung [behavior-preserving-refactoring](../../.opencode/skills/behavior-preserving-refactoring/SKILL.md). Die [Projektkommunikation](../project/ralph.md#rückfragen-und-feedback) bleibt im Hauptchat. Eine offene Stackentscheidung bleibt in [Projekt-Tech-Stack](../project/tech-stack.md) offen.
+
+Prüfe bei einer Abweichung Suchpfad, Projektkonfiguration und Rollenrechte. Lade bei Bedarf die Konfiguration im Terminalchat mit `/reload` neu und wiederhole die Laufzeitprüfung. Ein Metadatencheck allein belegt die Laufzeiterkennung noch nicht.
+
+Für Codex:
 
 1. Ermittle tatsächlich vorhandene Rollen aus `.codex/agents/*.toml` und ihren Verträgen, einschließlich Koordination, Produkt, UX, Technik, Entwicklung, Review und Dokumentation. Skills ändern weder Modelle noch Befugnisse oder den seriellen Prozess.
 2. Ermittle den bestätigten Stack aus [Projekt-Tech-Stack](../project/tech-stack.md), Manifesten, Lockdateien und verbindlichen Auftrags-/GitHub-Entscheidungen. Unterscheide bestätigte Auswahl von installiertem Bestand. Containerbasis und kopierte Vorlagenwerkzeuge sind kein Produktstack. `To be defined`, `TBD`, leere, widersprüchliche oder teilweise geklärte Angaben bleiben offen; nicht benötigte Komponenten brauchen eine begründete Geltungsgrenze.
@@ -50,7 +58,7 @@ Bei offenem Stack bearbeite bereits entscheidbare Rollen- und bestätigte Stackb
 
 ## Installation und Verfügbarkeit
 
-OpenCode enthält den [Signal-Skill](../../.opencode/skills/signal-communication/SKILL.md); für Codex bleibt der Chat der Kommunikationsweg. Maßgeblich ist die [Integrationsgrenze](signal-integration.md). Die vorhandenen Rollenverträge, Python-Werkzeuge, GitHub CLI und gezielte Quellcodeprüfung tragen den aktuellen Dokumentations- und Workflowauftrag. Weitere Skills werden erst für einen konkret ungedeckten Bedarf ausgewählt; es wird keine erfolgreiche spätere Modell-, Addon- oder Diensteprüfung vorweggenommen.
+Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. Prüfe die [Skills im Projekt](../project/opencode.md#werkzeuge-für-opencode).
 
 Installiere jeden ausgewählten zusätzlichen Skill vollständig mit benötigten Skripten, Referenzen, Assets und Lizenzhinweisen aus der geprüften Quelle. Verwende vorhandene Installer, etwa `skill-installer` mit explizitem `--dest <repository>/.codex/skills` und dokumentiertem `--ref`. Das globale Standardziel ist nicht das Projektziel. Downloadlink, leeres Verzeichnis oder alleinige `SKILL.md` trotz benötigter Ressourcen genügen nicht. Identisch vorhandene Skills werden wiederverwendet.
 
@@ -66,17 +74,17 @@ Verifiziere nach Installation, relevanter Änderung oder Laufzeit-/Suchpfadwechs
 
 Nutze genau `.codex/skills-check.json`, von Git ignoriert und nicht als erfolgreicher Vorlagenstand kopiert. Er enthält nur Werkzeugauswahl und Prüfstatus, keine Planung, Rollenübergaben, Zugangsdaten oder privaten Nachweise. Zeitpunkte stehen in UTC mit Zeitzone.
 
-| Feld | Inhalt |
-| --- | --- |
-| `schemaVersion` | `2`; alte oder unbekannte Formate werden anhand realer Quellen neu bewertet, ihre früheren Erfolgswerte nicht übernommen |
-| `status` | `not_checked`, `pending_stack`, `incomplete` oder `complete` gemäß unten |
-| `project` | geprüfte Repository-Identität ohne Zugangsdaten und aufgelöster Checkout-Pfad |
-| `inputs` | Quellen/Fingerprints der Rollen samt Verträgen, bestätigten Stackentscheidungen, relevanten Versionsdateien, dieses Standards sowie Laufzeit und Einbindung |
-| `roles`, `stack` | getrennte Abdeckung je Fähigkeit mit `native`, `skill` oder `not_required`, Begründung/Evidenz und offenen Anforderungen; Stackzustand `unknown`, `partial` oder `defined` mit Komponenten, Versionen und Quellen |
-| `research` | Kandidaten, Originalquellen, Fassungen/Abrufdaten, Auswahlgründe, relevante Ablehnungen und verbleibende Recherche |
-| `skills` | je ausgewähltem Skill Quelle/Quellpfad, beobachteter Branch oder Releasekanal, genaue installierte Revision, Inhaltsfingerprint, Installations-/Suchpfad und tatsächlicher Erkennungsnachweis |
-| `updates` | Status `not_checked`, `current`, `available` oder `failed`; je Quelle letzte geprüfte Revision, `lastAttemptAt`, `lastSuccessAt`, `validUntil`, gegebenenfalls ETag, Fehler und `nextRetryAt` |
-| `checkedAt`, `lastCompleteAt`, `pending` | letzter lokaler Abgleich, letzter belegter Gesamterfolg und konkrete Lücken samt nächstem nötigem Schritt |
+| Feld                                     | Inhalt                                                                                                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                          | `2`; alte oder unbekannte Formate werden anhand realer Quellen neu bewertet, ihre früheren Erfolgswerte nicht übernommen                                                                                          |
+| `status`                                 | `not_checked`, `pending_stack`, `incomplete` oder `complete` gemäß unten                                                                                                                                          |
+| `project`                                | geprüfte Repository-Identität ohne Zugangsdaten und aufgelöster Checkout-Pfad                                                                                                                                     |
+| `inputs`                                 | Quellen/Fingerprints der Rollen samt Verträgen, bestätigten Stackentscheidungen, relevanten Versionsdateien, dieses Standards sowie Laufzeit und Einbindung                                                       |
+| `roles`, `stack`                         | getrennte Abdeckung je Fähigkeit mit `native`, `skill` oder `not_required`, Begründung/Evidenz und offenen Anforderungen; Stackzustand `unknown`, `partial` oder `defined` mit Komponenten, Versionen und Quellen |
+| `research`                               | Kandidaten, Originalquellen, Fassungen/Abrufdaten, Auswahlgründe, relevante Ablehnungen und verbleibende Recherche                                                                                                |
+| `skills`                                 | je ausgewähltem Skill Quelle/Quellpfad, beobachteter Branch oder Releasekanal, genaue installierte Revision, Inhaltsfingerprint, Installations-/Suchpfad und tatsächlicher Erkennungsnachweis                     |
+| `updates`                                | Status `not_checked`, `current`, `available` oder `failed`; je Quelle letzte geprüfte Revision, `lastAttemptAt`, `lastSuccessAt`, `validUntil`, gegebenenfalls ETag, Fehler und `nextRetryAt`                     |
+| `checkedAt`, `lastCompleteAt`, `pending` | letzter lokaler Abgleich, letzter belegter Gesamterfolg und konkrete Lücken samt nächstem nötigem Schritt                                                                                                         |
 
 `not_checked` gilt ohne verwertbaren lokalen Abgleich, auch bei fremdem oder beschädigtem Cache. `pending_stack` gilt bei unbekanntem oder teilweise geklärtem Stack; nutzbare Einzelnachweise bleiben erhalten. `incomplete` gilt bei definiertem Stack mit noch fehlender Abdeckung, erforderlicher Installation, Erkennung, Kompatibilität oder fälliger Quellenprüfung.
 

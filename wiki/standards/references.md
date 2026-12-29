@@ -3,18 +3,19 @@ type: Reference
 title: Fachliche Referenzen
 description: Primärquellen und Aktualisierungsregeln.
 tags:
-- shared
-- references
+  - shared
+  - references
 status: stable
 scope: shared
 sources:
-- id: original
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/references.md
-  title: 'Vorlage vor der Wiki-Migration: standards/references.md'
+  - id: original
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/references.md
+    title: "Vorlage vor der Wiki-Migration: standards/references.md"
 generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-26T14:44:28Z"
 ---
+
 # Fachliche Referenzen
 
 ## Quellenregel
@@ -160,7 +161,7 @@ Die inhaltliche Zuständigkeit von Tech Lead und Product Owner sowie die Ausfüh
 
 ### Signal-Bridge
 
-Primärquellen für die [implementierte Signal-Anbindung](signal-integration.md), geprüft am 7. September 2026. Die versionsgebundenen Adapter werden bei einem Laufzeitwechsel gezielt neu geprüft; diese Liste behauptet keine persönliche Konto- oder Handyabnahme.
+Historische Quellen zum [früheren Signal-Vertrag](signal-integration.md). Heute gilt der [OpenCode-Hauptchat](../project/opencode.md).
 
 - [OpenAI: App Server](https://learn.chatgpt.com/docs/app-server): Thread-/Goal-Bezug und JSON-RPC-Transporte. Ein zusätzlicher Server übernimmt keine vorhandene private IDE-Sitzung automatisch.
 - [OpenAI: MCP](https://developers.openai.com/codex/mcp/) und [Konfigurationsreferenz](https://learn.chatgpt.com/docs/config-file/config-reference): projektbezogene stdio-Integration in vertrauenswürdigen Repositories, optionaler Server mit `required = false`, Start-/Werkzeugtimeouts und Freigaben je Werkzeug. Allgemeine Sandbox- und Freigaberegeln bleiben erhalten.

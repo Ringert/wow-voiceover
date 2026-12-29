@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { constants } from "node:fs";
 import { locate } from "./project-profile.mjs";
 import { epicProfile } from "./epic-state.mjs";
-import { epicPolicy } from "./epic-policy.mjs";
+import { readSettings, settingsFile } from "./settings.mjs";
 import { appOrigin } from "./git-access.mjs";
 import { projectAccess, SetupError } from "./github-app-token.mjs";
 
@@ -20,9 +20,7 @@ export async function makePrivate(path) {
   if (!st?.isFile()) {
     throw new BootstrapError(label + " fehlt oder ist keine echte Datei.");
   }
-  if ((st.mode & 0o777) === 0o600 && st.uid === process.getuid()) {
-    return;
-  }
+  if ((st.mode & 0o777) === 0o600 && st.uid === process.getuid()) return;
   const tmp = join(path, "..", ".setup-" + randomUUID());
   try {
     const input = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -59,9 +57,7 @@ export async function makePrivate(path) {
     }
     await rename(tmp, path);
   } catch (error) {
-    if (error instanceof BootstrapError) {
-      throw error;
-    }
+    if (error instanceof BootstrapError) throw error;
     throw new BootstrapError(
       label +
         " konnte nicht privat gespeichert werden. Schreibrechte und Dateisystem prüfen.",
@@ -76,29 +72,13 @@ async function main() {
   const project = process.argv[2];
   const info = locate(project);
   appOrigin(info.checkout, info.repo);
-  const config = await readFile(
-    join(info.directory, "config.json"),
-    "utf8",
-  ).catch((error) => {
-    if (error.code !== "ENOENT") {
-      throw error;
-    }
-
-    return "{}";
-  });
-
-  const settings = JSON.parse(config);
-  const policy = epicPolicy(
-    info.repo,
-    settings?.epicPolicy,
-    settings?.deployment,
-  );
   const profile = await localProfile(project, info);
 
-  if (!policy) {
-    console.log(
-      "GitHub-App für den bestehenden klassischen Ablauf geprüft. Kein Epic-Profil angelegt.",
-    );
+  const configured = (
+    await lstat(join(project, settingsFile)).catch(() => null)
+  )?.isFile();
+  if (!configured || (readSettings(project).ralph.mode ?? "epic") !== "epic") {
+    console.log("GitHub-App geprüft. Kein Epic-Profil angelegt.");
 
     return;
   }
@@ -149,14 +129,12 @@ async function localProfile(project, info) {
       );
     }
   }
-  for (const file of ids) {
-    await makePrivate(join(secrets, file));
-  }
+  for (const file of ids) await makePrivate(join(secrets, file));
 
   return epicProfile(await projectAccess(project, info.repo, { check: true }));
 }
 
-if (process.argv[2]) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(
       "Ralph-Setup-Fehler: " +

@@ -9,6 +9,7 @@ import { createEpicGitHub, epicBranch } from "../ralph/epic-github.mjs";
 import { checkPolicy, epicPolicy } from "../ralph/epic-policy.mjs";
 import { projectAccess } from "../ralph/github-app-token.mjs";
 import { Journal, receive } from "../ralph/state.mjs";
+import { mergeReminder, publishNotice } from "../communication/chat.mjs";
 
 const repo = "example/app";
 const root = `repos/${repo}`;
@@ -158,20 +159,17 @@ function fixture(t, merge = "ralph") {
         };
       case `${root}/pulls/24/merge`:
         remote.merges.push(args);
-        if (remote.denied) {
+        if (remote.denied)
           throw Object.assign(new Error(), {
             stderr: "gh: blocked (HTTP 405)",
           });
-        }
         Object.assign(remote.pr, {
           merged: true,
           state: "closed",
           merge_commit_sha: integrated,
           merged_at: "2026-01-02T03:04:05Z",
         });
-        if (remote.lost) {
-          throw new Error("lost response");
-        }
+        if (remote.lost) throw new Error("lost response");
         return { merged: true, sha: integrated };
       case `${root}/compare/${integrated}...dev`:
         return { status: "identical", merge_base_commit: { sha: integrated } };
@@ -215,8 +213,8 @@ function fixture(t, merge = "ralph") {
   journal.edit((run) =>
     Object.assign(run, {
       sessionID: "ses_main",
-      signalReady: true,
-      signalConnection: "ready",
+      channel: "opencode",
+      chatReady: true,
     }),
   );
   const deps = {
@@ -236,23 +234,279 @@ function fixture(t, merge = "ralph") {
       message: "Reviewed",
       review: [`24:${sha}`],
     });
-  return { github, remote, journal, step, review, policy };
+  return { github, remote, journal, step, review, policy, deps };
 }
 
-test("Epic setup and recovery stay disabled on the public fork", async (t) => {
-  for (const merge of ["owner", "ralph"]) {
-    const { github, remote } = fixture(t, merge);
-    remote.repository.private = false;
-    await assert.rejects(github.preflight(), /privates Repo/);
-    remote.repository.default_branch = "master";
-    await assert.rejects(github.recoveryEvidence("master"), /privates Repo/);
-    remote.repository.private = true;
-    await assert.rejects(github.preflight(), /main oder dev/);
-    remote.repository.default_branch = "dev";
-    assert.equal(await github.preflight(), true);
-    assert.equal(remote.created, 0);
-    assert.deepEqual(remote.merges, []);
+function workflows(f, ...entries) {
+  const requests = [];
+  const statuses = {};
+  const automation = entries.map(
+    ([name, trigger, required = true, state = "active"]) => ({
+      kind: "ci",
+      name,
+      workflow: `${name}.yml`,
+      branch: "dev",
+      trigger,
+      required,
+      state,
+    }),
+  );
+  f.deps.settings = { automation };
+  f.github.runGitHub = async (command, args) => {
+    assert.equal(command, "gh");
+    assert.deepEqual(args.slice(0, 3), ["api", "--method", "GET"]);
+    const url = new URL(args[3], "https://api.github.com/");
+    const match = url.pathname.match(
+      /^\/repos\/example\/app\/actions\/workflows\/(\w+)\.yml\/runs$/,
+    );
+    const name = match[1];
+    const sha = url.searchParams.get("head_sha");
+    const event = url.searchParams.get("event");
+    const isPR = event === "pull_request";
+    requests.push({ name, sha });
+    const result =
+      typeof statuses[name] === "function" ? statuses[name]() : statuses[name];
+    if (!result) return JSON.stringify({ total_count: 0, workflow_runs: [] });
+    const run = {
+      id: 8,
+      run_number: 1,
+      path: `.github/workflows/${name}.yml`,
+      head_branch: isPR ? epicBranch(item) : "dev",
+      head_sha: sha,
+      event,
+      repository: project,
+      status: result === "pending" ? "in_progress" : "completed",
+      conclusion: result === "pending" ? null : result,
+      pull_requests: isPR
+        ? [
+            {
+              number: 24,
+              base: { ref: "dev", repo: project },
+              head: { sha, repo: project },
+            },
+          ]
+        : [],
+    };
+    return JSON.stringify({ total_count: 1, workflow_runs: [run] });
+  };
+  return { requests, statuses };
+}
+
+test("PR-CI bindet den aktuellen Head und prüft direkt vor dem Merge erneut", async (t) => {
+  const f = fixture(t);
+  const { requests, statuses } = workflows(
+    f,
+    ["pr", "pull_request"],
+    ["dev", "push"],
+  );
+  f.review();
+  await f.step();
+  assert.equal(
+    f.journal.read().epicLifecycle.workflows.pr.rows[0].state,
+    "unknown",
+  );
+  assert.equal(f.journal.read().active.phase, "working");
+  statuses.pr = "pending";
+  await f.step();
+  assert.equal(f.remote.merges.length, 0);
+  statuses.pr = "success";
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "merge");
+  let count = 0;
+  statuses.pr = () => (++count === 1 ? "success" : "pending");
+  await f.step();
+  assert.equal(count, 2);
+  assert.equal(f.remote.merges.length, 0);
+  const next = "c".repeat(40);
+  f.remote.pr.head.sha = next;
+  await f.step();
+  assert.equal(f.journal.read().active.mergeHead, undefined);
+  assert.equal(f.journal.read().epicLifecycle.workflows.pr.sha, next);
+  statuses.pr = "success";
+  await f.step();
+  assert.match(f.journal.read().active.dispatch.text, new RegExp(next));
+  assert.equal(f.remote.merges.length, 0);
+  f.review(next);
+  await f.step();
+  await f.step();
+  assert.ok(f.remote.merges[0].includes(`sha=${next}`));
+  assert.ok(requests.every(({ name }) => name === "pr"));
+});
+
+test("Fehlgeschlagene oder ausbleibende Pflicht-CI führt zur Nacharbeit am selben PR", async (t) => {
+  for (const failed of [false, true]) {
+    const f = fixture(t);
+    let time = Date.now();
+    f.deps.now = () => time;
+    const { statuses } = workflows(f, ["verify", "pull_request"]);
+    f.review();
+    if (!failed) {
+      await f.step();
+      time += 1_800_000;
+      statuses.verify = "pending";
+      await f.step();
+      time += 1_800_000;
+    } else statuses.verify = "failure";
+    await f.step();
+    const { active } = f.journal.read();
+    assert.equal(active.phase, "dispatch");
+    assert.equal(active.reviews[24], undefined);
+    assert.match(active.dispatch.text, /verify\.yml/);
+    assert.equal(f.remote.merges.length, 0);
+    assert.equal(f.remote.created, 1);
   }
+});
+
+test("Die CI auf dev gilt für die Merge-Revision und sperrt Abnahme bei Fehler", async (t) => {
+  const f = fixture(t);
+  const { requests, statuses } = workflows(f, ["verify", "push"]);
+  let submitted = 0;
+  f.deps.delivery = {
+    deploy: async () => {
+      submitted++;
+    },
+  };
+  f.review();
+  await f.step();
+  await f.step();
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "deploy");
+  assert.equal(requests.length, 0);
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "deploy");
+  statuses.verify = "failure";
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "diagnosis");
+  assert.match(f.journal.read().active.diagnosis.reason, /Pflicht-CI/);
+  assert.deepEqual(
+    requests,
+    Array(2).fill({ name: "verify", sha: integrated }),
+  );
+  assert.equal(submitted, 0);
+});
+
+test("Optionale Fehler werden einmal gemeldet, manuelle und verschobene Module bleiben unberührt", async (t) => {
+  const f = fixture(t);
+  const { requests, statuses } = workflows(
+    f,
+    ["optional", "pull_request", false],
+    ["manual", "manual", false],
+    ["later", "push", true, "deferred"],
+  );
+  let time = Date.now();
+  f.deps.now = () => time;
+  f.review();
+  statuses.optional = "pending";
+  await f.step();
+  await f.step();
+  await f.step();
+  assert.equal(f.remote.merges.length, 1);
+  assert.equal(f.journal.read().epicLifecycle.observations.length, 1);
+  time += 61_000;
+  statuses.optional = "failure";
+  f.deps.delivery = { deploy: async () => ({ status: "processing" }) };
+  await f.step();
+  const run = f.journal.read();
+  assert.deepEqual(run.epicLifecycle.observations, []);
+  assert.equal(run.pendingNotifications, 1);
+  assert.equal(f.journal.dueNotice(time).event, "automation");
+  await f.step();
+  assert.equal(f.journal.read().pendingNotifications, 1);
+  assert.ok(
+    requests.every(({ name, sha }) => name === "optional" && sha === head),
+  );
+});
+
+test("Nachprüfung eines geschlossenen Tickets liest den integrierten Stand ohne Checkout", async (t) => {
+  const f = fixture(t, "owner");
+  f.review();
+  await f.step();
+  const next = "d".repeat(40);
+  Object.assign(f.remote.pr, {
+    merged: true,
+    state: "closed",
+    merge_commit_sha: integrated,
+    merged_at: "2026-01-02T03:04:05Z",
+  });
+  f.remote.pr.head.sha = next;
+  f.deps.github.verifyEpic = () =>
+    assert.fail("Kein offenes Ticket für ein nachträgliches Review anfordern");
+  f.deps.epic.prepareCheckout = () => assert.fail("Kein Branchwechsel");
+  const prompts = [];
+  f.deps.sessions = async () => ({
+    inspect: () => ({ state: "idle" }),
+    prompt: async ({ text, stillCurrent }) => {
+      assert.ok(await stillCurrent());
+      prompts.push(text);
+    },
+  });
+  await f.step();
+  f.remote.pr.head.sha = head;
+  await assert.rejects(f.step(), /Integrierter Stand/);
+  assert.equal(prompts.length, 0);
+  f.remote.pr.head.sha = next;
+  await f.step();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /nur lesend/);
+  assert.match(prompts[0], new RegExp(integrated));
+  assert.doesNotMatch(prompts[0], /Pushe nur/);
+  f.review(next);
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "deploy");
+  assert.equal(f.remote.merges.length, 0);
+});
+
+test("Ohne Merge geschlossener PR bleibt zugeordnet und benötigt nach neuem Push ein neues Review", async (t) => {
+  const f = fixture(t, "owner");
+  f.review();
+  await f.step();
+  f.remote.pr.state = "closed";
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "closed-pr");
+  assert.equal(await f.step(), false);
+  assert.equal(f.remote.created, 1);
+  assert.deepEqual(f.remote.merges, []);
+  assert.equal(f.journal.read().lastDelivery, null);
+  f.remote.pr.state = "open";
+  f.remote.pr.head.sha = "d".repeat(40);
+  await f.step();
+  await f.step();
+  assert.equal(f.journal.read().active.phase, "dispatch");
+  assert.match(f.journal.read().active.dispatch.text, /code_reviewer/);
+  assert.equal(f.journal.read().active.mergeHead, undefined);
+  assert.equal(f.remote.created, 1);
+});
+
+test("Manueller Merge erinnert nur nach erneutem PR-Abgleich und löscht veraltete Hinweise", async (t) => {
+  const f = fixture(t, "owner");
+  let time = Date.now();
+  f.deps.now = () => time;
+  const calls = [];
+  const api = {
+    announce: async () => true,
+    notify: async (_session, id, type, clear) =>
+      calls.push({ id, type, clear: !!clear }),
+    inspect: async () => ({ state: "idle" }),
+  };
+  f.deps.sessions = async () => api;
+  f.review();
+  await f.step();
+  const run = () => f.journal.read();
+  await publishNotice(f.journal, run(), api, f.deps.now);
+  await f.step();
+  assert.equal(calls.length, 1);
+  time += 600_000;
+  await mergeReminder(f.journal, run(), api, f.deps.now);
+  assert.equal(calls.length, 1);
+  await f.step();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], calls[1]);
+  time += 600_000;
+  f.remote.pr.head.sha = "d".repeat(40);
+  await f.step();
+  await mergeReminder(f.journal, run(), api, f.deps.now);
+  assert.deepEqual(calls[2], { ...calls[0], clear: true });
+  assert.equal(run().mergeReminder, undefined);
 });
 
 test("Ralph requests an independent review and merges only its reported head", async (t) => {
@@ -404,4 +658,22 @@ test("A lost merge response is reconciled from the integrated dev commit", async
   assert.equal(journal.read().active.phase, "deploy");
   assert.equal(journal.read().active.completion.sha, integrated);
   assert.equal(remote.merges.length, 1);
+});
+
+test("Epic setup and recovery stay disabled on the public fork", async (t) => {
+  for (const merge of ["owner", "ralph"]) {
+    const { github, remote } = fixture(t, merge);
+    delete remote.repository.private;
+    await assert.rejects(github.preflight(), /privates Repo/);
+    remote.repository.private = false;
+    await assert.rejects(github.preflight(), /privates Repo/);
+    remote.repository.default_branch = "master";
+    await assert.rejects(github.recoveryEvidence("master"), /privates Repo/);
+    remote.repository.private = true;
+    await assert.rejects(github.preflight(), /main oder dev/);
+    remote.repository.default_branch = "dev";
+    assert.equal(await github.preflight(), true);
+    assert.equal(remote.created, 0);
+    assert.deepEqual(remote.merges, []);
+  }
 });

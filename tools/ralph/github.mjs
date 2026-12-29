@@ -26,12 +26,17 @@ const requiredLabels = [
 
 const pageInfo = "pageInfo { hasNextPage endCursor }";
 const repoHeader = "id nameWithOwner defaultBranchRef { name target { oid } }";
-const issueFields = `
-  id number title url body createdAt updatedAt state stateReason repository { id nameWithOwner }
-  author { __typename login } parent { id } milestone { id state }
+export const bugFields = `
+  id number title body state locked repository { id nameWithOwner }
+  parent { id } subIssues(first:1) { totalCount }
   reopenings:timelineItems(itemTypes:[REOPENED_EVENT],last:1){totalCount}
   labels(first:100) { nodes { name } pageInfo { hasNextPage } }
   issueDependenciesSummary { blockedBy }
+`;
+const issueFields = `
+  ${bugFields}
+  url createdAt updatedAt stateReason
+  author { __typename login } milestone { id state }
   assignedActors(first:1) { totalCount }
   assignees(first:10) { nodes { login } pageInfo { hasNextPage } }
   linkedBranches(first:100) { totalCount nodes { ref {name repository {id}} } pageInfo {hasNextPage} }
@@ -145,6 +150,37 @@ function type(issue) {
   return types.length === 1 ? types[0].slice(5) : null;
 }
 
+export function standaloneBug(issue) {
+  const body = issue.body?.replace(/<!--[\s\S]*?-->/g, "").trim();
+  if (
+    type(issue) !== "bug" ||
+    issue.parent !== null ||
+    issue.subIssues?.totalCount !== 0 ||
+    issue.locked !== false ||
+    issue.issueDependenciesSummary?.blockedBy !== 0 ||
+    excludedFromEpicQueue(issue) ||
+    !issue.title?.trim() ||
+    !body ||
+    /^_No response_$/i.test(body)
+  )
+    return false;
+
+  // Free-form reports are allowed. For the repository form, both mandatory
+  // answers must survive subsequent edits to the issue.
+  const sections = body.split(/^###[ \t]+/m).slice(1);
+  const required = ["Was passiert?", "Was sollte passieren?"];
+  const form = [...required, "Wie lässt sich der Fehler auslösen?"];
+  const answer = (title) =>
+    sections.find((part) => part.split(/\r?\n/, 1)[0].trim() === title);
+  return (
+    !form.some((title) => answer(title) !== undefined) ||
+    required.every((title) => {
+      const text = answer(title)?.split(/\r?\n/).slice(1).join("\n").trim();
+      return text && !/^_No response_$/i.test(text);
+    })
+  );
+}
+
 // Keep the first assignment tied to the agreed content. A comment, for
 // example, may change updatedAt without changing the product requirement.
 function setupRevision(issue) {
@@ -152,15 +188,21 @@ function setupRevision(issue) {
   if (
     !title?.trim() ||
     !body?.replace(/<!--[\s\S]*?-->/g, "").trim() ||
-    !milestone?.id ||
-    milestone.state !== "OPEN"
+    (milestone
+      ? !milestone.id || milestone.state !== "OPEN"
+      : type(issue) !== "bug")
   ) {
     return null;
   }
 
   return createHash("sha256")
     .update(
-      JSON.stringify([title, body, milestone.id, issue.reopenings?.totalCount]),
+      JSON.stringify([
+        title,
+        body,
+        milestone?.id,
+        issue.reopenings?.totalCount,
+      ]),
     )
     .digest("hex");
 }
@@ -323,7 +365,6 @@ export function createGitHub({
   const defaultBranches = epicMode ? ["main", "dev"] : ["main"];
   const api = (args) =>
     runGitHub("gh", ["api", "--hostname", "github.com", ...args]);
-
   const rest = async (path, args = []) =>
     JSON.parse(await api([path, ...args]));
 
@@ -430,7 +471,6 @@ export function createGitHub({
     const writer = await rest(
       `${path}/issues/${positiveNumber(issue.number, "Epic")}`,
     );
-
     return (
       writer.node_id === issue.id &&
       !writer.pull_request &&
@@ -459,11 +499,14 @@ export function createGitHub({
   }
 
   function eligible(issue, repositoryId) {
+    if (issue?.repository?.id !== repositoryId || issue.state !== "OPEN") {
+      return false;
+    }
+    const kind = type(issue);
+    if (epicMode && kind === "bug") return standaloneBug(issue);
     return (
-      issue?.repository?.id === repositoryId &&
-      issue.state === "OPEN" &&
       issue.parent === null &&
-      ["epic", "bug"].includes(type(issue)) &&
+      ["epic", "bug"].includes(kind) &&
       !excludedFromEpicQueue(issue) &&
       issue.issueDependenciesSummary?.blockedBy === 0
     );
@@ -486,7 +529,9 @@ export function createGitHub({
       !connection(issue.linkedBranches, "linked branches").every(
         (link) =>
           link.ref?.repository?.id === issue.repository.id &&
-          priorBugBranch(link.ref.name, issue.number, item.cycle),
+          (priorBugBranch(link.ref.name, issue.number, item.cycle) ||
+            (epicMode &&
+              priorFeatureBranch(link.ref.name, issue.number, item.cycle))),
       )
     ) {
       return false;
@@ -494,7 +539,7 @@ export function createGitHub({
     if (issue.assignedActors?.totalCount === 0) {
       return true;
     }
-    if (!item.cycle || !ownsAssignment(issue, viewer)) {
+    if (epicMode || !item.cycle || !ownsAssignment(issue, viewer)) {
       return false;
     }
     const previous = await reservation(
@@ -503,6 +548,13 @@ export function createGitHub({
     );
 
     return previous?.owner === viewer;
+  }
+
+  function priorFeatureBranch(branch, number, cycle) {
+    const match = /^feature\/bug-([1-9]\d*)(?:-r([1-9]\d*))?$/.exec(branch);
+    return (
+      match && Number(match[1]) === number && Number(match[2] ?? 0) < cycle
+    );
   }
 
   function comments(item) {
@@ -773,12 +825,13 @@ export function createGitHub({
           }
           const priority =
             only === issue.number ? -1 : priorityOf(issue, board, project);
-
           if (priority === null || !(await epicAuthor(issue, cache))) {
             continue;
           }
+          const revision = setup ? setupRevision(issue) : null;
+          if (setup && !revision) continue;
           candidates.push({
-            ...(setup ? { setupRevision: setupRevision(issue) } : {}),
+            ...(setup ? { setupRevision: revision } : {}),
             ...(only === issue.number ? { epicFollowup: true } : {}),
             id: issue.id,
             number: issue.number,
@@ -798,11 +851,9 @@ export function createGitHub({
           a.number - b.number,
       );
       for (const item of candidates) {
-        // Ralph keeps one active Epic under its local run lock.
+        // Ralph keeps one active ticket under its local run lock.
         // Do not write or look for GitHub claim comments for that path.
-        if (epicMode && item.kind === "epic") {
-          return item;
-        }
+        if (epicMode) return item;
         if (!(await reservation(item, cache))) {
           return { ...item, claimId: randomUUID() };
         }
@@ -811,15 +862,18 @@ export function createGitHub({
       return null;
     },
     async verifyEpic(item) {
-      requireValue(epicMode && item.kind === "epic", "Epic-Modus erwartet.");
+      requireValue(
+        epicMode && ["epic", "bug"].includes(item.kind),
+        "Epic-Modus erwartet.",
+      );
       await checkout();
 
       const { issue, viewer } = await issueState(item);
       const cache = new Map();
-
       return (
         eligible(issue, issue.repository.id) &&
-        (item.cycle == null || item.cycle === bugCycle(issue)) &&
+        ((item.kind === "epic" && item.cycle == null) ||
+          item.cycle === bugCycle(issue)) &&
         (item.setupRevision === undefined ||
           (item.setupRevision !== null &&
             setupRevision(issue) === item.setupRevision)) &&

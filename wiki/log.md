@@ -1,10 +1,14 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-29
+
+- [Vorlage 4.0](sources/repository-baseline.md): Das [Setup](project/project-initialization.md) ändert Einstellungen im selben Dialog. Der OpenCode-Hauptchat übernimmt Bildwahl und Rückfragen. Der öffentliche Fork bleibt auf `master` ohne Ralph-Aktivierung.
+
 ## 2026-12-27
 
 - Die [Story-Prüfung](project/github-workflow.md#übernommene-automatisierung) ordnet nur Story-PRs zum Standardbranch zu. Die Werkzeugpflege kann ohne Story-Ticket integriert werden.
 - Die [Projekt-App](project/erste-einrichtung.md) dient Git, `gh`, OpenCode und Ralph als gemeinsamer Zugang. Im [Epic-Modus](project/epic-loop.md#steuerung-und-freigaben) prüft ein unabhängiger Agent den aktuellen Head, GitHub setzt die Branchregeln durch. Die [Rollen](project/opencode.md#technische-grenzen) koordinieren ihre Aufträge selbst. Die inaktiven Vorlagen wählen [Runner über Labels](project/setup-infrastructure.md#runner-in-github-zuordnen) aus. Die Aktivierung im öffentlichen Fork bleibt gesperrt.
-- Die [Ralph-Werkzeuge](project/epic-loop.md#feedback-und-freigabe-über-signal) unterstützen freie Rückmeldungen zum aktuellen Teststand. Die Aktivierung bleibt gesperrt.
+- Die [Ralph-Werkzeuge](project/epic-loop.md#feedback-und-freigabe-in-opencode) unterstützen freie Rückmeldungen zum aktuellen Teststand. Die Aktivierung bleibt gesperrt.
 - Das [Projektsetup](project/project-initialization.md) aus der [Vorlage `1d7a588`](https://github.com/Ringert/Codex-Projektvorlage/tree/1d7a58835bb6260f1e2eb9af41737ac8e2aa37b6) prüft beim Einstieg den vorhandenen Stand, sichert jeden offenen Schritt lokal und verbindet die [Bildwahl](standards/grunddesign.md) mit Penpot, Projektzugängen, Schutzregeln und den gewählten Testwegen. Die Übergabe startet Ralph nicht. Der [Epic-Abschluss](project/epic-loop.md#steuerung-und-freigaben) prüft erneut die Abhängigkeiten. Klassische Läufe behalten ihren Arbeitsstand auch beim Chatwechsel während einer Rückfrage. Die damalige Aufteilung der Zugänge wurde [abgelöst](project/erste-einrichtung.md#bestehendes-projekt-umstellen).
 
 ## 2026-12-26

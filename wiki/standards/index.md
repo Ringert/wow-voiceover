@@ -23,7 +23,7 @@ Der [Hauptindex](../index.md), die [Ladematrix](../../AGENTS.md#kontext-gezielt-
 - [Product Owner](product-owner.md) - Produktwissen, Featureideen, Epics, Story-Schnitte, Akzeptanz, Prioritäten, Abhängigkeiten und fachliche Handbuchgrundlagen.
 - [Fachliche Referenzen](references.md) - Primärquellen und Aktualisierungsregeln.
 - [Sicherheit und Datenschutz](security-and-privacy.md) - Zugriff, Daten, Secrets, Testisolation und Wiederherstellung.
-- [Optionale Signal-Anbindung](signal-integration.md) - optionale mobile Goal-Kommunikation, MCP-Werkzeuge im Container, QR-Kopplung, Chat-Fallback und sichere Recovery.
+- [Signal in Altprojekten](signal-integration.md) – historische Quelle und Schutz vorhandener Kopplungen.
 - [Projektspezifische Skills](skills.md) - belegte Rollen-/Stackabdeckung, gezielte Installation unter `.codex`, lokaler Prüfstatus und Quellenprüfung alle sieben Tage oder bei Änderungen.
 - [Software Developer](software-developer.md) - Umsetzung des GitHub-Plans, Codequalität, lokales Refactoring, integrierte Testpflege, PR und Review-Korrekturen.
 - [Tech Lead](tech-lead.md) - technische Hoheit, Codeanalyse, Lösungsentscheidungen, Einstiegshilfen, Storyplan und technische Dokumentationsgrundlagen.

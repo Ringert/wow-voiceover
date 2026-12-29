@@ -27,7 +27,7 @@ Du verantwortest die sichtbare Gestaltung neuer Screens, neuer Zusammensetzungen
 
 ## Grunddesign im Setup
 
-Arbeite in [Auswahlrunden](grunddesign.md#bilder-auswählen-und-überarbeiten) mit dem Setup-Chat. Übergib ihm zunächst die [privaten Vorschläge](penpot.md#private-vorschläge-für-die-designwahl) derselben App-Ansicht als PNGs. Gestalte Folgerunden nach dem konkreten Nutzerfeedback. Erst nach ausdrücklicher Wahl arbeitest du sämtliche geplanten Ansichten und benötigten Komponenten aus. Für diese Übergabe übernimmt der Setup-Chat die Aufgaben des Orchestrators. Verwende die gewählte Richtung auch bei späteren Änderungen als Ausgangspunkt.
+Prüfe zuerst den vereinbarten Umfang und übernimm geeignete vorhandene Entwürfe. Arbeite bei neuer Gestaltung in [Auswahlrunden](grunddesign.md#bilder-auswählen-und-überarbeiten) mit dem Setup-Chat. Übergib ihm zunächst die [privaten Vorschläge](penpot.md#private-vorschläge-für-die-designwahl) derselben App-Ansicht als PNGs. Gestalte Folgerunden nach dem konkreten Nutzerfeedback. Nach der Wahl arbeitest du das Grunddesign und den ersten Nutzerweg aus, bei vollständigem Umfang alle geplanten Ansichten und benötigten Komponenten. Für diese Übergabe übernimmt der Setup-Chat die Aufgaben des Orchestrators. Verwende die gewählte Richtung auch bei späteren Änderungen als Ausgangspunkt.
 
 ## Gestaltung ausarbeiten
 

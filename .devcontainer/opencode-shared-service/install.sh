@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-# The Python base supplies Node and npm via the Penpot tooling stage.
-version=2.6.7
+# The Python base supplies Node and npm via the runtime stage.
+version=$(node -p "require('/opt/codex-runtime/package.json').dependencies['@opencode/client']")
 cli=$(mktemp -d)
 trap 'rm -rf "$cli"' EXIT
 npm install --prefix "$cli" --no-audit --no-fund "@opencode/cli@${version}"

@@ -13,9 +13,9 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { checkPixels, maxPixels } from "./assets.mjs";
 
-const { strFromU8, unzipSync } = createRequire("/opt/penpot/package.json")(
-  "fflate",
-);
+const { strFromU8, unzipSync } = createRequire(
+  "/opt/codex-runtime/package.json",
+)("fflate");
 
 const root = resolve(import.meta.dirname, "../../mockups");
 const maxFileSize = 32 * 1024 * 1024;

@@ -52,7 +52,7 @@ Betrachte jede maßgebliche Referenz als ganze Ansicht. Übernimm die passende A
 
 ## Entwurfsumfang
 
-**Grunddesign.** Bei neuen Projekten bestimmt der Nutzer die Richtung im [Dialog mit dem Designer](grunddesign.md). Erst nach der Bildauswahl erstellt UI die editierbare Vorlage für alle geplanten Ansichten und benötigten Komponenten. Beim ersten Produktauftrag ist der geprüfte Entwurf die Referenz, auch wenn noch keine Produktansicht vorliegt.
+**Grunddesign.** Im [Setup](grunddesign.md) vorhandene Screens und Komponenten prüfen und den vereinbarten Umfang gestalten. Beim schrittweisen Aufbau genügt der erste vollständige Nutzerweg. Das unabhängige Design-Review bleibt erforderlich.
 
 **Direkte Wiederverwendung.** Sind Ablauf, Texte und Darstellung geklärt und bleibt die Gestaltung unverändert, arbeitet der Developer direkt mit der bestehenden Ansicht. Es braucht keinen pauschalen UX-, UI- oder Design-Review-Auftrag. Die Prüfung der betroffenen Ansicht im Produkt bleibt bestehen. Eine offene Frage allein zu Text oder Bedienung geht an UX.
 

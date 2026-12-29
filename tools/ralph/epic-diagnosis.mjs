@@ -17,6 +17,8 @@ export function holdDelivery(active, error) {
         "Prüfe Epic, offene Abhängigkeiten und Abnahmebelege der Storys.",
       RALPH_TIMEOUT:
         "Der Teststand bleibt seit über einer Stunde unvollständig.",
+      RALPH_CI:
+        "Die Pflicht-CI auf dev ist fehlgeschlagen oder seit über einer Stunde ohne Ergebnis. Prüfe die Workflow-Läufe für diese Merge-Revision.",
     }[error.code] ??
     "Der Testweg oder GitHub ist nach mehreren Versuchen nicht erreichbar.";
 
@@ -74,6 +76,6 @@ export function diagnosisPrompt(run, cli) {
     correction
       ? `Bereits Korrektur für #${correction.number} (${correction.sha}). Kein weiteres Fix-Epic anlegen. Bei erneutem Codefehler mit blocked an den Inhaber geben.`
       : `Nur bei nachgewiesenem Fehler im integrierten Code: Prüfe zuerst alle bestehenden Korrekturen. Verwende genau ein freies Top-Level-Fix-Epic mit type:epic, reproduzierbarem Test, Korrekturziel, Link zu #${item.number} und eigener Zeile ${fixMarker(item.number, sha)}. Nach unklarer Antwort erneut lesen. Melde fix mit der Nummer dieses Epics. Implementierung erst im nächsten Auftrag.`,
-    `Berichte einmal mit ${command} --message '{"sha":"${sha}","action":"blocked","summary":"Befund und konkreter nächster Schritt"}'. action: blocked, retry oder fix (dann zusätzlich "issue":Nummer). Bei blocked sendet Ralph die Zusammenfassung über Signal. Erst bei geklärter Ursache mit demselben Befehl eine neue Entscheidung melden.`,
+    `Berichte einmal mit ${command} --message '{"sha":"${sha}","action":"blocked","summary":"Befund und konkreter nächster Schritt"}'. action: blocked, retry oder fix (dann zusätzlich "issue":Nummer). Bei blocked sendet Ralph die Zusammenfassung im Hauptchat. Erst bei geklärter Ursache mit demselben Befehl eine neue Entscheidung melden.`,
   ].join("\n\n");
 }

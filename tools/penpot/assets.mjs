@@ -3,7 +3,7 @@ import { open, readlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
-const require = createRequire("/opt/penpot/package.json");
+const require = createRequire("/opt/codex-runtime/package.json");
 const directory = resolve(import.meta.dirname, "../../.local/penpot-assets");
 
 export const maxPixels = 24_000_000;

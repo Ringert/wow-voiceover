@@ -2,7 +2,7 @@
 type: Playbook
 title: Ein neues Ralph-Projekt einrichten
 description: Eine gemeinsame GitHub-App für Git, OpenCode und Ralph einrichten und den Merge nach dev wählen.
-tags: [ralph, github, devcontainer, signal]
+tags: [ralph, github, devcontainer, opencode]
 status: draft
 scope: project
 sources:
@@ -18,30 +18,34 @@ sources:
     resource: ../../tools/ralph/github-cli.mjs
   - id: merge
     resource: ../../tools/ralph/epic-merge.mjs
+  - id: branches
+    resource: ../../tools/setup/branches.mjs
   - id: installation
     resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T20:14:53Z"
+  at: "2026-12-29T11:48:03Z"
 ---
 
 # Ersteinrichtung für Ralph und OpenCode
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
-
-Die folgenden Schritte gelten nur für das gesondert freigegebene Zielprojekt.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
 Starte im Projektterminal des Linux-Dev-Containers **`npm run setup`**. Der [Setup-Chat](project-initialization.md) übernimmt die lokalen Schritte. Du, OpenCode und Ralph verwenden im Container dieselbe Projekt-App. Ein anderer Agent als der Developer prüft die Änderung. GitHub entscheidet anhand der App-Rechte und deiner Branchregeln, ob der Merge möglich ist.
 
+Für diesen Fork prüft `sh .devcontainer/setup-ralph.sh` nur die App und legt kein Epic-Profil an. Für Git und `gh` gelten Abschnitte 2 und 3 und der [GitHub-Workflow](github-workflow.md). Abschnitte 1 und 4 beschreiben das separate private Ziel.
+
 ## 1. Repo und Branches
 
-Stelle das [private Zielrepo](project-initialization.md) mit `dev` am vereinbarten Ausgangscommit bereit. `main` kann Standardbranch bleiben. Verwende für `origin` und Pushes die HTTPS-Adresse `https://github.com/OWNER/REPO.git`. Der Setup-Chat gleicht vorhandene Branches und offene PRs ab. Auf Arbeitsbranches genügt `git push -u origin HEAD`. Git lädt öffentliche Abhängigkeiten ohne Anmeldung.
+Stelle das private Zielrepo mit `dev` am vereinbarten Ausgangscommit bereit. `main` kann Standardbranch bleiben. Verwende für `origin` und Pushes die HTTPS-Adresse `https://github.com/OWNER/REPO.git`. Der Setup-Chat gleicht vorhandene Branches und offene PRs ab. Auf Arbeitsbranches genügt `git push -u origin HEAD`. Git lädt öffentliche Abhängigkeiten ohne Anmeldung.
 
 ### Branchschutz einrichten
 
-Lege in GitHub unter **Settings → Rules → Rulesets** oder **Settings → Branches** fest, welche PRs, Freigaben und Checks für `dev`, `staging` und `main` gelten. Behalte passende Regeln bei. Die Vorlage verlangt keine bestimmte Regelstruktur. Richte der App keinen Bypass ein.
+Prüfe in GitHub unter **Settings → Rules → Rulesets** oder **Settings → Branches** die wirksamen Regeln und vergleiche sie mit `github` in [project.config.json](../../project.config.json). `requirePullRequest` wählt den GitHub-PR-Zwang für `dev`; `personalApprovals` setzt ihn bei Werten über null voraus. Prüfe den Schutz von `main` und optionalem `staging` getrennt. Die Datei allein ändert keine GitHub-Regeln. Auch ohne technischen PR-Zwang nutzt Ralph immer einen PR und unabhängiges internes Review am aktuellen Head. Kein Bypass.
 
-- **`merge: "owner"`:** Du mergst den geprüften Epic-PR. Ralph wartet.
+Die [Prüfung der Branchregeln](../../tools/setup/branches.mjs) verlangt Schutz vor Löschen und Force-Pushes auf `dev`. Bei `protectMain: true` gilt das auch für `main`, bei `staging: true` für `staging`, jeweils mit PR-Pflicht. Prüfe bei klassischen Schutzregeln, ob die App sie lesen darf. Fehlende Einsicht bleibt ein offener Nachweis.
+
+- **`merge: "owner"`:** Du mergst den geprüften PR. Ralph wartet.
 - **`merge: "ralph"`:** Ralph sendet den Merge für die geprüfte Commit-ID an GitHub. Die App braucht den regulären Merge-Zugang zu `dev`. Bei Konflikten oder fehlgeschlagenen Pflichtprüfungen geht der PR zur Korrektur zurück. Verlangt GitHub eine formale Freigabe, muss eine dazu berechtigte Person sie dort erteilen. Das Agentenreview bleibt Teil des Entwicklungsprozesses. Die App kann ihren eigenen PR nicht genehmigen.
 
 Alle Aktionen der App erscheinen in GitHub unter derselben Identität. Das [Projektprofil](epic-loop.md#testweg-wählen) bestimmt, ob Ralph den Merge anstößt. GitHub kann die einzelnen Benutzer derselben App nicht unterscheiden. Die Workflows wählen eigene Runner über [Labels je Aufgabe und Branch](setup-infrastructure.md#runner-in-github-zuordnen) aus.
@@ -76,17 +80,17 @@ Trage in `.secrets/ralph-github-app.json` die App-ID, den kleingeschriebenen Git
 }
 ```
 
-Git, `gh` und Ralph beziehen [kurzlebige Installationstokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) für dieses Repo. Git und `gh` funktionieren schon vor dem Ralph-Setup. Hinterlege die [Merge-, Feedback- und Testoptionen](epic-loop.md#testweg-wählen) in `.local/ralph/owner/repo/config.json`. Das Profil enthält keine Schlüssel. Profil und Journal bleiben im ignorierten `.local/ralph/`, der Signal-Zustand bleibt im Home-Volume.
+Git, `gh` und Ralph beziehen [kurzlebige Installationstokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) für dieses Repo. Hinterlege die [Merge-, Feedback- und Testoptionen](epic-loop.md#testweg-wählen) in `project.config.json`. Halte Schlüssel und lokale Adapter getrennt.
 
 ## 4. Prüfen und erst danach starten
 
-1. Der Setup-Chat führt `sh .devcontainer/setup-ralph.sh` aus. Bei vorhandener `epicPolicy` entsteht daneben `app-profile.json`. Für den klassischen Ablauf entfällt das Epic-Profil.
+1. Der Setup-Chat führt `sh .devcontainer/setup-ralph.sh` aus. Nur im Epic-Modus erzeugt der Bootstrap nach der App-Prüfung das private `app-profile.json` im [Projektverzeichnis](ralph.md#privates-profil).
 2. Prüfe `gh auth status --hostname github.com`, `gh api repos/owner/repo --jq .full_name` und `git ls-remote --heads origin refs/heads/dev`. Der Einrichtungs-PR geht nach dem unabhängigen Review an den Inhaber zum Merge.
 3. Der Setup-Chat bereitet die [Übergabe](epic-loop.md#start-im-neuen-projekt) am integrierten Stand vor. Starte Ralph anschließend selbst mit `npm run ralph`.
 
 ### Bestehendes Projekt umstellen
 
-Prüfe zuerst [laufende Aufträge](epic-loop.md#gespeicherten-lauf-prüfen), offene PRs und lokale Änderungen. Übernimm die gemergte Vorlage einschließlich gelöschter Werkzeuge. Behalte Journal, Home-Volume, Signal-Bindung und vereinbarte Testziele. Baue den Container bei geänderter Containerbasis oder Signal-Bridge neu.
+Prüfe zuerst [laufende Aufträge](epic-loop.md#gespeicherten-lauf-prüfen), offene PRs und lokale Änderungen. Erhalte Journal, Home-Volume, Kopplungen und vereinbarte Testziele. Vor einem Rebuild prüfe die Folgen für [Altprojekte und private Bridge](../standards/signal-integration.md).
 
 Bei externen Testzielen gehört die Kombination aus `deployment.target` und `deployment.adapter` zum gespeicherten Auftrag. Schließe ältere externe Aufträge vor dem Wechsel ab und gleiche bei einem unterbrochenen Lauf die Auftragsnummer beim Anbieter ab. Starte keine zweite Auslieferung für denselben Stand.
 

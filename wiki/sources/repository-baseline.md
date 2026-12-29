@@ -14,7 +14,14 @@ generated:
   by: codex/gpt-6-astra
   at: 2026-09-20T00:24:56Z
 ---
+
 # Übernahme der Codex-Projektvorlage
+
+## Projektvorlage 4.0
+
+Übernommen aus [main `644d81b123b7`](https://github.com/Ringert/Codex-Projektvorlage/tree/644d81b123b71403d225b72d7e4462447478b1fc), [PR #50](https://github.com/Ringert/Codex-Projektvorlage/pull/50), im Vergleich zu [`a0d49aa95c7a`](https://github.com/Ringert/Codex-Projektvorlage/tree/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d). Die folgenden Angaben zur Erstübernahme sind historisch.
+
+Der Fork behält Python 3.10, Lua, Host-Compose, Home-Volume, die Projekt-App, [Story-Verknüpfung auf `master`](../project/github-workflow.md), Release-Workflows und Codex-Rollen. Das [Setup](../project/project-initialization.md) verwendet OpenCode. [Ralph](ralph.md) bleibt deaktiviert. `automation` enthält keine neuen Ziele. Die [alte Bridge](../standards/signal-integration.md) bleibt isoliert.
 
 ## Herkunft und Fassung
 
@@ -24,19 +31,19 @@ Die gemeinsame Wiki-Struktur folgt den von der Vorlage mitgelieferten [LLM-Wiki-
 
 ## Übernahme und Anpassung
 
-| Vorlagenbereich | Verwendung in wow-voiceover |
-| --- | --- |
-| `AGENTS.md` | Ladematrix, Wissenspflege, serieller Rollenprozess und Nachweisregeln; ergänzt um konkrete Python-/Lua-Grenzen |
-| `.codex/agents/*.toml` | Sieben Rollen mit unveränderten Modellen, Reasoning und Schreibgrenzen |
-| `.codex/config.toml` | Goal-/Agenteneinstellungen und sechs wiederverwendbare Fachrollenthreads; kein nicht verfügbarer Signal-MCP-Server |
-| `wiki/standards/` | Rollen, Governance, Engineering, Tests, Dokumentation und weitere gemeinsame Regeln; Branch-, Arbeitsumgebungs- und Signalannahmen ausdrücklich angepasst |
-| `wiki/schema.md`, `wiki/concepts/`, Indizes | OKF-Format, Ingest/Query/Lint und zusammenhängende Wissenspflege; Synthesen auf das konkrete Projekt bezogen |
-| `wiki/project/` | Offene Vorlagenfelder durch quellengestützte Projektseiten ersetzt; tatsächlich ungeklärte Verantwortungs-/Betriebsfragen bleiben markiert |
-| PR-Vorlage und Issue-Workflows | Ein Story-PR mit Code, Tests und Dokumentation; Default-Branch dynamisch statt fest `main`, Fallbackkürzel `WOWVO` |
-| Workflowtests | Vorhandene PR-Tests übernommen und an Branchkonvention angepasst; Branch-Erzeugung und Default-Branch-Verhalten gezielt abgesichert |
-| Devcontainer / Compose | Bestehende Python-Basis und MySQL-Datei erhalten; kein Debian-/DinD-Austausch, kein neutraler `app`-Platzhalter |
-| Signal-Werkzeug / Skill | Nicht installiert und nicht aktiviert; optionale Quelle im [Signal-Standard](../standards/signal-integration.md) referenziert |
-| Persönlicher Zustand / Skillcache | Keine Kopie aus der Vorlage oder anderen Projekten |
+| Vorlagenbereich                             | Verwendung in wow-voiceover                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                                 | Ladematrix, Wissenspflege, serieller Rollenprozess und Nachweisregeln; ergänzt um konkrete Python-/Lua-Grenzen                                            |
+| `.codex/agents/*.toml`                      | Sieben Rollen mit unveränderten Modellen, Reasoning und Schreibgrenzen                                                                                    |
+| `.codex/config.toml`                        | Goal-/Agenteneinstellungen und sechs wiederverwendbare Fachrollenthreads; kein nicht verfügbarer Signal-MCP-Server                                        |
+| `wiki/standards/`                           | Rollen, Governance, Engineering, Tests, Dokumentation und weitere gemeinsame Regeln; Branch-, Arbeitsumgebungs- und Signalannahmen ausdrücklich angepasst |
+| `wiki/schema.md`, `wiki/concepts/`, Indizes | OKF-Format, Ingest/Query/Lint und zusammenhängende Wissenspflege; Synthesen auf das konkrete Projekt bezogen                                              |
+| `wiki/project/`                             | Offene Vorlagenfelder durch quellengestützte Projektseiten ersetzt; tatsächlich ungeklärte Verantwortungs-/Betriebsfragen bleiben markiert                |
+| PR-Vorlage und Issue-Workflows              | Ein Story-PR mit Code, Tests und Dokumentation; Default-Branch dynamisch statt fest `main`, Fallbackkürzel `WOWVO`                                        |
+| Workflowtests                               | Vorhandene PR-Tests übernommen und an Branchkonvention angepasst; Branch-Erzeugung und Default-Branch-Verhalten gezielt abgesichert                       |
+| Devcontainer / Compose                      | Bestehende Python-Basis und MySQL-Datei erhalten; kein Debian-/DinD-Austausch, kein neutraler `app`-Platzhalter                                           |
+| Signal-Werkzeug / Skill                     | Nicht installiert und nicht aktiviert; optionale Quelle im [Signal-Standard](../standards/signal-integration.md) referenziert                             |
+| Persönlicher Zustand / Skillcache           | Keine Kopie aus der Vorlage oder anderen Projekten                                                                                                        |
 
 Die bestehende README behält ihren Inhalt und den vorhandenen Devcontainer-Einstieg; Wiki-Verweise und belegte CLI-Korrekturen ergänzen sie. Produktcode, JSON-/Audiodaten, bestehender Releasejob, Abhängigkeiten und persönliche Konten werden durch diese Übernahme nicht geändert.
 

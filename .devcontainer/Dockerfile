@@ -1,16 +1,7 @@
-FROM node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f AS penpot-tools
-WORKDIR /opt/penpot
-COPY tools/penpot/package.json tools/penpot/package-lock.json ./
+FROM node:24.13.0-bookworm-slim@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f AS runtime-tools
+WORKDIR /opt/codex-runtime
+COPY tools/runtime/package.json tools/runtime/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-
-# Use the same pinned Node runtime for the Signal bridge and OpenCode tools.
-FROM penpot-tools AS signal-tools
-WORKDIR /opt/codex-signal-bridge
-COPY tools/signal-bridge/package.json tools/signal-bridge/package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-COPY tools/signal-bridge/src/build-install.mjs tools/signal-bridge/src/bootstrap.mjs tools/signal-bridge/src/contracts.mjs ./src/
-RUN node src/build-install.mjs && chmod -R a+rX,go-w jre signal-cli-0.14.7
-COPY --chmod=0755 tools/signal-bridge/src ./src
 
 FROM mcr.microsoft.com/devcontainers/python:1-3.10-bookworm
 
@@ -47,18 +38,16 @@ RUN apt-get update \
     && chown -R vscode:vscode /home/vscode/.codex /home/vscode/.config \
        /home/vscode/.vscode-server
 
-# Isolated Node runtime for the local OpenCode MCP adapter and gallery checker.
-COPY --from=penpot-tools /usr/local/bin/node /opt/penpot/bin/node
-COPY --from=penpot-tools /usr/local/lib/node_modules/npm /opt/penpot/lib/node_modules/npm
-COPY --from=penpot-tools /opt/penpot/ /opt/penpot/
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/penpot/bin/npm
-ENV PATH="/opt/penpot/bin:${PATH}"
-COPY --from=signal-tools /opt/codex-signal-bridge/ /opt/codex-signal-bridge/
-RUN ln -s /opt/penpot/bin/node /opt/codex-signal-bridge/node
+# Shared Node runtime for OpenCode, Penpot and the GitHub App.
+COPY --from=runtime-tools /usr/local/bin/node /opt/codex-runtime/node-runtime/bin/node
+COPY --from=runtime-tools /usr/local/lib/node_modules/npm /opt/codex-runtime/node-runtime/lib/node_modules/npm
+COPY --from=runtime-tools /opt/codex-runtime/ /opt/codex-runtime/
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/codex-runtime/node-runtime/bin/npm
+ENV PATH="/opt/codex-runtime/node-runtime/bin:${PATH}"
 
 # Keep the host's GitHub CLI accounts out of project commands. The App
 # wrapper passes one short-lived token to the packaged CLI per invocation.
 RUN install -d -m 0755 /etc/ralph-gh \
     && printf '%s\n' '#!/bin/sh' 'case "$1" in --version|version) exec /usr/bin/gh --version ;; esac' \
-       'exec /opt/codex-signal-bridge/node /workspaces/wow-voiceover/tools/ralph/github-cli.mjs "$@"' > /usr/local/bin/gh \
+       'exec /opt/codex-runtime/node-runtime/bin/node /workspaces/wow-voiceover/tools/ralph/github-cli.mjs "$@"' > /usr/local/bin/gh \
     && chmod 0755 /usr/local/bin/gh

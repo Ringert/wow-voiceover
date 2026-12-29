@@ -3,24 +3,25 @@ type: Policy
 title: Governance und Freigaben
 description: Quellenstatus, Dokumentationsgrenzen, reale Daten und Veröffentlichungsfreigabe.
 tags:
-- shared
-- governance
+  - shared
+  - governance
 status: stable
 scope: shared
 sources:
-- id: original
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/governance.md
-  title: 'Vorlage vor der Wiki-Migration: standards/governance.md'
-- id: wiki-pattern
-  resource: ../sources/llm-wiki.md
-- id: wiki-format
-  resource: ../sources/open-knowledge-format.md
-- id: mockups
-  resource: ../../mockups/README.md
+  - id: original
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/governance.md
+    title: "Vorlage vor der Wiki-Migration: standards/governance.md"
+  - id: wiki-pattern
+    resource: ../sources/llm-wiki.md
+  - id: wiki-format
+    resource: ../sources/open-knowledge-format.md
+  - id: mockups
+    resource: ../../mockups/README.md
 generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-26T14:44:28Z"
 ---
+
 # Governance und Freigaben
 
 ## Allgemeine Regeln, Projektkontext und Planung
@@ -53,12 +54,12 @@ Identität, vertrauliche Daten, Rechtsbewertungen, Kennzahlen, Zertifizierungen,
 
 ## Inhalts- und Quellenstatus
 
-| Status | Verwendung |
-| --- | --- |
-| Arbeitsentwurf | Nicht öffentliches Entwurfsartefakt; vor Veröffentlichung prüfen |
+| Status         | Verwendung                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Arbeitsentwurf | Nicht öffentliches Entwurfsartefakt; vor Veröffentlichung prüfen                            |
 | Quellenbasiert | Tatsachenbezug ist belegt; zulässiger Zweck und Zielkanal bleiben durch die Quelle begrenzt |
-| Freigegeben | Inhalt, Quelle, Rechte und konkreter Verwendungszweck sind bestätigt |
-| Gesperrt | Keine Übernahme in öffentliche Artefakte, Demos, Metadaten oder Testfixtures |
+| Freigegeben    | Inhalt, Quelle, Rechte und konkreter Verwendungszweck sind bestätigt                        |
+| Gesperrt       | Keine Übernahme in öffentliche Artefakte, Demos, Metadaten oder Testfixtures                |
 
 Eine bestätigte Tatsache verleiht keine Rechte an begleitenden Logos, Bildern, Screenshots oder Zitaten. Anonymisierung ersetzt weder Tatsachenbeleg noch Medienrechte. Private Originalbelege bleiben außerhalb des Repositories; im Projektkontext stehen nur geeignete Evidenzreferenzen. Interne Prüfmarker und Freigabehinweise gehören nicht in Produktoberflächen oder öffentliche Builds.
 
@@ -81,3 +82,5 @@ Fehlende notwendige Bestätigungen sperren die davon abhängige Veröffentlichun
 ## Erfolgsmessung
 
 Erfolgskriterien folgen dem konkreten Nutzer-/Geschäftsergebnis. Messwerte erhalten erst verbindliche Ziele, wenn Methode, Umgebung und Verantwortlichkeit feststehen. Technische Kriterien betreffen die tatsächlich erforderlichen Kernpfade, Bedienbarkeit, Performance, Schutzgrenzen und Wiederherstellbarkeit. Invasive Analyse oder reine Reichweitenzahlen werden nicht zur Vervollständigung einer Checkliste eingeführt.
+
+Die jüngste eindeutige Nutzerentscheidung ersetzt die frühere zum jeweiligen Thema. Im [Setup](../project/project-initialization.md#entscheidungen-im-selben-setup-umsetzen) sind die betroffenen Projektvorgaben einschließlich alter Projektausnahmen in Rollen, Wiki und Ticketabhängigkeiten sofort nachzuführen. Das erfordert keinen weiteren Pflegeauftrag. Gemeinsame Software und Rollenverträge bleiben der Vorlagenpflege vorbehalten. Dokumentiere Projektentscheidungen mit Quelle und Geltungsgrenze. Ein Neubeginn oder eine technische Umstrukturierung widerruft eine vorhandene Tatsachen- oder Inhaltsfreigabe nicht automatisch.

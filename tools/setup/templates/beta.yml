@@ -1,0 +1,57 @@
+name: "Beta TARGET BRANCH"
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Reviewed build run ID
+        required: true
+        type: string
+      attempt:
+        description: Reviewed build attempt
+        required: true
+        type: string
+      approved_sha:
+        description: Full commit SHA approved for this beta track
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-TARGET-BRANCH
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on:
+      - self-hosted
+      - macOS
+      - "${{ github.event.repository.name }}-mobile-BRANCH"
+    environment: beta-TARGET-BRANCH
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publish reviewed beta candidate
+        shell: bash
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+          BUILD_ATTEMPT: ${{ inputs.attempt }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          BETA_TOKEN: ${{ secrets.BETA_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/BRANCH && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_SHA" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ && "$APPROVED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REPOSITORY_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$BUILD_ID" =~ ^[1-9][0-9]*$ && "$BUILD_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$HOME/.local/share/mobile-build/by-repo/$GITHUB_REPOSITORY_ID/$GITHUB_REF_NAME/$GITHUB_SHA"
+          candidate="$root/$BUILD_ID-$BUILD_ATTEMPT"
+          test -f "$candidate/.candidate-info"
+          printf '%s\n' "$GITHUB_REPOSITORY_ID" "$GITHUB_REF_NAME" "$GITHUB_SHA" "$BUILD_ID" "$BUILD_ATTEMPT" | cmp -s - "$candidate/.candidate-info"
+          bash tools/automation/releases-TARGET.sh "$candidate"

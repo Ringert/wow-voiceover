@@ -20,6 +20,7 @@ generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-27T10:48:08Z"
 ---
+
 # wow-voiceover im Zusammenhang
 
 [Projekt einrichten](project/project-initialization.md) · [Grunddesign](standards/grunddesign.md) · [Epic-Modus](project/epic-loop.md)
@@ -38,7 +39,7 @@ Der Python-3.10-Devcontainer behält sein Benutzer-Volume. Nach dem Rebuild stel
 
 Starte MySQL über die bestehende Compose-Datei am Host. Der TTS-Server läuft separat. Feste Dienstadressen verhindern derzeit eine allein durch `.env` konfigurierbare Verbindung aus dem Container. [Projektentwicklung](project/local-development.md) beschreibt Befehle, Seiteneffekte und Prüfgrenzen.
 
-OpenCode enthält die [Signal-Anbindung](standards/signal-integration.md). Die [Umgebungssynthese](concepts/development-environment.md) beschreibt den Einsatz im Dev Container.
+Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. Die [Umgebungssynthese](concepts/development-environment.md) beschreibt den Einsatz im Dev Container.
 
 ## Wissen und Evidenz
 

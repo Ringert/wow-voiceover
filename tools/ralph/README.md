@@ -1,18 +1,13 @@
 # Ralph im Projektordner
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
-Epic-Läufe arbeiten im vorhandenen Projekt-Checkout. Die lokale
-Abnahme verwendet einen getrennten Prüfstand der integrierten Revision.
-Vor der Übergabe an OpenCode wechselt Ralph auf den
-Epic-Branch. Bei lokalen Änderungen oder einem unerwarteten Branch wechselt
-er nicht. Während eines laufenden Epics den Branch nicht manuell wechseln.
-Direkt-Pushes auf `dev`, `staging` und `main` sind nicht Teil des Ablaufs.
+Ralph arbeitet im Projekt-Checkout auf dem Branch des Epics oder eigenständigen Bugs. Vor dem Wechsel prüft er Branch und lokale Änderungen. Wechsle während eines Auftrags den Branch nicht manuell. Die lokale Abnahme verwendet einen getrennten Prüfstand der integrierten Revision.
 
-Starte im Projektterminal `npm run setup`. Der [Setup-Chat](../../wiki/project/project-initialization.md)
-prüft die Übergabe bei ausgeschaltetem Ralph. Nach erfolgreichem Setup gibst
-du selbst mit `npm run ralph` die Arbeit am ersten Epic unmittelbar frei.
-Lass das Terminal offen. `npm run ralph -- status` zeigt den aktuellen Stand.
+- `npm run setup -- --status` zeigt den lokalen Bestand einschließlich Lücken und gespeicherter Profile.
+- `npm run setup` öffnet den [Setup-Chat](../../wiki/project/project-initialization.md). Nur beim Erststart bereitet er die [Übergabe](../../wiki/project/epic-loop.md#start-im-neuen-projekt) mit `arm --setup` und `ready` vor.
+- Nur du startest `npm run ralph` im Projektterminal. Lass es offen. Bei leerem Backlog wartet Ralph. [Status, Pause und Stopp](../../wiki/project/ralph.md#starten-und-wieder-übernehmen)
+- [Spätere Profiländerungen](../../wiki/project/project-initialization.md#laufendes-projekt-ändern) prüfst du mit `npm run setup:check -- apply` vom integrierten `dev`. Die Vormerkung gilt ab der sicheren Auftragsgrenze. `hold` sperrt neue Ralph-Merges oder Lieferungen sofort, `release` hebt die jeweilige Sperre auf. Bereits ausgelöste Jobs laufen weiter. `discard` verwirft die Vormerkung. Integrierte Änderungen nimmst du über einen geprüften Revert zurück.
 
 ## Zugänge und Freigaben
 
@@ -22,47 +17,15 @@ Arbeitsbranches lassen sich direkt mit `git push` veröffentlichen.
 Für Änderungen an `.github/workflows/` erteilst du der App in GitHub
 **Workflows: Read and write**. GitHub setzt die Branchregeln durch.
 
-Das [private Profil](../../wiki/project/epic-loop.md#testweg-wählen) regelt
-Merge und Testfreigabe unabhängig. Im Inhaberprofil mergst du den geprüften
-Epic-PR. Bei `merge: "ralph"` prüft ein anderer Agent als der Developer
-den aktuellen Head. Der Orchestrator meldet die Freigabe mit
-`progress --review <PR>:<SHA>`. Ralph mergt genau diesen Stand über
-GitHub nach `dev`. Bei `feedback: "required"` wartet Ralph auf deine
-[Testfreigabe](../../wiki/project/epic-loop.md#steuerung-und-freigaben).
-Bei `continue` braucht er die lokale Abnahme und alle
-[Testnachweise](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter)
-derselben Merge-Revision.
+[project.config.json](../../project.config.json) regelt [Merge und Testfreigabe](../../wiki/project/epic-loop.md#steuerung-und-freigaben) unabhängig. Der Bootstrap erzeugt `app-profile.json`. Private Adapter und GitHub-Project-Felder stehen in `config.json`. Nur aktive erforderliche Lieferziele auf `dev` brauchen den [Adapter](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter). Die lokale Abnahme in `ralph.acceptance.json` ist Pflicht.
 
-Schreib in die gekoppelte Signal-Gruppe, was dir beim Testen auffällt.
-Ohne andere Angabe gilt der neueste `dev`-Build. Du kannst mehrere Nachrichten
-schicken. Mit „Du kannst weitermachen“ schließt du die Runde ab. Ralph ordnet
-offene Punkte dem Backlog zu und zieht nötige Korrekturen vor. Auch eine
-Freigabe direkt nach dem Merge bleibt bis zum geprüften Teststand gespeichert.
-Eine Buildnummer, ein Start- oder ein Abschlussbefehl sind dafür nicht nötig.
+Ralph öffnet pro Auftrag einen PR nach `dev`. Ein unbeteiligter Code Reviewer prüft den aktuellen Head. Der Orchestrator meldet die Freigabe mit `progress --review <PR>:<SHA>`. Bei `merge: owner` mergst du. Bei `merge: ralph` meldet Ralph genau diese SHA an GitHub zum Merge. Interne Reviews ersetzen keine von GitHub verlangte persönliche Freigabe.
 
-Nach Übernahme der neuen Signal-Bridge den Dev Container einmal mit dem
-bisherigen Home-Volume neu bauen. Starte Ralph im Terminal wieder selbst.
-Frühere Chatnachrichten werden beim Update nicht als Freigaben neu bewertet.
+Bei `feedback: required` wartet Ralph zusätzlich auf deine Testfreigabe. Bei `continue` braucht er die lokale Abnahme und alle Pflichtnachweise derselben Merge-Revision. Schreib [Feedback oder Rückfragen](../../wiki/project/ralph.md#rückfragen-und-feedback) in den dauerhaften Ralph-Hauptchat in OpenCode. Ohne andere Angabe gilt der neueste `dev`-Build.
 
 ## Neustart und Wiederanlauf
 
-Du kannst die OpenCode-Hauptsitzung von Ralph löschen, um den Chatkontext
-zu leeren. Beim nächsten regulären Prüfschritt erkennt Ralph die fehlende
-Sitzung und legt für den laufenden Auftrag einen frischen Chat an. Das
-Journal, der Branch, der PR und offene Signal-Fragen bleiben erhalten.
-Ein erneuter Startauftrag ist dafür nicht nötig. Ein archivierter oder
-pausierter Chat und ein vorübergehender Verbindungsausfall lösen keinen
-Wechsel aus.
-
-Bei einer offenen Rückfrage prüft der Ersatzchat eines klassischen Laufs
-zuerst nur die Frage und die zugehörigen Antworten. Bei Signal müssen die
-Auflösung der Frage und die Übernahme im Chat vorliegen. Erst danach erhält
-der neue Chat den Arbeitsauftrag mit dem gesicherten Fortschritt und einer
-eventuell laufenden Reparatur. Eine Abschlussmeldung führt zur Prüfung.
-Geht die Zustellquittung vor einer weiteren Frage verloren, prüft Ralph
-die Übernahme durch den Chat oder liest den Auftrag anhand seiner Kennung
-in der Warteschlange und im Verlauf nach. Einen bereits angenommenen
-Auftrag sendet Ralph nach der Antwort kein zweites Mal.
+Öffne nach einem Neustart dieselbe OpenCode-Sitzung. Gleiche mit `npm run ralph -- status` den gespeicherten Stand, Branch, PR, Lieferungen und offene Fragen ab. Bewahre Journal und Home-Volume. Bei einer fehlenden Sitzung prüfe zuerst Projektzuordnung und Dienst. Eine Pause, ein archivierter Chat oder ein vorübergehender Verbindungsausfall berechtigen zu keinem Neustart des Auftrags.
 
 Im laufenden Epic prüft Ralph auch während `waiting` den bestehenden PR.
 Ein abgesendetes Änderungsreview oder ein inhaltliches Kommentarreview
@@ -70,30 +33,17 @@ des Inhabers löst einen Arbeitsauftrag in derselben OpenCode-Sitzung aus.
 Ralph lädt den Stand vor der Übergabe erneut. Hat sich der Branch während
 einer Wartezeit verschoben, gleicht OpenCode neu eingegangene Änderungswünsche
 mit der neuen Revision ab. Eine frühere Freigabe gilt nur für ihren Commit.
-Offene Signal-Fragen mit `--request` brauchen weiterhin die zugehörige
-Antwort und die Übernahme durch OpenCode. Währenddessen merkt Ralph das
-Review vor. Bei einem bloßen Kommentar ohne Codeänderung dokumentiert
-OpenCode die Antwort mit `progress`.
+Eine offene Rückfrage braucht eine zugeordnete Antwort und die Übernahme durch OpenCode. Prüfe bei unklarem Ausgang die bereits erfolgte Aktion, bevor du sie wiederholst. Erhalte bei einer Vorlagenaktualisierung Projektprofil, bestehende Kopplungen und Sperren. Prüfe die passende Werkzeugversion vor dem Wiederanlauf.
 
-Im Leerlauf folgen reguläre Prüfungen nach 30 Sekunden, kurze Signal-Prüfungen
-bei aktiver Verbindung nach spätestens fünf Sekunden zwischen den Arbeitsschritten.
-Alle fünf Minuten zeigt das Terminal Phase, Verbindung und Zeit seit der
-letzten Prüfung. Nach einem fehlgeschlagenen Poll wächst die Pause von
-fünf auf höchstens 60 Sekunden. Ein hängender Signal-Schritt erhält 60 Sekunden,
-ein regulärer Schritt 180 Sekunden. Abnahme und Testauslieferung behalten
-ihre eigenen Zeitgrenzen. Ein laufender OpenCode-Auftrag darf länger dauern.
+### Bisherigen Lauf übernehmen oder verlorenes Journal wiederherstellen
 
-Nach einer Aktualisierung muss der laufende Epic-Branch die neuen
-Ralph-Dateien enthalten. Beende den Vordergrundprozess, übernimm den
-aktualisierten Integrationsstand in den Epic-Branch und starte im selben
-Projektordner wieder `npm run ralph`. Behalte Journal, Home-Volume
-und Signal-Bindung. Eine Pause oder Testsperre bleibt erhalten.
-Der Setup-Chat lässt bestehende Läufe und ihre Profile unverändert.
+Prüfe zuerst `npm run setup -- --status`. Beende laufende Ralph-Terminals geordnet. Lass den ursprünglichen OpenCode-Hauptchat unverändert und warte, bis dort keine Aufgabe mehr läuft. Beide Befehle prüfen Projekt-App, Repository, Profil von `origin/dev`, Checkout und Originalchat. Sie wechseln keinen Branch, starten keine Sitzung und geben keine Arbeit frei.
 
-Ist nur das lokale Ralph-Journal verloren, gleicht Ralph den Stand mit GitHub
-ab: den vorhandenen Epic-Branch übernehmen, einen offenen PR weiterführen oder
-bei einem nachgewiesenen Merge den exakten Beta-Build abwarten. Die
-Projektkonfiguration, GitHub-App und Signal-Einrichtung müssen verfügbar sein.
+- **Bisheriges Signal-Journal vorhanden:** `npm run setup:check -- adopt` übernimmt den begonnenen Epic-Lauf ausdrücklich in den vorhandenen OpenCode-Chat. Merge, Testfreigabe, Testziele und Adapter müssen zur bisherigen Policy passen. Kläre offene Signal-Fragen, unzugestellte Meldungen und ausstehende Aktionen im bisherigen System. Bei früherer Kopplung muss der private Bridge-Zustand verfügbar sein. Vor dem Wechsel entsteht neben dem Journal eine private SQLite-Sicherung `before-adopt-<ID>.sqlite` einschließlich der geschriebenen WAL-Daten. Bewahre sie geschützt auf. Auftrag, Reviews, Lieferungen, Testfeedback, erteilte Freigaben, Pause, Stopp und Sperren bleiben erhalten. Die private Konfiguration bleibt unverändert. Frühere Chattexte gelten nicht als neue Antworten.
+- **Journal verloren:** `npm run setup:check -- recover` verlangt genau einen belegten Auftrag und den zugehörigen Hauptchat. Mehrere Kandidaten, fehlende Belege oder SQLite-Restdateien erfordern einen manuellen Abgleich. Der rekonstruierte Lauf bleibt **pausiert**, mit Sperren für Merge und Auslieferung. Prüfe im Setup den Stand einschließlich früherer Stopps, Sperren, Feedback, Freigaben und bereits ausgelöster Lieferungen. Nicht mehr belegbare Entscheidungen müssen neu geklärt werden. Nach ausdrücklicher Entscheidung die zutreffenden Sperren einzeln mit `npm run setup:check -- release merge` oder `npm run setup:check -- release delivery` lösen. Der Nutzer startet Ralph selbst und setzt den pausierten Auftrag separat fort.
+
+Bei einem bereits gemergten PR ohne unabhängigen Review-Beleg führt der Wiederanlauf zuerst zurück zur Prüfung des PR-Heads. Das gilt auch für Epics. Der Merge allein gibt keine Lieferung frei.
+Wurde ein zugeordneter PR während der manuellen Merge-Wartezeit ohne Merge geschlossen, übernimmt `adopt` ihn nur bei pausiertem oder gestopptem Lauf und gleichem Head. Der Zustand `closed-pr` hält den Auftrag fest. Ralph öffnet den PR weder selbst wieder noch legt er einen Ersatz an. Nach dem Fortsetzen prüft er, ob derselbe PR wieder offen oder integriert ist. Für einen geänderten Head ist ein neues unabhängiges Review nötig.
 Bei manueller Testfreigabe prüft Ralph den GitHub-Beleg für genau diesen Build.
 Er enthält die Zuordnung zu Epic, Commit und Build ohne den Feedbacktext.
 Der Epic-PR enthält die Epic-Nummer und einen Fingerabdruck der vereinbarten
@@ -101,7 +51,7 @@ Git-, Merge- und Testoptionen. Der Wiederanlauf prüft diese Angaben und
 die Integration des Merge-Commits auf `dev`. Bei einer Abweichung zuerst das
 ursprüngliche Profil wiederherstellen und die offene Freigabe prüfen.
 Bei einem unklaren jüngsten Merge bleibt der Wiederanlauf stehen.
-Für wiederhergestellte externe Testziele mit `epicPolicy` führt Ralph
+Für wiederhergestellte externe Testziele führt Ralph
 nur `lookup` aus. Fehlt der Auftrag, zuerst [beim Anbieter abgleichen](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter).
 Für einen Branch vor dem ersten PR liegt der Profilbeleg als
 `branch-<Epic>-<Runde>.json` beim privaten Journal. Bei fehlendem Beleg

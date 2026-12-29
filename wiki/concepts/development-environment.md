@@ -18,6 +18,7 @@ generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-27T10:48:08Z"
 ---
+
 # Arbeitsumgebung und Projektbetrieb
 
 Im eigenen Projekt startet `npm run setup` die [Einrichtung](../project/project-initialization.md) mit Bestandsabgleich, Zugängen, Design und Testweg. Nach der Übernahme den Dev Container mit unverändertem Home-Volume neu bauen. Die [Ralph-Übergabe](../project/epic-loop.md) unterliegt den Projektfreigaben und startet keine Entwicklung.
@@ -38,4 +39,4 @@ Nur Codex-Login-Port 1455 ist fest weitergeleitet. Home-Volume und MySQL-Volume 
 
 Der [Skill-Standard](../standards/skills.md) fordert konkrete Abdeckung statt vorsorglicher Installationen. Für Workflowtests wird bei Bedarf Node.js in der laufenden Umgebung genutzt; das macht Node nicht zum Produktstack. Produktprüfungen benötigen die jeweils passenden Python-/MySQL-/WoW-Komponenten.
 
-OpenCode nutzt nach dem Container-Rebuild die [Signal-Bridge](../standards/signal-integration.md) aus dem Image. Nur der ursprüngliche Hauptchat koppelt sie auf Wunsch und prüft die Projektgruppe. Ohne Kopplung bleiben gewöhnliche Rückfragen im Hauptchat. Die Bildwahl und die erste Ralph-Übergabe warten auf den geprüften Kanal. Die Codex-Konfiguration bleibt getrennt.
+Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. [Einrichtung und spätere Änderungen](../project/project-initialization.md) erfolgen mit `npm run setup`. [Mobile Geräte](../../README.md#windows-und-handy-verbinden) können denselben Chat öffnen.

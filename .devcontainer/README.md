@@ -45,10 +45,10 @@ Rebuild the container to use [Penpot](../wiki/standards/penpot.md) with OpenCode
 Docker-in-Docker 4.1.0 requires a privileged dev container. It runs its own
 Docker daemon without mounting the host Docker socket. Only `penpot_open`
 starts the design services. Node 24 and the adapter dependencies are installed
-at build time under `/opt/penpot`. The container feature installs OpenCode
+at build time under `/opt/codex-runtime`. The container feature installs OpenCode
 2.6.7. After updating, run **Dev Containers: Rebuild Container** once. OpenChamber
 and the terminal use the same local service. See the [setup guide](../wiki/project/opencode.md).
-The image also contains the Signal bridge for OpenCode under `/opt/codex-signal-bridge`. Pair the project group during [setup](../wiki/project/project-initialization.md). Rebuilding preserves the home volume and starts no Ralph run. The standalone Codex CLI remains outside this image.
+OpenCode uses the shared runtime from `tools/runtime`. Keep existing remote access and the home volume. Before rebuilding, review [legacy connections](../wiki/standards/signal-integration.md). Signal stays isolated in `tools/signal-bridge`; the [setup dialog](../wiki/project/project-initialization.md) uses OpenCode.
 
 Codex state directory reference:
 https://developers.openai.com/de-DE/docs/config-file/environment-variables

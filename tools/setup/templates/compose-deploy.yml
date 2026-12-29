@@ -1,29 +1,24 @@
-name: Deploy Compose
+name: "Test deployment TARGET BRANCH"
 
 on:
   push:
-    branches: [dev, staging, main]
+    branches: [BRANCH]
 
 permissions: {}
 
 concurrency:
-  group: compose-deploy-branch-${{ github.ref }}
+  group: compose-TARGET-BRANCH
   cancel-in-progress: false
 
 jobs:
   deploy:
     permissions:
       contents: read
-    if: >-
-      github.event.deleted == false &&
-      ((github.ref_name == 'dev' && vars.DEPLOY_DEV_ENABLED == 'true') ||
-       (github.ref_name == 'staging' && vars.DEPLOY_STAGING_ENABLED == 'true') ||
-       (github.ref_name == 'main' && vars.DEPLOY_MAIN_ENABLED == 'true'))
     runs-on:
       - self-hosted
       - Linux
-      - "${{ github.event.repository.name }}-compose-${{ github.ref_name }}"
-    environment: ${{ github.ref_name }}
+      - "${{ github.event.repository.name }}-compose-BRANCH"
+    environment: test-TARGET-BRANCH
     timeout-minutes: 30
     defaults:
       run:
@@ -37,13 +32,15 @@ jobs:
       - name: Deploy reviewed revision
         env:
           CHECKOUT_TOKEN: ${{ github.token }}
+          DELETED: ${{ github.event.deleted }}
         run: |
           set -euo pipefail
           fetch_token=$CHECKOUT_TOKEN
           unset CHECKOUT_TOKEN
           fail() { printf '%s\n' "$1" >&2; exit 1; }
           branch=$GITHUB_REF_NAME
-          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || fail 'GitHub-Revision ungültig.'
+          [[ "$GITHUB_REF" == refs/heads/BRANCH && "$DELETED" != true ]] || fail 'Falscher Branch oder gelöschter Stand.'
+          [[ "$GITHUB_SHA" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ ]] || fail 'GitHub-Revision ungültig.'
           [[ "$DEPLOY_CHECKOUT" == /* && "$DEPLOY_CHECKOUT" != / ]] || fail 'Absoluten Deploy-Checkout konfigurieren.'
           [[ "$DEPLOY_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Eigenen Compose-Projektnamen konfigurieren.'
           [[ "$DEPLOY_COMPOSE_FILE" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*\.ya?ml$ ]] || fail 'Relativen Compose-Dateipfad konfigurieren.'
@@ -67,8 +64,7 @@ jobs:
             fetch --no-tags --no-recurse-submodules origin "refs/heads/$branch"
           unset fetch_token
           if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
-            echo 'Ein neuerer Push liegt bereits vor. Dieser Lauf deployt nichts.'
-            exit 0
+            fail 'Ein neuerer Push liegt bereits vor. Dieser Lauf deployt nichts.'
           fi
           git merge --ff-only "$GITHUB_SHA"
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || fail 'Ausgecheckter Commit stimmt nicht.'

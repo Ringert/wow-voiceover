@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { locate, main } from "../ralph/cli.mjs";
+import { effectiveConfig, validateSettings } from "../ralph/settings.mjs";
+import { Journal } from "../ralph/state.mjs";
+import {
+  branchRequirements,
+  checkBranchRules,
+  verifyBranches,
+} from "../setup/branches.mjs";
+import { inventory } from "../setup/inventory.mjs";
+
+const repo = "example/app";
+const target = `https://github.com/${repo}`;
+const settings = {
+  schemaVersion: 1,
+  phase: "development",
+  design: "none",
+  ralph: { mode: "epic", merge: "ralph", feedback: "required" },
+  github: {
+    requirePullRequest: false,
+    personalApprovals: 0,
+    protectMain: false,
+    staging: false,
+  },
+  automation: [],
+  communication: {
+    channel: "opencode",
+    notifications: ["decision"],
+    reminderMinutes: 0,
+  },
+};
+
+function fixture(t, mode) {
+  const checkout = mkdtempSync(join(tmpdir(), "setup-profile-"));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const state = join(checkout, ".local/ralph");
+  const directory = join(state, repo);
+  const info = { checkout, directory, repo };
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const git = (...args) => execFileSync("git", args, { cwd: checkout });
+  git("init", "-q", "-b", "main");
+  git("remote", "add", "origin", target);
+  writeFileSync(join(checkout, ".gitignore"), ".local/\n");
+  const change = (ralph) =>
+    writeFileSync(
+      join(checkout, "project.config.json"),
+      JSON.stringify({ ...settings, ralph }),
+    );
+  change({ mode });
+  const app = join(directory, "app-profile.json");
+  writeFileSync(
+    app,
+    JSON.stringify({
+      branch: "dev",
+      appId: 3,
+      ownerId: 4,
+      owner: "example",
+      appLogin: "bot[bot]",
+    }),
+  );
+  const output = [];
+  const invoke = (...argv) =>
+    main(argv, {
+      cwd: checkout,
+      env: { RALPH_STATE_DIR: state },
+      output: (s) => output.push(JSON.parse(s)),
+      adapters: () => assert.fail("Keine externe Aktion"),
+      foreground: () => assert.fail("Kein Start"),
+    });
+  return { info, invoke, output, change, app };
+}
+
+test("Fork inventory and start guard work on master without dev or a new journal", async (t) => {
+  const { info, invoke } = fixture(t, "disabled");
+  execFileSync("git", ["symbolic-ref", "HEAD", "refs/heads/master"], {
+    cwd: info.checkout,
+  });
+  const profile = readFileSync(
+    new URL("../../project.config.json", import.meta.url),
+  );
+  writeFileSync(join(info.checkout, "project.config.json"), profile);
+  const status = inventory(info.checkout);
+  assert.deepEqual(status.gaps, []);
+  assert.equal(status.branch, "master");
+  assert.equal(status.ralph.mode, "disabled");
+  assert.equal(status.desired.communication.channel, "opencode");
+  assert.deepEqual(status.desired.automation, []);
+  await assert.rejects(invoke("arm", target, "--setup"), /deaktiviert/);
+  assert.throws(() => readFileSync(join(info.directory, "journal.sqlite")), {
+    code: "ENOENT",
+  });
+});
+
+test("Klassische Integration behält ihre privaten Befehle und aktiviert kein altes dev-Profil", (t) => {
+  const { info, app } = fixture(t, "classic");
+  const privateFile = join(info.directory, "config.json");
+  const before = readFileSync(app);
+  writeFileSync(
+    privateFile,
+    JSON.stringify({ acceptance: { check: ["sh", "test.sh"] } }),
+  );
+  const config = effectiveConfig(info);
+  assert.equal(config.epicFlow, undefined);
+  assert.deepEqual(config.acceptance.check, ["sh", "test.sh"]);
+  assert.deepEqual(readFileSync(app), before);
+  assert.throws(
+    () => effectiveConfig(info, { epicLifecycle: { started: true } }),
+    /Moduswechsel/,
+  );
+  assert.throws(() =>
+    validateSettings({
+      ...settings,
+      ralph: { ...settings.ralph, mode: "classic" },
+    }),
+  );
+});
+
+test("Ausgeschaltetes Projekt verweigert Erststart, Wiederaufnahme und Worker vor jedem Zugriff", async (t) => {
+  const { info, invoke } = fixture(t, "disabled");
+  await assert.rejects(invoke("start", target), /deaktiviert/);
+  await assert.rejects(invoke("arm", target, "--setup"), /deaktiviert/);
+  const journal = new Journal(info.directory);
+  t.after(() => journal.close());
+  journal.initialize({
+    ...info,
+    worktree: join(info.directory, "worktree"),
+    target,
+  });
+  journal.edit((fresh) => {
+    fresh.mode = "paused";
+  });
+  for (const args of [[], ["resume"], ["tick"], ["chat-tick"]])
+    await assert.rejects(invoke(...args), /deaktiviert/);
+  assert.equal(journal.read().mode, "paused");
+  assert.equal(inventory(info.checkout).ralph.mode, "disabled");
+});
+
+test("Status und abgelehnte Starts ändern ein bisheriges Journal und sein Schema nicht", async (t) => {
+  const { info, invoke, output } = fixture(t, "classic");
+  const journal = new Journal(info.directory);
+  t.after(() => journal.close());
+  journal.initialize({ ...info, worktree: info.checkout, target });
+  journal.edit((run) => {
+    run.signal = true;
+    run.signalSetupText = "Privater Inhalt";
+    delete run.channel;
+  });
+  journal.db.exec("DROP TABLE chat_receipts");
+  const before = journal.read();
+  await invoke("status");
+  assert.equal(output[0].channel, "migration");
+  assert.doesNotMatch(JSON.stringify(output), /Privater Inhalt/);
+  for (const args of [
+    ["start", target],
+    ["arm", target, "--setup"],
+    [],
+    ["resume"],
+    ["tick"],
+    ["pause"],
+    ["stop"],
+    ["progress"],
+  ])
+    await assert.rejects(invoke(...args), /abgleichen/);
+  assert.deepEqual(journal.read(), before);
+  assert.equal(
+    journal.db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE name='chat_receipts'")
+      .get(),
+    undefined,
+  );
+});
+
+test("Ein Projektprofil bleibt ohne Container-Umgebung auffindbar, ein weiterer Zustand sperrt den Start", (t) => {
+  const { info } = fixture(t, "classic");
+  assert.equal(locate(info.checkout, {}).directory, info.directory);
+  const other = mkdtempSync(join(tmpdir(), "previous-state-"));
+  t.after(() => rmSync(other, { recursive: true, force: true }));
+  const state = join(other, "ralph", repo);
+  mkdirSync(state, { recursive: true });
+  const env = {
+    RALPH_STATE_DIR: join(info.checkout, ".local", "ralph"),
+    XDG_STATE_HOME: other,
+  };
+  writeFileSync(join(state, "journal.sqlite-wal"), "unvollständig");
+  assert.throws(() => locate(info.checkout, env), /Weiteres Ralph-Journal/);
+  rmSync(join(state, "journal.sqlite-wal"));
+  writeFileSync(join(info.directory, "journal.sqlite"), "Altbestand");
+  assert.throws(
+    () => locate(info.checkout, { RALPH_STATE_DIR: join(other, "ralph") }),
+    /Weiteres Ralph-Journal/,
+  );
+  assert.equal(
+    readFileSync(join(info.directory, "journal.sqlite"), "utf8"),
+    "Altbestand",
+  );
+});
+
+test("Schutz von dev, PR-Pflicht und persönliche Freigaben bleiben getrennt", () => {
+  const basic = [{ type: "deletion" }, { type: "non_fast_forward" }];
+  const [dev] = branchRequirements(settings);
+  assert.deepEqual(dev, { branch: "dev", pull: false, approvals: 0 });
+  checkBranchRules(dev, basic);
+  const required = { ...dev, pull: true, approvals: 1 };
+  assert.throws(() => checkBranchRules(required, basic), /PR-Pflicht/);
+  for (const bad of [0, "1", null, undefined, "?", 1.5]) {
+    assert.throws(
+      () =>
+        checkBranchRules(required, [
+          ...basic,
+          {
+            type: "pull_request",
+            parameters: { required_approving_review_count: bad },
+          },
+        ]),
+      /persönliche Freigaben/,
+    );
+  }
+  checkBranchRules(required, basic, {
+    required_pull_request_reviews: { required_approving_review_count: 2 },
+  });
+  assert.throws(() =>
+    validateSettings({
+      ...settings,
+      github: { ...settings.github, personalApprovals: 1 },
+    }),
+  );
+  assert.throws(
+    () => checkBranchRules(dev, [{ type: "pull_request" }]),
+    /Löschschutz.*Force-Push/,
+  );
+});
+
+test("Regeln für eine fehlende Staging-Referenz reichen nicht als Nachweis", () => {
+  const desired = {
+    ...settings,
+    github: { ...settings.github, staging: true },
+  };
+  const paths = [];
+  const request = (path) => {
+    paths.push(path);
+    if (path === "branches/staging") return { name: "staging" };
+    if (path.includes("protection"))
+      return {
+        allow_deletions: { enabled: false },
+        allow_force_pushes: { enabled: false },
+      };
+    return [];
+  };
+  assert.throws(
+    () => verifyBranches({ repo }, desired, request),
+    /staging: Branch fehlt/,
+  );
+  assert.deepEqual(paths, [
+    "rules/branches/dev",
+    "branches/dev/protection",
+    "branches/staging",
+  ]);
+});

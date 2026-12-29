@@ -1,23 +1,25 @@
 ---
 type: Role Contract
 title: Orchestrator
-description: auswählbare Rolle im Goal-Hauptchat, Zielumfang, serielle Storyschleife, Rollensteuerung, Wiederaufnahme und
+description:
+  auswählbare Rolle im Goal-Hauptchat, Zielumfang, serielle Storyschleife, Rollensteuerung, Wiederaufnahme und
   Abschlussnachweise.
 tags:
-- shared
-- orchestrator
+  - shared
+  - orchestrator
 status: stable
 scope: shared
 sources:
-- id: template-adoption
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/orchestrator.md
-- id: original
-  resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/orchestrator.md
-  title: 'Vorlage vor der Wiki-Migration: standards/orchestrator.md'
+  - id: template-adoption
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/b001e1b700d75aa0f31f6ced84381ba194b79582/wiki/standards/orchestrator.md
+  - id: original
+    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/c183c5095191ea9cb2baa38af8a4c5fddd05ecec/documentation/standards/orchestrator.md
+    title: "Vorlage vor der Wiki-Migration: standards/orchestrator.md"
 generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-27T10:48:08Z"
 ---
+
 # Orchestrator
 
 Für OpenCode hat der [Projektvertrag](../project/opencode.md) bei Rollenverteilung, Parallelität und Kommunikation Vorrang. Die seriellen Übergaben und der separate Tech Lead bleiben in Codex erhalten.
@@ -44,11 +46,11 @@ Koordiniere die begrenzte [Skill-Einrichtung](skills.md): zuerst den lokalen Nac
 
 Prüfe bei Beginn und Wiederaufnahme das aktive Goal, Repository, Zielartefakt, Erfolgskriterien, Umfang und Nutzergrenzen. Gleiche lokale Änderungen, aktive Branches und offene PRs vor einer Arbeitsreservierung ab und bewahre fremde beziehungsweise unterbrochene Arbeit. Lade den betroffenen Backlogausschnitt mit vollständiger Pagination, ohne vorsorglich das gesamte Repository auszulesen.
 
-| Ziel | Bearbeitungsumfang | Abschlussnachweis |
-| --- | --- | --- |
-| Story | ausgewählte Story einschließlich ihrer technischen Schritte; Epic und Milestone als Kontext | Akzeptanz und Prüfungen erfüllt, Code und erforderliche Dokumentation gemeinsam geprüft und gemergt |
-| Epic | alle für das bestätigte Featureziel erforderlichen Stories | Storyabschlüsse, erfüllte Epic-Akzeptanz am Zusammenspiel und aktuelle Dokumentation |
-| Milestone | erforderliche Epics und Stories im bestätigten Release-Scope | vollständige Epic-Abschlüsse und erfüllte Kriterien des integrierten Ergebnisses |
+| Ziel      | Bearbeitungsumfang                                                                          | Abschlussnachweis                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Story     | ausgewählte Story einschließlich ihrer technischen Schritte; Epic und Milestone als Kontext | Akzeptanz und Prüfungen erfüllt, Code und erforderliche Dokumentation gemeinsam geprüft und gemergt |
+| Epic      | alle für das bestätigte Featureziel erforderlichen Stories                                  | Storyabschlüsse, erfüllte Epic-Akzeptanz am Zusammenspiel und aktuelle Dokumentation                |
+| Milestone | erforderliche Epics und Stories im bestätigten Release-Scope                                | vollständige Epic-Abschlüsse und erfüllte Kriterien des integrierten Ergebnisses                    |
 
 Ein Storyziel umfasst nicht automatisch Geschwister, ein Epicziel nicht den ganzen Milestone. Fehlende fachliche Schnitte und Prioritäten erarbeitet der Product Owner; technische Schritte plant der Tech Lead im Storytext. Es werden keine Untertickets zu Stories angelegt.
 
@@ -80,9 +82,9 @@ Prüfe Übergaben auf das beauftragte Ergebnis und die nötigen Nachweise. Gib e
 
 Warte mit verfügbaren Ereignis-/Wartewerkzeugen auf Ergebnisse; vermeide enges Polling und leere Wiederholungsaufträge. Statusfragen werden knapp beantwortet und ändern das Goal nicht. Nutzerhinweise steuern den bestehenden Auftrag; ein ausdrücklicher Stopp beendet auch laufende Fachrollenaufträge.
 
-## Signal, Unterbrechung und Abschluss
+## Kommunikation, Unterbrechung und Abschluss
 
-In Codex bleibt der ursprüngliche Chat der Kommunikationsweg. Für OpenCode gilt die [Signal-Integration](signal-integration.md) nach der Kopplung im Hauptchat. Keine Konto-Kopplung allein aufgrund eines Goals.
+Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. Bei einem separat autorisierten Ralph-Lauf gilt der [Warteweg im Hauptchat](../project/ralph.md#rückfragen-und-feedback).
 
 Stelle bei einer fehlenden notwendigen Nutzerentscheidung die konkrete Frage im Chat, bevor du deshalb wartest. Ohne sinnvolle Nutzeraktion benenne die technische Grenze, statt eine künstliche Freigabe zu erfragen. Bereits erteilte Autorisierung bleibt gültig; bewusste Stopps bleiben wirksam.
 

@@ -62,7 +62,7 @@ Der zusätzliche Eintrag `disabled` in der Reasoning-Liste von GPT-6.3 Astra ste
 
 ## Werkzeuge für OpenCode
 
-`npm run setup` startet in einem interaktiven Terminal die Rolle [Project Setup](../../.opencode/agents/project_setup.md) über den [lokalen Einstieg](../../tools/setup/initialize-project.mjs). Sie prüft den vorhandenen Projektstand und offene Einrichtungsschritte. [Projektentwicklung](local-development.md) und Container bleiben projektspezifisch. Die [Projekteinrichtung](project-initialization.md) klärt die Signal-Kopplung und die [Ralph-Voraussetzungen](epic-loop.md#einmal-vorbereiten). Sie startet Ralph nicht.
+`npm run setup -- --status` zeigt den lokalen Stand. `npm run setup` öffnet [Project Setup](../../.opencode/agents/project_setup.md) für [Einrichtung und Änderungen](project-initialization.md). Das Profil [project.config.json](../../project.config.json) deaktiviert Ralph. Die bestehenden Story- und Release-Workflows bleiben erhalten.
 
 Prüfe vor der ersten Nutzung, ob OpenCode die [lokalen Skills](../../.opencode/skills/) für die Weitergabe von Aufträgen, systematische Fehlersuche und verhaltenserhaltendes Refactoring findet. Die [Auswahlregeln](../standards/skills.md) gelten für die fachliche Eignung. OpenCode verwendet seine eigenen Projektpfade. Der lokale Prüfstatus von Codex bleibt getrennt.
 
@@ -76,7 +76,7 @@ Beachte die [Projektgrenzen](../../AGENTS.md) und den [Storyablauf](../standards
 4. Erst nach den geforderten Grundlagen vergibt der Orchestrator `implementation-ready`. Der Developer setzt die Story in einem Branch mit einem PR nach `master` um. Der Documentation Writer prüft im selben PR die technische Dokumentation und das Handbuch. Für beide hält er fest, was er aktualisiert hat oder warum der bisherige Stand ausreicht. Nenne bei jeder Rückgabe Ergebnis, Stand, Nachweise, offene Fragen und den nächsten Schritt.
 5. Der Orchestrator lässt den aktuellen vollständigen Head unabhängig vom Code Reviewer prüfen. Bei neuer oder geänderter Gestaltung bewertet der Design Reviewer zusätzlich die gerenderte Umsetzung am aktuellen Head gegen den freigegebenen Entwurf. Beide Urteile müssen vor der Integration zum selben Head gehören. Alle Merge- und Freigabevorgaben bleiben in Kraft.
 6. Ein Veto oder eine offene Designprüfung blockiert den jeweiligen Schritt. Der Orchestrator veranlasst die Korrektur oder fordert fehlende Belege ein und beauftragt die unabhängige Nachprüfung. Halte Entwurfsfassung bzw. volle Head-SHA, Urteil und Belege in Story und PR fest. Für [direkte Aufträge](../standards/ui-ux.md#unabhängiges-design-review) ohne Ticket oder PR dient der Hauptchat als Nachweis.
-7. OpenCode nutzt nach dem Container-Rebuild die [Signal-Bridge](../standards/signal-integration.md) aus dem Image. Nur der ursprüngliche Hauptchat koppelt sie auf Wunsch und prüft die Projektgruppe. Ohne Kopplung bleiben gewöhnliche Rückfragen im Hauptchat. Die Bildwahl und die erste Ralph-Übergabe warten auf den geprüften Kanal. Die Codex-Konfiguration bleibt getrennt.
+7. Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. [Remote-Zugriff](../../README.md#windows-und-handy-verbinden)
 
 ### Unabhängige Untersuchungen
 

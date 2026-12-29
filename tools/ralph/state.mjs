@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isOid } from "../story-link/contracts.mjs";
 import { recordEpicDispatch } from "./epic-state.mjs";
 
 // The parent keeps the same open file description as flock(1). Linux releases
@@ -53,6 +54,7 @@ export class Journal {
       BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS receipts (operation TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(operation, id));
+      CREATE TABLE IF NOT EXISTS chat_receipts (id TEXT PRIMARY KEY, session TEXT NOT NULL, handled INTEGER NOT NULL, action TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS notices (id TEXT PRIMARY KEY, due INTEGER, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS deliveries (number INTEGER NOT NULL, cycle INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(number, cycle));
       PRAGMA user_version=1;
@@ -66,7 +68,6 @@ export class Journal {
     target,
     worktree,
     goal,
-    signal,
     armedAt,
     policy,
     recovery = null,
@@ -77,7 +78,7 @@ export class Journal {
       target,
       worktree,
       goal: goal ?? null,
-      signal: signal === true,
+      channel: "opencode",
       initial: true,
       ...(armedAt
         ? {
@@ -86,20 +87,15 @@ export class Journal {
               ...(!recovery?.active ? { setupPending: true } : {}),
               ...(policy ? { policy } : {}),
               started: Boolean(recovery?.active),
-              signalCursor: 0,
               beta: null,
             },
           }
         : {}),
       mode: "running",
       sessionKey: randomUUID(),
-      signalSetupKey: randomUUID(),
       sessionID: null,
       epoch: 0,
       active: recovery?.active ?? null,
-      ...(recovery?.checkoutMove
-        ? { checkoutMove: recovery.checkoutMove }
-        : {}),
       control: null,
       lastDelivery: null,
       error: null,
@@ -185,57 +181,52 @@ export class Journal {
 }
 
 export function control(journal, command) {
-  const mode = { pause: "paused", stop: "stopped", resume: "running" }[command];
+  return journal.edit((run) => applyControl(run, command));
+}
 
-  return journal.edit((run) => {
-    if (
-      run.mode !== mode &&
-      !(command === "resume" && run.mode === "resuming")
-    ) {
-      run.mode =
-        mode === "running" && (run.stopProof || run.control?.command === "stop")
-          ? "resuming"
-          : mode;
-      run.epoch++;
-      run.error = null;
-      run.failures = 0;
-      run.retryAt = 0;
-      if (mode === "stopped" && run.sessionID) {
-        if (run.control?.command !== "stop") {
-          run.control = {
-            command: "stop",
-            sessionID: run.sessionID,
-            id: randomUUID(),
-          };
-        }
-      } else if (mode === "running" && run.stopProof && !run.control) {
+export function applyControl(run, command) {
+  const mode = { pause: "paused", stop: "stopped", resume: "running" }[command];
+  if (!mode) throw new Error("Unbekannte Ralph-Steuerung.");
+  if (run.mode !== mode && !(command === "resume" && run.mode === "resuming")) {
+    run.mode =
+      mode === "running" && (run.stopProof || run.control?.command === "stop")
+        ? "resuming"
+        : mode;
+    run.epoch++;
+    // An OpenCode form can outlive a worker or pause. A later resume must
+    // not turn a delayed reply into an approval for the new running period.
+    // Keep decisions that have already been applied.
+    if (mode !== "running") run.decisionBarrier = run.epoch;
+    run.error = null;
+    run.failures = 0;
+    run.retryAt = 0;
+    if (mode === "stopped" && run.sessionID) {
+      if (run.control?.command !== "stop") {
         run.control = {
-          command: "resume",
+          command: "stop",
           sessionID: run.sessionID,
           id: randomUUID(),
         };
-      } else if (run.control?.command === "resume" && mode !== "running") {
-        run.control = null;
       }
+    } else if (mode === "running" && run.stopProof && !run.control) {
+      run.control = {
+        command: "resume",
+        sessionID: run.sessionID,
+        id: randomUUID(),
+      };
+    } else if (run.control?.command === "resume" && mode !== "running") {
+      run.control = null;
     }
-  });
+  }
 }
 
 export function view(run) {
-  const {
-    active,
-    sessionKey,
-    signalSetupKey,
-    signalSetupText,
-    epicLifecycle,
-    stopProof,
-    ...rest
-  } = run;
+  const { active, sessionKey, chatCursor, epicLifecycle, stopProof, ...rest } =
+    run;
 
   void stopProof;
   void sessionKey;
-  void signalSetupKey;
-  void signalSetupText;
+  void chatCursor;
 
   return {
     ...rest,
@@ -247,6 +238,11 @@ export function view(run) {
               ? {
                   merge: epicLifecycle.policy.merge,
                   feedback: epicLifecycle.policy.feedback,
+                  targets: epicLifecycle.policy.targets,
+                  settings: epicLifecycle.settings?.sha,
+                  pendingSettings: epicLifecycle.pendingSettings?.sha,
+                  holds: epicLifecycle.holds,
+                  workflows: epicLifecycle.workflows,
                 }
               : {}),
             ...(epicLifecycle.setupPending ? { setupPending: true } : {}),
@@ -270,7 +266,6 @@ export function view(run) {
           },
         }
       : {}),
-    signalReady: run.signalReady === true && run.signalBinding === "bound",
     active: active
       ? {
           item: active.item,
@@ -279,7 +274,14 @@ export function view(run) {
           nativePause: active.nativePause,
           repair: active.repair,
           sessionID: active.sessionID,
-          question: active.question,
+          question: active.question && {
+            reference: active.question.reference,
+            requestId: active.question.requestId,
+            message: active.question.message,
+            since: active.question.since,
+            answered: Boolean(active.question.answer),
+          },
+          operation: active.operation,
           progress: active.progress,
           sha: active.completion?.sha,
           ...(active.testResponse && {
@@ -301,10 +303,10 @@ export function view(run) {
 
 function reviewEvidence(values = []) {
   return values.map((value) => {
-    const match = /^([1-9]\d*):([a-f0-9]{40})$/.exec(value);
+    const match = /^([1-9]\d*):([a-f0-9]+)$/.exec(value);
 
-    if (!match || !Number.isSafeInteger(Number(match[1]))) {
-      throw new Error("Supply --review <PR>:<40-hex-head>.");
+    if (!match || !isOid(match[2]) || !Number.isSafeInteger(Number(match[1]))) {
+      throw new Error("Supply --review <PR>:<full-head-sha>.");
     }
 
     return { number: Number(match[1]), head: match[2] };
@@ -328,8 +330,8 @@ export function receive(journal, input) {
     !session ||
     !receipt ||
     receipt.length > 200 ||
-    (message?.length ?? 0) > 12000 ||
-    (request?.length ?? 0) > 300
+    (message?.length ?? 0) > (action === "wait" ? 3000 : 12000) ||
+    (request !== undefined && !/^[a-zA-Z0-9._:-]{1,200}$/.test(request))
   ) {
     throw new Error(
       "Supply the assigned operation, session and a stable receipt.",
@@ -341,6 +343,18 @@ export function receive(journal, input) {
   ) {
     throw new Error("A wait, progress or report receipt requires --message.");
   }
+  const choices = input.choice ?? [];
+  if (
+    !Array.isArray(choices) ||
+    choices.length > 8 ||
+    new Set(choices).size !== choices.length ||
+    choices.some(
+      (entry) =>
+        typeof entry !== "string" || !entry.trim() || entry.length > 120,
+    ) ||
+    (choices.length && action !== "wait")
+  )
+    throw new Error("Bis zu acht eindeutige Auswahltexte für wait angeben.");
   const reviews = reviewEvidence(input.review);
   const body = JSON.stringify([
     reviews,
@@ -348,6 +362,7 @@ export function receive(journal, input) {
     action,
     message ?? null,
     request ?? null,
+    ...(choices.length ? [choices] : []),
   ]);
 
   return journal.edit((run) => {
@@ -380,6 +395,9 @@ export function receive(journal, input) {
     ) {
       throw new Error("Supply the original question identifier.");
     }
+    if (a.phase !== "waiting" && request && action !== "wait") {
+      throw new Error("Diese Rückfrage ist nicht mehr offen.");
+    }
     // A report from this session and operation can precede the queue receipt
     // or outlive a lost one. Record the handoff before applying progress or wait.
     if (a.phase === "dispatch" && run.epicLifecycle?.setupReady) {
@@ -403,9 +421,11 @@ export function receive(journal, input) {
       run.retryAt = 0;
     }
     if (action === "wait" && a.phase !== "waiting") {
+      const reference = randomUUID();
       a.question = {
-        reference: randomUUID(),
-        requestId: request ?? null,
+        reference,
+        requestId: request ?? reference,
+        choices,
         message,
         since: Date.now(),
       };
@@ -422,29 +442,42 @@ export function receive(journal, input) {
         a.recoveryProgress ??= a.progress?.slice(0, 2000) ?? "";
       }
       a.progress = message;
-      if (a.reviewTask) {
-        a.reviewTask.responded = true;
-      }
+      if (a.reviewTask) a.reviewTask.responded = true;
       if (reviews.length) {
         a.reviews ??= {};
         for (const review of reviews) {
           a.reviews[review.number] = review;
         }
       }
-      // For Signal the bridge decides when the original question has been
-      // resolved. A candidate or a status report cannot bypass its decision.
-      if (a.phase === "waiting" && a.question.requestId) {
-        a.question.followup = action;
-      } else {
-        a.phase =
-          action === "report" ? "verify" : a.repair ? "repair" : "working";
-        a.question = null;
+      if (a.phase === "waiting") {
+        const q = a.question;
+        if (q.requestId && !q.answer && !q.replyID && !q.lastFeedback) {
+          throw new Error(
+            "Eine zugeordnete Antwort auf die offene Frage fehlt.",
+          );
+        }
+        run.lastDecision = {
+          reference: q.reference,
+          answerID: q.answer?.id ?? q.replyID ?? q.lastFeedback,
+          operation,
+          session,
+          receipt,
+          at: Date.now(),
+        };
       }
+      a.phase =
+        action === "report" && !run.epicLifecycle
+          ? "verify"
+          : a.repair
+            ? "repair"
+            : "working";
+      a.question = null;
     }
     const result = {
       duplicate: false,
       phase: a.phase,
       reference: a.question?.reference,
+      request: a.question?.requestId,
     };
 
     journal.db

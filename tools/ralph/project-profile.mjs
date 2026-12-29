@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { repositoryFromRemote } from "../story-link/github.mjs";
+import { isOid } from "../story-link/contracts.mjs";
 import { deliveryCategories } from "./epic-policy.mjs";
 import { epicProfile } from "./epic-state.mjs";
 
 // Git and gh need the same project identity as Ralph, without loading the
-// worker, journal or Signal integration for each credential request.
+// worker, journal or OpenCode integration for each credential request.
 export function git(cwd, ...args) {
   return execFileSync("git", args, {
     cwd,
@@ -15,6 +16,19 @@ export function git(cwd, ...args) {
     timeout: 60000,
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
+}
+
+// A 40-character prefix is not a full revision in a SHA-256 checkout.
+export function devRevision(checkout, refs) {
+  const sha = /^([a-f0-9]+)\trefs\/heads\/dev$/.exec(refs)?.[1];
+  if (
+    !isOid(sha) ||
+    git(checkout, "rev-parse", "--show-object-format") !==
+      (sha.length === 64 ? "sha256" : "sha1")
+  ) {
+    throw new Error("Vollständige Revision von origin/dev prüfen.");
+  }
+  return sha;
 }
 
 export function locate(cwd, env = process.env) {
@@ -27,9 +41,14 @@ export function locate(cwd, env = process.env) {
     throw new Error("Invalid GitHub repository path.");
   }
   const homeBase = join(homedir(), ".local", "state", "ralph");
-  const base =
-    env.RALPH_STATE_DIR ||
-    join(env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "ralph");
+  const stateBase = env.XDG_STATE_HOME
+    ? join(env.XDG_STATE_HOME, "ralph")
+    : homeBase;
+  const projectBase = join(checkout, ".local", "ralph");
+  const configured = ["journal.sqlite", "config.json", "app-profile.json"].some(
+    (file) => existsSync(join(projectBase, repo, file)),
+  );
+  const base = env.RALPH_STATE_DIR || (configured ? projectBase : stateBase);
 
   if (!isAbsolute(base)) {
     throw new Error("Ralph state requires an absolute directory.");
@@ -38,9 +57,24 @@ export function locate(cwd, env = process.env) {
   const pathFromCheckout = relative(checkout, directory);
   const inProject =
     !pathFromCheckout ||
-    (!pathFromCheckout.startsWith("../") && pathFromCheckout !== "..");
+    (!isAbsolute(pathFromCheckout) &&
+      !pathFromCheckout.startsWith(".." + sep) &&
+      pathFromCheckout !== "..");
 
-  const projectBase = join(checkout, ".local", "ralph");
+  // Neither a changed container environment nor a manual invocation outside
+  // the container may silently initialize a second run for the same project.
+  for (const other of new Set([homeBase, stateBase, projectBase])) {
+    if (
+      resolve(other) !== resolve(base) &&
+      ["journal.sqlite", "journal.sqlite-wal", "journal.sqlite-journal"].some(
+        (name) => existsSync(join(other, repo, name)),
+      )
+    ) {
+      throw new Error(
+        "Weiteres Ralph-Journal gefunden. Privaten Zustandsordner im Setup abgleichen.",
+      );
+    }
+  }
   if (inProject && resolve(base) !== projectBase) {
     throw new Error(
       "Project Ralph state must use the ignored .local/ralph directory.",
@@ -64,11 +98,6 @@ export function locate(cwd, env = process.env) {
       "--",
       relative(checkout, join(directory, "journal.sqlite")),
     );
-    if (existsSync(join(homeBase, repo, "journal.sqlite"))) {
-      throw new Error(
-        "Ralph-Journal im Container-Home gefunden. Kläre vor dem Start, welches Journal zu diesem Projekt gehört.",
-      );
-    }
   }
 
   return { repo, checkout, directory, worktree: join(directory, "worktree") };

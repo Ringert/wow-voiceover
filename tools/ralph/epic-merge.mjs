@@ -1,6 +1,5 @@
+import { isOid as oid } from "../story-link/contracts.mjs";
 import { policyId } from "./epic-policy.mjs";
-
-const oid = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
 
 // GitHub decides which checks are required. Only diagnose a blocked PR to
 // distinguish failed CI (send it back for repair) from pending checks/reviews.
@@ -22,12 +21,8 @@ const requiredChecks = `query($id: ID!, $after: String) {
 }`;
 
 function failedRequiredCheck(check) {
-  if (!check?.isRequired) {
-    return false;
-  }
-  if (check.state) {
-    return ["ERROR", "FAILURE"].includes(check.state);
-  }
+  if (!check?.isRequired) return false;
+  if (check.state) return ["ERROR", "FAILURE"].includes(check.state);
 
   return (
     check.status === "COMPLETED" &&
@@ -46,13 +41,9 @@ async function blockedPull(gh, pr) {
       ...(after ? ["-f", `after=${after}`] : []),
     ]);
     const pull = result.data?.node;
-    if (pull?.headRefOid !== pr.head.sha) {
-      return "waiting";
-    }
+    if (pull?.headRefOid !== pr.head.sha) return "waiting";
     const page = pull.statusCheckRollup?.contexts;
-    if (page?.nodes.some(failedRequiredCheck)) {
-      return "failed";
-    }
+    if (page?.nodes.some(failedRequiredCheck)) return "failed";
     after = page?.pageInfo.hasNextPage && page.pageInfo.endCursor;
   } while (after);
 
@@ -94,9 +85,7 @@ export async function mergeEpic({
   if (fresh.mergeable_state === "behind" || fresh.mergeable === false) {
     return "update";
   }
-  if (fresh.mergeable_state === "blocked") {
-    return blockedPull(gh, fresh);
-  }
+  if (fresh.mergeable_state === "blocked") return blockedPull(gh, fresh);
   if (
     fresh.mergeable !== true ||
     !["clean", "unstable"].includes(fresh.mergeable_state) ||
@@ -134,6 +123,7 @@ export async function checkIntegratedPull(gh, root, pr, config) {
 
   return {
     number: pr.number,
+    branch: pr.head.ref,
     head: pr.head.sha,
     sha: pr.merge_commit_sha,
     policy: policyId(config.policy),

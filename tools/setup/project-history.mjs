@@ -5,7 +5,7 @@ const sessionId = /^ses_[a-zA-Z0-9]{1,80}$/;
 const pageSize = 12;
 
 async function connect() {
-  const { projectOpenCode } = await import("../signal-bridge/src/opencode.mjs");
+  const { projectOpenCode } = await import("../runtime/opencode.mjs");
 
   return projectOpenCode(true);
 }
@@ -34,6 +34,7 @@ function candidate(message) {
   if (
     message.type !== "user" ||
     message.synthetic ||
+    message.metadata?.ralphInternal === true ||
     /^msg_[a-f0-9]{64}$/.test(message.id) ||
     typeof message.text !== "string" ||
     message.text.length > 4000

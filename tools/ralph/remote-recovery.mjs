@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { policyId } from "./epic-policy.mjs";
+import { epicBranch } from "./epic-github.mjs";
 
 const pullRecord = (pr) => ({
   number: pr.number,
@@ -18,7 +19,11 @@ export function branchPolicy(directory, item, policy, create = false) {
   }
   const path = join(directory, `branch-${key}.json`);
   const stat = lstatSync(path, { throwIfNoEntry: false });
-  const proof = JSON.stringify([item.id, policyId(policy)]);
+  const proof = JSON.stringify([
+    item.id,
+    policyId(policy),
+    ...(item.kind === "bug" ? ["bug", item.cycle] : []),
+  ]);
   if (!stat && create) {
     writeFileSync(path, proof, { flag: "wx", mode: 0o600 });
 
@@ -39,9 +44,17 @@ export function branchPolicy(directory, item, policy, create = false) {
 export async function recoverRemote(deps, branch, directory) {
   const { active, merged } = await deps.epic.github.recoveryEvidence(branch);
   const policy = deps.epic.config.policy;
+  if (!Array.isArray(active) || active.length + Number(Boolean(merged)) > 1) {
+    throw new Error(
+      "Mehrere mögliche Aufträge. Branches, PRs und bisherigen Teststand im Setup zuordnen.",
+    );
+  }
   if (
     merged &&
-    (merged.proof?.policy !== policyId(policy) ||
+    (merged.pull?.merged !== true ||
+      !Number.isFinite(Date.parse(merged.pull.merged_at)) ||
+      merged.proof?.policy !== policyId(policy) ||
+      merged.proof.branch !== epicBranch(merged.item) ||
       merged.proof.number !== merged.pull.number ||
       merged.proof.head !== merged.pull.head.sha ||
       merged.proof.sha !== merged.pull.merge_commit_sha)
@@ -50,86 +63,65 @@ export async function recoverRemote(deps, branch, directory) {
       "Ursprüngliche Testfreigabe und Ziele für diesen Merge fehlen. Profil und Journal im Setup prüfen.",
     );
   }
-  // A local branch is strongest evidence; otherwise prioritize an existing
-  // review over an unpublished branch, then the most recent review activity.
-  active.sort(
-    (a, b) =>
-      Number(b.branch === branch) - Number(a.branch === branch) ||
-      Number(Boolean(b.pull)) - Number(Boolean(a.pull)) ||
-      (Date.parse(b.pull?.updated_at) || 0) -
-        (Date.parse(a.pull?.updated_at) || 0) ||
-      a.item.number - b.item.number ||
-      b.item.cycle - a.item.cycle,
-  );
-  let nextRecovered = null;
-  for (const candidate of active) {
-    if (!(await deps.github.verifyEpic(candidate.item))) {
-      continue;
+  if (!merged) {
+    const [candidate] = active;
+    if (!candidate || !(await deps.github.verifyEpic(candidate.item))) {
+      return null;
+    }
+    if (candidate.branch !== epicBranch(candidate.item)) {
+      throw new Error("Branch und Auftrag stimmen nicht überein.");
     }
     const pr = candidate.pull;
     if (!pr) {
       branchPolicy(directory, candidate.item, policy);
     }
-    nextRecovered = {
+
+    const assignment = {
       item: candidate.item,
       operation: randomUUID(),
-      phase: "dispatch",
       recoveringCheckout: true,
       ...(candidate.correction ? { correction: candidate.correction } : {}),
       ...(pr ? { pr: pullRecord(pr) } : {}),
+      handledReviewIds: [],
+    };
+    if (pr?.state === "closed" && pr.merged === false) {
+      return { ...assignment, phase: "closed-pr" };
+    }
+
+    return {
+      ...assignment,
+      phase: "dispatch",
       recoveryReason: pr
         ? "Der bisherige PR #" +
           pr.number +
           " ist offen. Prüfe seine Review-Threads und den aktuellen Head, bevor du Arbeit wiederholst."
-        : "Der Epic-Branch hat noch keinen PR. Prüfe seine Commits und lokale Änderungen und vervollständige nur offene Arbeit.",
-      handledReviewIds: [],
+        : "Der Feature-Branch hat noch keinen PR. Prüfe seine Commits und lokale Änderungen und vervollständige nur offene Arbeit.",
     };
-    break;
-  }
-  if (!merged) {
-    return nextRecovered;
   }
   if (policy.feedback === "continue" && !merged.correction) {
     const sha = merged.pull.merge_commit_sha;
     const fix = await deps.epic.github.findFix(merged.item.number, sha);
     if (fix) {
-      if (
-        nextRecovered?.item.number === fix &&
-        nextRecovered.correction?.sha === sha &&
-        nextRecovered.correction.number === merged.item.number
-      ) {
-        return nextRecovered;
-      }
-      const item = await deps.github.select({ only: fix, epicOnly: true });
-
-      if (item?.number !== fix) {
-        throw new Error("Verknüpftes Fix-Epic beim Wiederanlauf prüfen.");
-      }
-
-      return {
-        item,
-        operation: randomUUID(),
-        phase: "dispatch",
-        handledReviewIds: [],
-        correction: { number: merged.item.number, sha },
-        recoveryReason:
-          "Setze das verknüpfte Fix-Epic nach dem fehlgeschlagenen Test fort.",
-      };
+      throw new Error("Merge und zugehöriges Fix-Epic im Setup zuordnen.");
     }
   }
+
+  const record = pullRecord(merged.pull);
 
   return {
     item: merged.item,
     operation: randomUUID(),
-    phase: "deploy",
+    // Merge evidence establishes integration, not the independent head review.
+    phase: "working",
+    pr: record,
+    handledReviewIds: [],
     ...(merged.correction ? { correction: merged.correction } : {}),
     recoveredDeployment: true,
     recoveredProof: merged.proof,
-    ...(nextRecovered ? { nextRecovered } : {}),
     completion: {
       sha: merged.pull.merge_commit_sha,
       mergedAt: Date.parse(merged.pull.merged_at),
-      pulls: [pullRecord(merged.pull)],
+      pulls: [record],
     },
   };
 }

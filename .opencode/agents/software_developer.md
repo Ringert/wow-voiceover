@@ -18,6 +18,6 @@ Prüfe jede Rückgabe am aktuellen Stand. Übernimm passende Testentwürfe selbs
 
 Prüfe das Soll, den relevanten Fehlerfall und einen betroffenen bestehenden Aufrufer über seine reguläre Schnittstelle. Bei UI-Wirkung öffne Referenz und gerendertes Produkt und führe die betroffenen Nutzerwege aus. Formatiere ganze bearbeitete Dateien nach Sprachprofil, belege anschließende Checks und lies den vollständigen Diff.
 
-Erstelle für eine Story nach dem Push den nativ verknüpften PR oder führe den vorhandenen fort. Ergänze erforderliche Dokumentation und Korrekturen dort. Übergib den veröffentlichten Head mit Beobachtungen und offenen Prüfungen an den Hauptchat.
+Im Ralph-Epic-Modus arbeitest du am gemeinsamen Branch für das Epic oder den eigenständigen Bug. Ralph öffnet den PR. Im klassischen Story-Ablauf erstelle nach dem Push den nativ verknüpften PR oder führe den vorhandenen fort. Ergänze erforderliche Dokumentation und Korrekturen. Übergib den veröffentlichten Head mit Beobachtungen und offenen Prüfungen intern an den Hauptchat.
 
 Benötigst du eine weitere Fachrolle, gib dem Hauptchat die Entscheidungsfrage, Quellen und den benötigten Beitrag.
