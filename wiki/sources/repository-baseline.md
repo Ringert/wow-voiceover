@@ -8,18 +8,20 @@ scope: "wiki"
 sources:
   - id: template
     resource: "https://github.com/Ringert/Codex-Projektvorlage/tree/b001e1b700d75aa0f31f6ced84381ba194b79582"
+  - id: template-v4
+    resource: "https://github.com/Ringert/Codex-Projektvorlage/tree/8f1560ce67d91fda0e345e877d94f6d74f88333f"
   - id: project
     resource: "wow-voiceover-codebase.md"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-09-20T00:24:56Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-29T17:56:51Z"
 ---
 
 # Übernahme der Codex-Projektvorlage
 
 ## Projektvorlage 4.0
 
-Übernommen aus [main `644d81b123b7`](https://github.com/Ringert/Codex-Projektvorlage/tree/644d81b123b71403d225b72d7e4462447478b1fc), [PR #50](https://github.com/Ringert/Codex-Projektvorlage/pull/50), im Vergleich zu [`a0d49aa95c7a`](https://github.com/Ringert/Codex-Projektvorlage/tree/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d). Die folgenden Angaben zur Erstübernahme sind historisch.
+Ausgangspunkt für das nächste Update ist [main `8f1560ce67d9`](https://github.com/Ringert/Codex-Projektvorlage/tree/8f1560ce67d91fda0e345e877d94f6d74f88333f). Die Übernahme umfasst [PR #50](https://github.com/Ringert/Codex-Projektvorlage/pull/50) und die Korrekturen zur Journalzuordnung und Push-Auswahl aus [PR #51](https://github.com/Ringert/Codex-Projektvorlage/pull/51), jeweils abgeglichen mit dem bisherigen Stand [`a0d49aa95c7a`](https://github.com/Ringert/Codex-Projektvorlage/tree/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d). Die folgenden Angaben zur Erstübernahme sind historisch.
 
 Der Fork behält Python 3.10, Lua, Host-Compose, Home-Volume, die Projekt-App, [Story-Verknüpfung auf `master`](../project/github-workflow.md), Release-Workflows und Codex-Rollen. Das [Setup](../project/project-initialization.md) verwendet OpenCode. [Ralph](ralph.md) bleibt deaktiviert. `automation` enthält keine neuen Ziele. Die [alte Bridge](../standards/signal-integration.md) bleibt isoliert.
 
