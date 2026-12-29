@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- [Vorlage 4.0, PR #53](https://github.com/Ringert/Codex-Projektvorlage/pull/53), [Stand `6fab14f6580b`](https://github.com/Ringert/Codex-Projektvorlage/tree/6fab14f6580b784c7c507c71d788bb1ba456e162): Die [Profiltests](../tools/test/setup-profiles.test.mjs) verwenden eigene temporäre Verzeichnisse für Home, Projekt und Journal.
 - [Vorlage 4.0, Stand `b21ee5b462af`](https://github.com/Ringert/Codex-Projektvorlage/tree/b21ee5b462afc9f0ec6bd371e94e9ee68da6dde8): Die [gemeinsamen Werkzeuge](sources/repository-baseline.md) prüfen die Zuordnung von Chat, Projektprofil und PR. Der öffentliche Fork bleibt auf `master` mit [deaktiviertem Ralph](../project.config.json).
 - [Klassische Arbeitsordner](project/ralph.md#klassischer-arbeitsordner) übernehmen die OpenCode-Einstellungen aus dem Ursprungsprojekt. Der gewählte [Betriebsmodus](../project.config.json) bleibt erhalten.
 - [Vorlage 4.0](sources/repository-baseline.md): Das [Setup](project/project-initialization.md) ändert Einstellungen im selben Dialog. Der OpenCode-Hauptchat übernimmt Bildwahl und Rückfragen. Der öffentliche Fork bleibt auf `master` ohne Ralph-Aktivierung.

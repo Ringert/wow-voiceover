@@ -51,9 +51,24 @@ const settings = {
 };
 
 function fixture(t, mode) {
-  const checkout = mkdtempSync(join(tmpdir(), "setup-profile-"));
-  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const home = mkdtempSync(join(tmpdir(), "setup-profile-"));
+  const checkout = join(home, "project");
   const state = join(checkout, ".local/ralph");
+  // Inventory and chat preparation also consult the process environment.
+  // Keep the container's own checkout and home out of these synthetic runs.
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  for (const [name, value] of Object.entries({
+    HOME: home,
+    XDG_STATE_HOME: join(home, ".local/state"),
+    RALPH_STATE_DIR: state,
+  })) {
+    const previous = process.env[name];
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+    process.env[name] = value;
+  }
   const directory = join(state, repo);
   const info = { checkout, directory, repo };
   mkdirSync(directory, { recursive: true, mode: 0o700 });
