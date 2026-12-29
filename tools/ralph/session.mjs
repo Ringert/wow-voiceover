@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
+import { prepareClassicChat } from "./classic-chat.mjs";
 import {
   identifier,
   ralphSessionId,
@@ -241,9 +242,10 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
         projectID: session.projectID,
       };
     },
-    async checkChat({ directory, requireUnbound = false }) {
-      const { client, api } = await connect(true);
+    async checkChat({ directory, requireUnbound = false, classic }) {
       const location = { directory: realpathSync(directory) };
+      if (classic) prepareClassicChat(location.directory, classic, repo);
+      const { client, api } = await connect(true);
       const projectID = await api.getProjectId(location.directory);
       requireValue(projectID, "ralph_project_changed");
       await checkPlugin(client, location);

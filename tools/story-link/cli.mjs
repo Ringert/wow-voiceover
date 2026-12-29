@@ -11,7 +11,7 @@ Run from a checkout with a github.com origin. PROJECT_KEY is read from repositor
 
   node tools/story-link/cli.mjs branch <issue> [--repo owner/repo]
   node tools/story-link/cli.mjs pr <issue> [--title text] [--body-file path] [--repo owner/repo]
-  node tools/story-link/cli.mjs check <issue> --head <40-character SHA> [--pr number] [--repo owner/repo]
+  node tools/story-link/cli.mjs check <issue> --head <full 40- or 64-character commit ID> [--pr number] [--repo owner/repo]
 
 branch creates a remote native linked branch from the current remote main; it does not switch your checkout.
 pr creates or updates one same-repository PR against main. Push your commits first.

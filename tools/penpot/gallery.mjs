@@ -12,12 +12,13 @@ import {
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { checkPixels, maxPixels } from "./assets.mjs";
+import { projectRoot } from "./root.mjs";
 
 const { strFromU8, unzipSync } = createRequire(
   "/opt/codex-runtime/package.json",
 )("fflate");
 
-const root = resolve(import.meta.dirname, "../../mockups");
+const root = resolve(projectRoot, "mockups");
 const maxFileSize = 32 * 1024 * 1024;
 const maxLayerBytes = 128 * 1024 * 1024;
 const topic = /^(system|setup|epic-[1-9]\d*|bug-[1-9]\d*|direct)$/;

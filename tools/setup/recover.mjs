@@ -149,7 +149,7 @@ function checkLegacyQueue(directory, chat, run, stateDir) {
     const pending = db
       .prepare(
         `SELECT 1 FROM requests r WHERE r.binding_id=? AND
-      (r.state IN ('open','answered') OR EXISTS (SELECT 1 FROM attempts a WHERE a.request_id=r.id AND a.state IN ('pending','submitting','uncertain')))
+      (r.state IN ('open','answered','received') OR EXISTS (SELECT 1 FROM attempts a WHERE a.request_id=r.id AND a.state IN ('pending','submitting','uncertain')))
       UNION ALL SELECT 1 FROM outbox WHERE binding_id=? AND state NOT IN ('sent','cancelled') LIMIT 1`,
       )
       .get(id, id);

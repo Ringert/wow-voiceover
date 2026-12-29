@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { projectRoot } from "./root.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { importCode, requireSharp } from "./assets.mjs";
 import { chatTool } from "./chat.mjs";
@@ -400,7 +400,7 @@ async function perform({ name, arguments: args = {}, _meta }, signal) {
   if (name.startsWith("image_") && tools.some((tool) => tool.name === name)) {
     const { projectOpenCode } = await import("../runtime/opencode.mjs");
     return chatTool(
-      resolve(import.meta.dirname, "../.."),
+      projectRoot,
       owner,
       name,
       args,

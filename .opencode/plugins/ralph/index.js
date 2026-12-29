@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
@@ -44,7 +44,11 @@ export default {
   id: "ralph-chat",
   async setup(ctx) {
     const directory = ctx.location.directory;
-    const script = join(directory, "tools", "communication", "context.mjs");
+    // Product branches in a linked worktree may predate this plugin. Use the
+    // plugin's own helper, keeping the session directory as the working path.
+    const script = fileURLToPath(
+      new URL("../../../tools/communication/context.mjs", import.meta.url),
+    );
     const primary = async (sessionID) => {
       const session = await ctx.session.get({ sessionID });
       return (
@@ -171,9 +175,12 @@ export default {
         if (id.startsWith("frm_ralph")) {
           await context(sessionID, id).catch(() => null);
         } else if (id.startsWith("frm_image")) {
-          const save = join(directory, "tools", "penpot", "save-answer.mjs");
+          const save = fileURLToPath(
+            new URL("../../../tools/penpot/save-answer.mjs", import.meta.url),
+          );
           await execute("node", ["--no-warnings", save, sessionID, id], {
             cwd: directory,
+            env: { ...process.env, RALPH_PENPOT_WORKTREE: directory },
             timeout: 20000,
             maxBuffer: 16384,
           }).catch(() => null);

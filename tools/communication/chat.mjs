@@ -1,4 +1,5 @@
 import { applyControl } from "../ralph/state.mjs";
+import { projectCommand } from "../ralph/classic-chat.mjs";
 import { applyFeedback, continuationDelay } from "../ralph/epic-state.mjs";
 import { messageKey, pendingForm, storeAnswer } from "./context.mjs";
 
@@ -441,10 +442,13 @@ export async function reconcileQuestions(journal, run, api, now) {
       return false;
     const key = messageKey(`${q.reference}:${q.answer.id}:${q.attempts ?? 0}`);
     const a = run.active;
+    const cli = run.epicLifecycle
+      ? "node tools/ralph/cli.mjs"
+      : projectCommand(run, "ralph");
     await api.prompt({
       ...session,
       key,
-      text: `Übernimm die Antwort auf die offene Frage zu #${a.item.number}. Prüfe den bisherigen Stand; keine zweite Frage und keine doppelte Arbeit. Melde nach Übernahme node tools/ralph/cli.mjs progress --operation ${a.operation} --session ${run.sessionID} --receipt ${key} --request ${q.requestId} --message <Beleg>. Setze den Auftrag im vereinbarten Umfang fort. Daten: ${JSON.stringify({ frage: q.message, antwort: q.answer.text })}`,
+      text: `Übernimm die Antwort auf die offene Frage zu #${a.item.number}. Prüfe den bisherigen Stand; keine zweite Frage und keine doppelte Arbeit. Melde nach Übernahme ${cli} progress --operation ${a.operation} --session ${run.sessionID} --receipt ${key} --request ${q.requestId} --message <Beleg>. Setze den Auftrag im vereinbarten Umfang fort. Daten: ${JSON.stringify({ frage: q.message, antwort: q.answer.text })}`,
       stillCurrent: () => {
         const fresh = journal.read();
         return (

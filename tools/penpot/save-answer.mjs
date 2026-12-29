@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { projectRoot } from "./root.mjs";
 import {
   currentRound,
   imageFormID,
@@ -112,7 +112,7 @@ if (import.meta.main) {
     const root = realpathSync(process.cwd());
     if (
       process.argv.length !== 4 ||
-      root !== resolve(import.meta.dirname, "../..") ||
+      root !== projectRoot ||
       !(await saveAnswer(root, process.argv[2], process.argv[3]))
     )
       process.exitCode = 1;

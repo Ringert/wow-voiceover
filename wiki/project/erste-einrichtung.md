@@ -24,7 +24,7 @@ sources:
     resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T11:48:03Z"
+  at: "2026-12-29T21:03:33Z"
 ---
 
 # Ersteinrichtung für Ralph und OpenCode
@@ -54,14 +54,14 @@ Alle Aktionen der App erscheinen in GitHub unter derselben Identität. Das [Proj
 
 Verwende die vorhandene Projekt-App. Fehlt sie, erstelle unter **Settings → Developer settings → GitHub Apps → New GitHub App** eine private App (Repo-URL, Webhook aus, **Only on this account**). Installiere sie über **Install App → Only select repositories** im Zielrepo.
 
-| Repository permission                           | Funktion                                                                |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| Metadata: Read                                  | GitHub stellt die Repository-Daten bereit.                              |
-| Contents, Issues, Pull requests: Read and write | Git über HTTPS, Tickets, PRs, Review-Antworten und Merge                |
-| Workflows: Read and write                       | Dateien in `.github/workflows/` anlegen, ändern und entfernen           |
-| Actions: Read bzw. Read and write               | Läufe lesen bzw. starten oder wiederholen, soweit im Projekt vorgesehen |
-| Checks und Commit statuses: Read                | Fehlgeschlagene Pflichtprüfungen bei einem blockierten PR zuordnen      |
-| Variables: Read                                 | Nur für den [klassischen Story-Linker](github-workflow.md)              |
+| Repository permission                           | Funktion                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| Metadata: Read                                  | GitHub stellt die Repository-Daten bereit.                                     |
+| Contents, Issues, Pull requests: Read and write | Git über HTTPS, Tickets, PRs, Review-Antworten und Merge                       |
+| Workflows: Read and write                       | Dateien in `.github/workflows/` anlegen, ändern und entfernen                  |
+| Actions: Read bzw. Read and write               | Läufe lesen bzw. starten oder wiederholen, soweit im Projekt vorgesehen        |
+| Checks und Commit statuses: Read                | Fehlgeschlagene Pflichtprüfungen bei einem blockierten PR zuordnen             |
+| Variables: Read                                 | [Klassischer Story-Linker](github-workflow.md) und Prüfung der zugehörigen PRs |
 
 Wähle die Funktionen, die das Projekt braucht. Bei einer Änderung der App-Rechte auch die Installation in GitHub aktualisieren. Ralph nutzt die von GitHub erteilten Rechte. Er benötigt weder Administrationsrechte noch Schreibzugriff auf Commit-Status. Die Berechtigungen einzelner Actions-Jobs gelten für deren eigenes `GITHUB_TOKEN`.
 
@@ -84,7 +84,7 @@ Git, `gh` und Ralph beziehen [kurzlebige Installationstokens](https://docs.githu
 
 ## 4. Prüfen und erst danach starten
 
-1. Der Setup-Chat führt `sh .devcontainer/setup-ralph.sh` aus. Nur im Epic-Modus erzeugt der Bootstrap nach der App-Prüfung das private `app-profile.json` im [Projektverzeichnis](ralph.md#privates-profil).
+1. Der Setup-Chat führt `sh .devcontainer/setup-ralph.sh` aus. Im Epic-Modus erzeugt der Bootstrap nach der App-Prüfung das private `app-profile.json` im [Projektverzeichnis](ralph.md#privates-profil), auch ohne `RALPH_STATE_DIR`. Gleiche einen vorhandenen externen Zustand vor der Ersteinrichtung ab. Im klassischen oder deaktivierten Modus bleibt es bei der App-Prüfung.
 2. Prüfe `gh auth status --hostname github.com`, `gh api repos/owner/repo --jq .full_name` und `git ls-remote --heads origin refs/heads/dev`. Der Einrichtungs-PR geht nach dem unabhängigen Review an den Inhaber zum Merge.
 3. Der Setup-Chat bereitet die [Übergabe](epic-loop.md#start-im-neuen-projekt) am integrierten Stand vor. Starte Ralph anschließend selbst mit `npm run ralph`.
 

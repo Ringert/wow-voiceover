@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { repositoryFromRemote } from "../story-link/github.mjs";
@@ -66,7 +66,11 @@ function stateCheckout(checkout, repo, stateBase) {
   return owner;
 }
 
-export function locate(cwd, env = process.env) {
+export function locate(
+  cwd,
+  env = process.env,
+  { initializeEpic = false } = {},
+) {
   const checkout = realpathSync(git(cwd, "rev-parse", "--show-toplevel"));
   const repo = repositoryFromRemote(
     git(checkout, "remote", "get-url", "origin"),
@@ -84,13 +88,21 @@ export function locate(cwd, env = process.env) {
   const configured = ["journal.sqlite", "config.json", "app-profile.json"].some(
     (file) => existsSync(join(projectBase, repo, file)),
   );
+  // Only an explicit Epic bootstrap chooses a fresh project directory.
+  // Inventory, credential lookup and classic workers retain their usual path.
   const base =
     env.RALPH_STATE_DIR ||
-    (owner !== checkout || configured ? projectBase : stateBase);
+    (initializeEpic || owner !== checkout || configured
+      ? projectBase
+      : stateBase);
 
   if (!isAbsolute(base)) {
     throw new Error("Ralph state requires an absolute directory.");
   }
+  if (initializeEpic && (owner !== checkout || resolve(base) !== projectBase))
+    throw new Error(
+      "Für das Epic-Profil RALPH_STATE_DIR im ursprünglichen Projekt prüfen.",
+    );
   const directory = join(base, repo);
   const worktree = join(directory, "worktree");
   const pathFromCheckout = relative(owner, directory);
@@ -100,6 +112,17 @@ export function locate(cwd, env = process.env) {
       !pathFromCheckout.startsWith(".." + sep) &&
       pathFromCheckout !== "..");
 
+  const journal = join(directory, "journal.sqlite");
+  const present = (file) => lstatSync(file, { throwIfNoEntry: false });
+  const sidecars = (file) =>
+    ["-wal", "-shm", "-journal"].some((suffix) => present(file + suffix));
+  if (!present(journal) && sidecars(journal))
+    throw new Error(
+      "SQLite-Restdateien vor der Anlage eines Ralph-Journals prüfen.",
+    );
+  if (present(journal)?.isFile() === false)
+    throw new Error("Pfad des Ralph-Journals prüfen.");
+
   // Neither a changed container environment nor a manual invocation outside
   // the container may silently initialize a second run for the same project.
   for (const other of new Set([
@@ -108,12 +131,20 @@ export function locate(cwd, env = process.env) {
     projectBase,
     join(worktree, ".local", "ralph"),
   ])) {
+    if (resolve(other) === resolve(base)) continue;
     if (
-      resolve(other) !== resolve(base) &&
-      ["journal.sqlite", "journal.sqlite-wal", "journal.sqlite-journal"].some(
-        (name) => existsSync(join(other, repo, name)),
+      initializeEpic &&
+      !existsSync(join(directory, "app-profile.json")) &&
+      ["config.json", "app-profile.json"].some((name) =>
+        existsSync(join(other, repo, name)),
       )
     ) {
+      throw new Error(
+        "Vorhandenes privates Ralph-Profil zuerst im Setup abgleichen.",
+      );
+    }
+    const candidate = join(other, repo, "journal.sqlite");
+    if (present(candidate) || sidecars(candidate)) {
       throw new Error(
         "Weiteres Ralph-Journal gefunden. Privaten Zustandsordner im Setup abgleichen.",
       );

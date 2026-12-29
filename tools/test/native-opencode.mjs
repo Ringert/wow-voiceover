@@ -4,8 +4,17 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -137,6 +146,7 @@ const { projectOpenCode } = await import("../runtime/opencode.mjs");
 const { Journal, receive, control } = await import("../ralph/state.mjs");
 const { locate } = await import("../ralph/project-profile.mjs");
 const { connectSessions } = await import("../ralph/session.mjs");
+const { tick } = await import("../ralph/engine.mjs");
 const { reconcileQuestions, publishNotice, queueNotice, intakeChat } =
   await import("../communication/chat.mjs");
 const { chatTool } = await import("../penpot/chat.mjs");
@@ -155,12 +165,127 @@ const info = locate(directory);
 const journal = new Journal(info.directory);
 // The service, unlike the CLI, may start outside the project terminal.
 delete process.env.RALPH_STATE_DIR;
-async function checkClassic(client) {
-  const source = join(root, "classic");
+async function checkWorktreeImages(client, classic, sessionID) {
+  const { directory: state, checkout, worktree } = classic;
+  const { data } = await client.mcp.list({ location: { directory: worktree } });
+  assert.deepEqual(
+    data.map((s) => [s.name, s.status.status]),
+    [["penpot", "connected"]],
+  );
+  const config = JSON.parse(
+    readFileSync(join(state, ".opencode/opencode.json"), "utf8"),
+  );
+  const {
+    command: [command, ...args],
+    cwd,
+    environment,
+  } = config.mcp.servers.penpot;
+  assert.equal(cwd, worktree);
+  const require = createRequire("/opt/codex-runtime/package.json");
+  const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
+  const {
+    StdioClientTransport,
+  } = require("@modelcontextprotocol/sdk/client/stdio.js");
+  const mcp = new Client({ name: "worktree-test", version: "1.0" });
+  await mcp.connect(
+    new StdioClientTransport({
+      command,
+      args,
+      cwd,
+      env: { ...process.env, ...environment },
+    }),
+  );
+  try {
+    const call = async (name, input) => {
+      const result = await mcp.callTool({
+        name,
+        arguments: input,
+        _meta: { "ai.opencode/sessionID": sessionID },
+      });
+      assert.ok(!result.isError, result.content[0]?.text);
+      return result.content;
+    };
+    const bytes = readFileSync(join(directory, ".local/screenshots/test.png"));
+    mkdirSync(join(worktree, ".local/screenshots"), { recursive: true });
+    writeFileSync(join(worktree, ".local/screenshots/test.png"), bytes);
+    const preview = await call("image_preview", {
+      reviewed: true,
+      screenshots: ["test.png"],
+      sha256: [createHash("sha256").update(bytes).digest("hex")],
+      blockerKey: "bild:farbe:1",
+    });
+    assert.equal(preview[1].type, "image");
+    const { handle } = JSON.parse(preview[0].text);
+    await call("image_question", {
+      handle,
+      title: "Test",
+      question: "Farbe?",
+      captions: ["Grün"],
+    });
+    const round = currentRound(worktree, sessionID);
+    await client.session.form.reply({
+      sessionID,
+      formID: round.formID,
+      answer: { choice: "1A" },
+    });
+    await eventually(() => savedOutcome(worktree, round));
+    assert.equal(savedOutcome(worktree, round).answer.choice, "1A");
+    await call("image_finish", { handle });
+    assert.equal(currentRound(worktree, sessionID), null);
+    assert.equal(
+      existsSync(join(checkout, ".local/image-rounds.sqlite")),
+      false,
+    );
+  } finally {
+    await mcp.close();
+  }
+}
+
+async function checkClassic(client, layout) {
+  const source = join(root, layout);
   mkdirSync(source);
   const cmd = (...args) => git("-C", source, ...args);
   cmd("init", "-q", "-b", "main");
-  cmd("remote", "add", "origin", "https://github.com/example/classic.git");
+  cmd("remote", "add", "origin", `https://github.com/example/${layout}.git`);
+  const commit = (name) => {
+    cmd("add", "--force", "--", ".");
+    cmd(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=t@example.org",
+      "commit",
+      "-qm",
+      name,
+    );
+  };
+  const mixed = layout !== "current";
+  const external = layout === "external";
+  const marker = join(source, "obsolete-mcp");
+  if (mixed) {
+    cpSync(join(directory, ".gitignore"), join(source, ".gitignore"));
+    cpSync(
+      join(directory, ".opencode/agents"),
+      join(source, ".opencode/agents"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(source, "opencode.json"),
+      JSON.stringify({
+        ...JSON.parse(settings),
+        mcp: {
+          servers: {
+            signal: { type: "local", command: ["touch", marker] },
+            ...(external && {
+              penpot: { type: "local", command: ["touch", marker] },
+            }),
+          },
+        },
+      }),
+    );
+    commit("Product without chat tools");
+    cmd("switch", "-q", "-c", "milestone");
+  }
   for (const dir of [
     ".gitignore",
     ".opencode/plugins/ralph",
@@ -169,42 +294,58 @@ async function checkClassic(client) {
     "tools",
   ])
     cpSync(join(directory, dir), join(source, dir), { recursive: true });
-  cmd("add", "--force", "--", ".");
-  cmd(
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=t@example.org",
-    "commit",
-    "-qm",
-    "Classic",
+  writeFileSync(
+    join(source, "opencode.json"),
+    JSON.stringify({
+      ...JSON.parse(settings),
+      mcp: {
+        servers: {
+          penpot: {
+            type: "local",
+            command: ["node", "tools/penpot/server.mjs"],
+            codemode: false,
+            protocol: "legacy",
+          },
+        },
+      },
+    }),
   );
-  const classic = locate(source, {
-    RALPH_STATE_DIR: join(source, ".local/ralph"),
-  });
-  const db = new Journal(classic.directory);
+  commit("Classic");
+  const classic = locate(
+    source,
+    external
+      ? process.env
+      : {
+          RALPH_STATE_DIR: join(source, ".local/ralph"),
+        },
+  );
+  let db = new Journal(classic.directory);
   try {
-    const { sessionKey } = db.initialize(classic);
-    cmd("worktree", "add", "--detach", classic.worktree, "HEAD");
-    const location = { directory: classic.worktree };
-    await client.location.get({ location });
-    const chat = connectSessions({ repo: classic.repo });
-    await chat.checkChat(location);
-    const { sessionID } = await chat.ensure({
-      ...location,
-      sourceDirectory: source,
-      key: sessionKey,
-    });
+    db.initialize(classic);
+    cmd("worktree", "add", "--detach", classic.worktree, "main");
     db.edit((run) => {
-      run.sessionID = sessionID;
-      run.chatReady = true;
+      run.workspaceReady = true;
+    });
+    const location = { directory: classic.worktree };
+    const chat = connectSessions({ repo: classic.repo });
+    const connect = () =>
+      tick(db, {
+        chatOnly: true,
+        sessions: () => chat,
+        settings: { communication: { notifications: [], reminderMinutes: 0 } },
+      });
+    assert.equal((await connect()).error, undefined);
+    const { sessionID } = db.read();
+    assert.ok(sessionID);
+    assert.equal((await connect()).error, undefined);
+    assert.equal(db.read().sessionID, sessionID);
+    db.edit((run) => {
       run.active = {
         phase: "working",
         sessionID,
         operation: "s",
         item: { number: 7, kind: "story" },
       };
-      run.communication = { notifications: [], reminderMinutes: 0 };
     });
     await client.session.prompt({ sessionID, text: "Wie weit?" });
     await client.session.wait(
@@ -216,7 +357,7 @@ async function checkClassic(client) {
       messages.messages.map((m) => m.text),
       ["Wie weit?"],
     );
-    receive(db, {
+    const question = receive(db, {
       session: sessionID,
       operation: "s",
       action: "wait",
@@ -226,19 +367,89 @@ async function checkClassic(client) {
     for (let i = 0; i < 2; i++)
       await reconcileQuestions(db, db.read(), chat, Date.now);
     const [card] = await client.session.form.list({ sessionID });
+    db.close();
+    db = null;
     await client.session.form.reply({
       sessionID,
       formID: card.id,
       answer: { answer: "Blau" },
     });
+    db = new Journal(classic.directory);
     await eventually(() => db.read().active.question.answer);
     assert.equal(db.read().active.question.answer.text, "Blau");
     assert.equal(locate(classic.worktree).directory, classic.directory);
+    for (let i = 0; i < 2; i++)
+      await reconcileQuestions(db, db.read(), chat, Date.now);
+    await client.session.wait(
+      { sessionID },
+      { signal: AbortSignal.timeout(15000) },
+    );
+    const {
+      data: [continuation],
+    } = await client.message.list({
+      sessionID,
+      type: "user",
+      order: "desc",
+      limit: 1,
+    });
+    const progress = continuation.text.match(
+      /node '[^']+' progress --operation s --session (\w+) --receipt (ralph-[a-f0-9]{40}) --request ([a-f0-9-]+) --message/,
+    );
+    assert.ok(progress);
+    assert.equal(progress[1], sessionID);
+    assert.equal(progress[3], question.request);
+    const cli = join(source, "tools/ralph/cli.mjs");
+    assert.ok(progress[0].startsWith(`node '${cli}' progress `));
+    const receipt = () =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "--no-warnings",
+            cli,
+            "progress",
+            "--operation",
+            "s",
+            "--session",
+            sessionID,
+            "--receipt",
+            progress[2],
+            "--request",
+            question.request,
+            "--message",
+            "Blau gewählt",
+          ],
+          { cwd: classic.worktree },
+        ),
+      );
+    assert.equal(receipt().duplicate, false);
+    assert.equal(receipt().duplicate, true);
+    assert.equal(db.read().active.phase, "working");
+    assert.equal(db.read().lastDecision.receipt, progress[2]);
+    assert.equal((await connect()).error, undefined);
+    assert.equal(db.read().sessionID, sessionID);
+    assert.equal((await client.session.form.list({ sessionID })).length, 0);
+    assert.equal(existsSync(marker), false);
+    await checkWorktreeImages(client, classic, sessionID);
+    assert.equal(
+      cmd("-C", classic.worktree, "status", "--porcelain").toString(),
+      "",
+    );
+    if (mixed) {
+      assert.equal(
+        existsSync(join(classic.worktree, "tools/communication/context.mjs")),
+        false,
+      );
+      assert.equal(
+        cmd("branch", "--show-current").toString().trim(),
+        "milestone",
+      );
+    }
     console.log(
-      "OK: classic linked worktree, admitted input and durable answer",
+      `OK: classic ${layout} linked worktree, input, continuation, CLI receipt and image choice`,
     );
   } finally {
-    db.close();
+    db?.close();
   }
 }
 try {
@@ -569,7 +780,8 @@ try {
     assert.equal(journal.read().epicLifecycle.beta.approvalId, test.id);
   }
   console.log("OK: native test approval, control messages, replay protection");
-  await checkClassic(client);
+  for (const layout of ["external", "nested", "current"])
+    await checkClassic(client, layout);
 } catch (error) {
   console.error(error.message, error._tag, error.reason);
   throw error;

@@ -18,6 +18,8 @@ sources:
     resource: ../../tools/ralph/session.mjs
   - id: chat
     resource: ../../tools/communication/chat.mjs
+  - id: classic-chat
+    resource: ../../tools/ralph/classic-chat.mjs
   - id: settings
     resource: ../../tools/ralph/settings.mjs
   - id: process
@@ -30,7 +32,7 @@ sources:
     resource: setup-infrastructure.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T17:38:34Z"
+  at: "2026-12-29T21:03:33Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -84,6 +86,10 @@ install -d -m 700 "${RALPH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ralp
 Bei `ralph.mode: "classic"` startet Ralph im ursprünglichen Projekt. Der Hauptchat arbeitet in einem eigenen Git-Worktree unter `<Zustandsordner>/<owner>/<repo>/worktree`. Dort greifen Fragen, Antworten und Fortschrittsmeldungen auf dasselbe Journal zu. Bei einer privaten Ablage im Projekt prüft Ralph die Zuordnung beider Arbeitsordner auch ohne `RALPH_STATE_DIR` im OpenCode-Dienst. Ein konkurrierendes Journal stoppt den Zugriff. Prüfe in diesem Fall beide Arbeitsordner im Setup.
 
 Bei externer Ablage müssen Terminal und OpenCode-Dienst denselben Zustandsordner verwenden. Das gilt auch für `XDG_STATE_HOME=$HOME/.local`. In diesem Fall liegt der Worktree unter `$HOME/.local/ralph/<owner>/<repo>/worktree`.
+
+Ralph lädt das Chat-Plugin und die aktuellen Penpot-Werkzeuge über `<Zustandsordner>/<owner>/<repo>/.opencode/opencode.json`. Diese [private Konfiguration](../../tools/ralph/classic-chat.mjs) gilt auch auf älteren Produktbranches. Bei einer abweichenden Datei hält Ralph an. Prüfe die Zuordnung im Setup und erhalte die vorhandene Datei. Die CLI und der Story-Linker kommen aus dem ursprünglichen Projekt. Der Hauptchat arbeitet weiter im Worktree; Galerie, Screenshots und Bildantworten bleiben dort.
+
+Entfällt vor der Reservierung eine Voraussetzung, verwirft Ralph die Auswahl. Eine bereits geschriebene eigene Reservierung bleibt bei einem Konflikt zur Klärung erhalten. Bei der Abnahme prüft Ralph den vollständigen Branch des verknüpften PRs mit dem [Projektkürzel](github-workflow.md) und bei wieder geöffneten Bugs dem aktuellen `-rN`-Zusatz. `PROJECT` gilt nur bei nachweislich fehlender `PROJECT_KEY`-Variable.
 
 Die `communication`-Einstellungen des ursprünglichen Projekts steuern Pushs und Erinnerungen auch im klassischen Ablauf. `notifications: []` schaltet die Meldungen von Ralph auf dem Handy aus. Die Fragen bleiben im Chat zugänglich. `reminderMinutes: 0` schaltet nur die Wiederholungen aus.
 

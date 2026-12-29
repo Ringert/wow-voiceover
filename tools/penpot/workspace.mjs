@@ -14,8 +14,8 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
+import { projectRoot as root } from "./root.mjs";
 
-const root = resolve(import.meta.dirname, "../..");
 const fingerprint = (text) =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
 

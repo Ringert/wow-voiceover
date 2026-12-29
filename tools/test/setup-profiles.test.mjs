@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { locate, main } from "../ralph/cli.mjs";
+import { bootstrapApp } from "../ralph/bootstrap-app.mjs";
+import { prepareClassicChat, projectCommand } from "../ralph/classic-chat.mjs";
 import { effectiveConfig, validateSettings } from "../ralph/settings.mjs";
 import { Journal } from "../ralph/state.mjs";
 import {
@@ -82,6 +89,66 @@ function fixture(t, mode) {
     });
   return { info, invoke, output, change, app };
 }
+
+test("Erster App-Bootstrap ohne RALPH_STATE_DIR erzeugt ein auffindbares privates Epic-Profil im Projekt", async (t) => {
+  const { info, change, app } = fixture(t, "epic");
+  change(settings.ralph);
+  const profile = JSON.parse(readFileSync(app, "utf8"));
+  rmSync(info.directory, { recursive: true });
+  const home = mkdtempSync(join(tmpdir(), "setup-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { XDG_STATE_HOME: home };
+  const external = join(home, "ralph", repo);
+  const check = () =>
+    bootstrapApp(info.checkout, {
+      env,
+      loadProfile: () => profile,
+      output() {},
+    });
+  assert.equal(locate(info.checkout, env).directory, external);
+  mkdirSync(external, { recursive: true });
+  for (const name of [
+    "config.json",
+    "app-profile.json",
+    "journal.sqlite",
+    "journal.sqlite-wal",
+    "journal.sqlite-shm",
+    "journal.sqlite-journal",
+  ]) {
+    const file = join(external, name);
+    writeFileSync(file, "bestehende Zuordnung");
+    await assert.rejects(check(), /Profil|Journal/);
+    assert.equal(readFileSync(file, "utf8"), "bestehende Zuordnung");
+    assert.equal(existsSync(app), false);
+    rmSync(file);
+  }
+  env.RALPH_STATE_DIR = join(home, "anderes-profil");
+  await assert.rejects(check(), /RALPH_STATE_DIR/);
+  assert.equal(existsSync(env.RALPH_STATE_DIR), false);
+  delete env.RALPH_STATE_DIR;
+  for (const mode of ["classic", "disabled"]) {
+    change({ mode });
+    await check();
+    assert.equal(existsSync(app), false);
+    assert.equal(existsSync(join(external, "app-profile.json")), false);
+  }
+  change(settings.ralph);
+  mkdirSync(info.directory, { recursive: true });
+  const pending = join(info.directory, "journal.sqlite-wal");
+  writeFileSync(pending, "Unvollständiges Journal");
+  await assert.rejects(check(), /SQLite-Restdateien/);
+  assert.equal(existsSync(app), false);
+  rmSync(pending);
+  await check();
+  assert.equal(locate(info.checkout, env).directory, info.directory);
+  assert.deepEqual(JSON.parse(readFileSync(app, "utf8")), profile);
+  assert.equal(existsSync(join(external, "app-profile.json")), false);
+  const adapter = join(info.directory, "config.json");
+  writeFileSync(adapter, '{"acceptance":{}}');
+  await check();
+  assert.equal(readFileSync(adapter, "utf8"), '{"acceptance":{}}');
+  assert.equal(savedRun(info), null);
+});
 
 test("Fork inventory and start guard work on master without dev or a new journal", async (t) => {
   const { info, invoke } = fixture(t, "disabled");
@@ -220,6 +287,88 @@ test("Der zugeordnete klassische Worktree findet das Projektjournal auch ohne RA
     for (const from of [worktree, info.checkout])
       assert.throws(() => locate(from, env), /Weiteres Ralph-Journal/);
     rmSync(file);
+  }
+});
+
+test("Klassische Chat-Konfiguration wird nur für das zugeordnete Paar angelegt und behält fremde Dateien", (t) => {
+  const { info } = fixture(t, "classic");
+  const { checkout, directory } = info;
+  const worktree = join(directory, "worktree");
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
+  git("add", ".gitignore");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=t@example.org",
+    "commit",
+    "-qm",
+    "Produkt",
+  );
+  const journal = new Journal(directory);
+  t.after(() => journal.close());
+  journal.initialize({ ...info, worktree, target });
+  git("worktree", "add", "--detach", worktree, "HEAD");
+  for (const [dir, name] of [
+    [".opencode/plugins/ralph", "index.js"],
+    ["tools/communication", "context.mjs"],
+  ]) {
+    mkdirSync(join(checkout, dir), { recursive: true });
+    writeFileSync(join(checkout, dir, name), "");
+  }
+  writeFileSync(join(checkout, "opencode.json"), "{}");
+  const folder = join(directory, ".opencode");
+  const config = join(folder, "opencode.json");
+  const use = (overrides = {}) =>
+    prepareClassicChat(
+      worktree,
+      { checkout, stateDirectory: directory, ...overrides },
+      repo,
+    );
+  assert.throws(() => use({ checkout: worktree }), /ursprüngliches/);
+  assert.throws(() => use({ stateDirectory: checkout }), /Zuordnung/);
+  assert.equal(existsSync(folder), false);
+  const foreign = join(checkout, "fremd");
+  mkdirSync(foreign);
+  symlinkSync(foreign, folder);
+  assert.throws(use, /Konfiguration/);
+  assert.equal(existsSync(join(foreign, "opencode.json")), false);
+  unlinkSync(folder);
+  mkdirSync(folder);
+  for (const file of [join(directory, "opencode.json"), config, config + "c"]) {
+    writeFileSync(file, "fremder Inhalt");
+    assert.throws(use, /Konfiguration/);
+    assert.equal(readFileSync(file, "utf8"), "fremder Inhalt");
+    rmSync(file);
+  }
+  use();
+  const first = lstatSync(config);
+  assert.equal(first.mode & 0o777, 0o600);
+  assert.equal(JSON.parse(readFileSync(config, "utf8")).mcp, undefined);
+  use();
+  assert.equal(lstatSync(config).ctimeMs, first.ctimeMs);
+  linkSync(config, join(foreign, "Kopie"));
+  assert.throws(use, /Konfiguration/);
+  assert.equal(git("-C", worktree, "status", "--porcelain").toString(), "");
+});
+
+test("Ralph und Story-Linker verwenden die Originalwerkzeuge aus dem Arbeitsordner", (t) => {
+  const checkout = mkdtempSync(join(tmpdir(), "Kopie 'A' $HOME "));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const cwd = join(checkout, "worktree");
+  mkdirSync(cwd);
+  for (const tool of ["ralph", "story-link"]) {
+    const folder = join(checkout, "tools", tool);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "cli.mjs"), "console.log(process.cwd());");
+    assert.equal(
+      execFileSync("sh", ["-c", projectCommand({ checkout }, tool)], {
+        cwd,
+        encoding: "utf8",
+      }).trim(),
+      cwd,
+    );
   }
 });
 

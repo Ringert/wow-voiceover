@@ -113,8 +113,13 @@ async function connectChat(journal, run, api, deps) {
     if (deps.restartSession?.(run)) return true;
     throw new Error("OpenCode-Hauptchat fehlt. Projektzuordnung prüfen.");
   }
-  const { projectID, pushDevices } = await api.checkChat({ directory });
   const flow = run.epicLifecycle;
+  const { projectID, pushDevices } = await api.checkChat({
+    directory,
+    ...(!flow && {
+      classic: { checkout: run.checkout, stateDirectory: journal.directory },
+    }),
+  });
   const assigned =
     flow?.projectID ?? flow?.setupReady?.projectID ?? run.chatProject;
   if (assigned && assigned !== projectID)

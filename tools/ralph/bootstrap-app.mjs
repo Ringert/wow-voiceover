@@ -67,21 +67,30 @@ export async function makePrivate(path) {
   }
 }
 
-async function main() {
-  process.umask(0o077);
-  const project = process.argv[2];
-  const info = locate(project);
-  appOrigin(info.checkout, info.repo);
-  const profile = await localProfile(project, info);
-
+export async function bootstrapApp(
+  project,
+  { env = process.env, loadProfile = localProfile, output = console.log } = {},
+) {
   const configured = (
     await lstat(join(project, settingsFile)).catch(() => null)
   )?.isFile();
-  if (!configured || (readSettings(project).ralph.mode ?? "epic") !== "epic") {
-    console.log("GitHub-App geprüft. Kein Epic-Profil angelegt.");
+  const epic =
+    configured && (readSettings(project).ralph.mode ?? "epic") === "epic";
+  const info = locate(project, env, { initializeEpic: epic });
+  appOrigin(info.checkout, info.repo);
+  const profile = await loadProfile(project, info);
+  if (!epic) {
+    output("GitHub-App geprüft. Kein Epic-Profil angelegt.");
 
     return;
   }
+  // App validation can take time. Recheck the target before the first write.
+  if (
+    locate(project, env, { initializeEpic: true }).directory !==
+      info.directory ||
+    (readSettings(project).ralph.mode ?? "epic") !== "epic"
+  )
+    throw new BootstrapError("Projekt oder Betriebsmodus hat sich geändert.");
   await mkdir(info.directory, { recursive: true, mode: 0o700 });
   const tmp = join(info.directory, ".app-profile-" + randomUUID());
   try {
@@ -95,7 +104,7 @@ async function main() {
   } finally {
     await rm(tmp, { force: true }).catch(() => {});
   }
-  console.log(
+  output(
     "Ralph: GitHub-App für " +
       info.repo +
       " geprüft. Kein Entwicklungsauftrag gestartet.",
@@ -135,7 +144,8 @@ async function localProfile(project, info) {
 }
 
 if (import.meta.main) {
-  main().catch((error) => {
+  process.umask(0o077);
+  bootstrapApp(process.argv[2]).catch((error) => {
     console.error(
       "Ralph-Setup-Fehler: " +
         (error instanceof BootstrapError || error instanceof SetupError

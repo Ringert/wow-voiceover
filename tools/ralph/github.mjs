@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import {
   bugCycle,
   connection,
+  issueBranch,
   oid,
   positiveNumber,
   priorBugBranch,
@@ -11,7 +12,7 @@ import {
   requireValue,
   validateReferences,
 } from "../story-link/contracts.mjs";
-import { repositoryFromRemote } from "../story-link/github.mjs";
+import { GitHub, repositoryFromRemote } from "../story-link/github.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 
 const exec = promisify(execFile);
@@ -369,6 +370,8 @@ export function createGitHub({
     JSON.parse(await api([path, ...args]));
 
   const path = "repos/" + repo;
+  const projectKey = async () =>
+    GitHub.parseProjectKey(await runGitHub("gh", GitHub.projectKeyArgs(repo)));
 
   async function checkout() {
     const origin = await run("git", [
@@ -481,7 +484,7 @@ export function createGitHub({
     );
   }
 
-  async function issueState(item) {
+  async function issueState(item, { beforeClaim = false } = {}) {
     const number = positiveNumber(item.number, "Issue number");
     const result = await graph(issueQuery, { owner, name, number });
     const sha = checkRepo(result.repository, repo, defaultBranches);
@@ -490,8 +493,8 @@ export function createGitHub({
       issue?.number === number &&
         issue.repository?.id === result.repository.id &&
         issue.id === item.id &&
-        type(issue) === item.kind &&
-        issue.parent === null,
+        (issue.parent === null || issue.parent?.id) &&
+        (beforeClaim || (type(issue) === item.kind && issue.parent === null)),
       "Active GitHub issue identity, parent or type changed.",
     );
 
@@ -885,22 +888,28 @@ export function createGitHub({
     },
     async claim(item) {
       await checkout();
-      const { issue, viewer } = await issueState(item);
+      // Only a classic selection can be discarded after a change of type
+      // or parent. All reads after a write require the original assignment.
+      const { issue, viewer } = await issueState(item, {
+        beforeClaim: !epicMode,
+      });
       const cache = new Map();
-      if (
-        !eligible(issue, issue.repository.id) ||
-        !(await permission(issue.author?.login, cache))
-      ) {
-        return false;
-      }
-      if (bugCycle(issue) !== (item.cycle ?? 0)) {
-        return false;
-      }
+      // Reconcile an earlier write before discarding a stale selection. An
+      // interrupted request may already have reserved the ticket on GitHub.
       let lock = await reservation(item, cache);
       const owner = () =>
         lock?.id === item.claimId && lock.owner === viewer.login;
-
-      if (lock && !owner()) {
+      if (lock && !owner()) return false;
+      if (
+        type(issue) !== item.kind ||
+        !eligible(issue, issue.repository.id) ||
+        bugCycle(issue) !== (item.cycle ?? 0) ||
+        !(await permission(issue.author?.login, cache))
+      ) {
+        requireValue(
+          !owner(),
+          "An existing Ralph reservation conflicts with the current issue state.",
+        );
         return false;
       }
       if (owner() && ownsAssignment(issue, viewer.login)) {
@@ -1072,6 +1081,7 @@ export function createGitHub({
       if (stories.length === 0) {
         return null;
       }
+      const key = await projectKey();
       const pulls = [];
       for (const story of stories) {
         if (
@@ -1103,16 +1113,13 @@ export function createGitHub({
         );
 
         const pr = links[0];
-        const suffix = item.cycle ? "-r" + item.cycle : "";
         if (
           links.length !== 1 ||
           pr.state !== "MERGED" ||
           pr.baseRefName !== "main" ||
           pr.baseRepository?.id !== issue.repository.id ||
           pr.headRepository?.id !== issue.repository.id ||
-          !new RegExp(
-            "^issue/[A-Z][A-Z0-9]*-" + story.number + suffix + "$",
-          ).test(pr.headRefName)
+          pr.headRefName !== issueBranch(key, story.number, item.cycle)
         ) {
           return null;
         }
@@ -1157,7 +1164,8 @@ export function createGitHub({
         latest.issue.state !== "CLOSED" ||
         latest.issue.stateReason !== "COMPLETED" ||
         latest.issue.updatedAt !== issue.updatedAt ||
-        bugCycle(latest.issue) !== (item.cycle ?? 0)
+        bugCycle(latest.issue) !== (item.cycle ?? 0) ||
+        (await projectKey()) !== key
       ) {
         return null;
       }

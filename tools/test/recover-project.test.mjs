@@ -357,7 +357,14 @@ test("Offene Signal-Frage und unsichere Zustellung sperren nur die betroffene Ko
     "UPDATE requests SET state='continued' WHERE id=1; INSERT INTO outbox VALUES (1,'uncertain')",
   );
   await assert.rejects(f.invoke("adopt"), /Zustellung/);
-  db.exec("UPDATE outbox SET state='sent'");
+  const before = journal.read();
+  db.exec(`UPDATE outbox SET state='sent';
+    UPDATE requests SET state='received' WHERE id=1;
+    INSERT INTO attempts VALUES (1,'queued')`);
+  // Delivery to the old inbox does not prove that the decision was applied.
+  await assert.rejects(f.invoke("adopt"), /Signal-Frage/);
+  assert.deepEqual(journal.read(), before);
+  db.exec("UPDATE requests SET state='continued' WHERE id=1");
   await f.invoke("adopt");
   assert.equal(journal.read().channel, "opencode");
 });

@@ -7,7 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   designRound,
   maxImageBytes,
@@ -15,8 +15,8 @@ import {
   screenshotSelection,
 } from "../runtime/screenshots.mjs";
 import { maxPixels, requireSharp } from "./assets.mjs";
+import { projectRoot as root } from "./root.mjs";
 
-const root = resolve(import.meta.dirname, "../..");
 const boardId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/;
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 
