@@ -32,9 +32,11 @@ sources:
     resource: epic-loop.md
   - id: delivery
     resource: ../../tools/ralph/delivery.mjs
+  - id: mobile
+    resource: opencode-mobile.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T11:48:04Z"
+  at: "2026-12-30T04:56:43Z"
 ---
 
 # Projekt interaktiv einrichten
@@ -93,7 +95,7 @@ Gleiche nach jeder eindeutigen Entscheidung sofort die betroffenen Projektvorgab
 4. **App-Zugriff prüfen.** Verwendet die HTTPS-Adresse des Projekts. Prüft Zuordnung, Rechte und Zugriff für Git und `gh` nach der [Ersteinrichtung](erste-einrichtung.md). Holt offene GitHub-Prüfungen vor abhängigen Änderungen nach.
 5. **Schutz und Merge.** Prüft die wirksamen Regeln und das unabhängige Review des aktuellen Heads. Die Optionen für [private Epic-Ziele](erste-einrichtung.md#branchschutz-einrichten) verändern den Story-Ablauf nicht.
 6. **Testfreigabe im privaten Epic-Ziel.** Bei `ralph.feedback: required` wartet Ralph zusätzlich auf deine Freigabe, bei `continue` genügen die technischen Nachweise. [Beide Einstellungen](epic-loop.md#testweg-wählen) sind unabhängig.
-7. **OpenCode.** Prüft Rollen, Skills, benötigte MCP-Verbindungen und den Zugang zum Projektchat. Erhaltet vorhandene Geräte. Prüft bei gewünschtem mobilem Zugriff [Kopplung, Registrierung und Zustellung](ralph.md#rückfragen-und-feedback) getrennt.
+7. **OpenCode.** Prüft Rollen, Skills, benötigte MCP-Verbindungen und den Zugang zum Projektchat. Erhaltet vorhandene Kopplungen. Prüft [OpenCode Mobile](opencode-mobile.md) mit `npm run setup:check -- mobile`. Auf Wunsch ergänzt der Setup-Chat die iPhone-Erweiterung im Projektcontainer und bereitet den Test im Chat **OpenCode · Mobiltest** vor. Den Empfang prüfst du am gesperrten iPhone. Ein offener Gerätetest verhindert keine lokale Entwicklung.
 
 ## Das Grunddesign auswählen
 

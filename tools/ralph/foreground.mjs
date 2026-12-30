@@ -191,18 +191,28 @@ export function reportChanges(before, after, emit) {
     );
   } else if (
     before.chatReady !== after.chatReady ||
-    before.pushDevices !== after.pushDevices
+    before.pushDevices !== after.pushDevices ||
+    before.mobile !== after.mobile
   ) {
     if (!after.chatReady) emit("OpenCode-Hauptchat nicht erreichbar.");
-    else
+    else {
+      const message = {
+        ready: "iPhone: im Hauptchat „Always Notify“ prüfen.",
+        callback: "iPhone: „Always Notify“ aktiv. Empfang am Gerät prüfen.",
+        native: "iOS-Gerät registriert. Empfang am Gerät prüfen.",
+        muted: "Mitteilungen pausiert oder im Chat stummgeschaltet.",
+        expired: "iPhone: abgelaufen. „Always Notify“ im Hauptchat erneuern.",
+        off: "iPhone: „Always Notify“ im Hauptchat einschalten.",
+        missing: "iPhone: Mobil-Erweiterung im Setup prüfen.",
+      }[after.mobile];
       emit(
         "OpenCode-Hauptchat bereit. " +
           (after.pushDevices == null
-            ? "Push-Status unbekannt."
-            : after.pushDevices === 0
-              ? "Kein Push-Gerät registriert."
-              : `Registrierte Push-Geräte: ${after.pushDevices}.`),
+            ? ""
+            : `Native Push-Geräte: ${after.pushDevices}. `) +
+          (message ?? "iPhone-Status ungeklärt."),
       );
+    }
   }
   if (
     after.active?.question?.answer?.id &&
@@ -238,6 +248,18 @@ export function reportChanges(before, after, emit) {
   const notice = after.lastNotification;
   if (notice?.error && notice.error !== before.lastNotification?.error)
     emit("OpenCode-Meldung noch offen; Ralph versucht es erneut.");
+  if (
+    (notice?.state === "uncertain" &&
+      (before.lastNotification?.state !== "uncertain" ||
+        notice.messageKey !== before.lastNotification?.messageKey)) ||
+    (after.chatForm?.mobile === "uncertain" &&
+      before.chatForm?.mobile !== "uncertain") ||
+    (after.mergeReminder?.delivery === "uncertain" &&
+      before.mergeReminder?.delivery !== "uncertain")
+  )
+    emit(
+      "Push-Übergabe ungewiss. Bitte im Hauptchat nachsehen. Diese Meldung wird nicht erneut versandt.",
+    );
 }
 
 function runTick(executable, args, { cwd, env, signal, timeoutMs }) {

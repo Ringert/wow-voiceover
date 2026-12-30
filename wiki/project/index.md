@@ -1,6 +1,6 @@
 # Projektspezifischer Kontext
 
-[Projekt einrichten oder ändern](project-initialization.md) · [Testwege und Infrastruktur](setup-infrastructure.md) · [Ralph im privaten Ziel](epic-loop.md) (hier deaktiviert)
+[Projekt einrichten oder ändern](project-initialization.md) · [Testwege und Infrastruktur](setup-infrastructure.md) · [Ralph im privaten Ziel](epic-loop.md) (hier deaktiviert) · [OpenCode Mobile](opencode-mobile.md)
 
 Der [Leitfaden für OpenCode und Codex](opencode.md) beschreibt Fast Mode und die Aufgabenverteilung im Projekt.
 

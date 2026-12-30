@@ -1,7 +1,13 @@
 import { applyControl } from "../ralph/state.mjs";
 import { projectCommand } from "../ralph/classic-chat.mjs";
 import { applyFeedback, continuationDelay } from "../ralph/epic-state.mjs";
-import { messageKey, pendingForm, storeAnswer } from "./context.mjs";
+import {
+  currentMerge,
+  currentNotice,
+  messageKey,
+  pendingForm,
+  storeAnswer,
+} from "./context.mjs";
 
 const sessionOf = (run) => ({
   sessionID: run.sessionID,
@@ -10,6 +16,19 @@ const sessionOf = (run) => ({
 const endpoint = (run) =>
   run.active?.question ?? (!run.active && run.epicLifecycle?.beta);
 const ready = (run) => run.mode === "running" && !run.control && run.chatReady;
+const retryTime = (now, attempts) =>
+  now() + Math.min(600000, 5000 * 2 ** Math.min(attempts, 7));
+
+function retry(record, now) {
+  record.attempts = (record.attempts ?? 0) + 1;
+  record.retryAt = retryTime(now, record.attempts);
+}
+
+function acknowledge(record, now) {
+  record.lastAt = now();
+  delete record.retryAt;
+  delete record.attempts;
+}
 
 export function queueNotice(journal, run, key, text, now, event = "blocked") {
   const id = messageKey(key);
@@ -24,30 +43,22 @@ export function queueNotice(journal, run, key, text, now, event = "blocked") {
       event,
       key: id,
       attempt: 0,
-      ...(event === "merge" ? { head: run.active?.mergeHead } : {}),
+      ...(["work", "pr", "merge", "blocked"].includes(event) && {
+        operation: run.active?.operation,
+      }),
+      ...(event === "blocked" && { phase: run.active?.phase }),
+      ...(event === "start" && { foreground: run.foregroundNotice }),
+      ...(event === "pr" && { pull: run.active?.pr?.number }),
+      ...(event === "merge" && {
+        head: run.active?.mergeHead,
+        reopened: run.active?.reopened ?? null,
+      }),
       ...(beta ? { sha: beta.sha } : {}),
     },
     now(),
   );
   run.pendingNotifications = (run.pendingNotifications ?? 0) + 1;
   return id;
-}
-
-function currentNotice(run, notice) {
-  if (notice.sessionID !== run.sessionID) return false;
-  if (
-    notice.head &&
-    (run.active?.phase !== "owner-merge" ||
-      run.active.mergeHead !== notice.head)
-  )
-    return false;
-  if (
-    notice.sha &&
-    (run.epicLifecycle?.beta?.sha !== notice.sha ||
-      run.epicLifecycle.beta.instructionKey !== notice.messageKey)
-  )
-    return false;
-  return true;
 }
 
 export async function publishNotice(journal, run, api, now) {
@@ -70,28 +81,36 @@ export async function publishNotice(journal, run, api, now) {
         journal.saveNotice(notice, now());
       }
       const settings = (run.epicLifecycle ?? run).communication;
+      let delivery;
       if (
         current() &&
         notice.event !== "test" &&
         (!settings || settings.notifications.includes(notice.event))
       ) {
-        await api.notify(session, notice.messageKey, notice.event);
+        delivery = await api.notify(session, notice.messageKey, notice.event);
       }
-      notice.state = "sent";
+      notice.state = delivery === "uncertain" ? "uncertain" : "sent";
       delete notice.error;
     } else notice.state = "obsolete";
   } catch {
     notice.attempt++;
     notice.error = "OpenCode-Meldung noch offen.";
-    due = now() + Math.min(600000, 5000 * 2 ** Math.min(notice.attempt, 7));
+    due = retryTime(now, notice.attempt);
   }
   journal.edit((fresh) => {
     journal.saveNotice(notice, due);
     if (!due)
       fresh.pendingNotifications = Math.max(0, fresh.pendingNotifications - 1);
-    if (notice.state === "sent" && notice.event === "merge" && notice.head) {
+    if (
+      ["sent", "uncertain"].includes(notice.state) &&
+      notice.event === "merge" &&
+      notice.head &&
+      currentNotice(fresh, notice)
+    ) {
       fresh.mergeReminder = {
         head: notice.head,
+        operation: notice.operation,
+        reopened: notice.reopened,
         id: notice.messageKey,
         lastAt: now(),
       };
@@ -115,12 +134,14 @@ export async function mergeReminder(journal, run, api, now, open = false) {
   const setting = run.epicLifecycle.communication;
   const minutes = setting?.reminderMinutes ?? 10;
   const valid =
-    run.active?.phase === "owner-merge" &&
-    run.active.mergeHead === reminder.head &&
+    currentMerge(run, reminder) &&
     (!setting || setting.notifications.includes("merge"));
   if (
     valid &&
-    (!open || !minutes || now() < reminder.lastAt + minutes * 60_000)
+    (!open ||
+      !minutes ||
+      now() < reminder.lastAt + minutes * 60_000 ||
+      now() < (reminder.retryAt ?? 0))
   )
     return;
   const fresh = journal.read();
@@ -130,16 +151,33 @@ export async function mergeReminder(journal, run, api, now, open = false) {
     !ready(fresh)
   )
     return;
+  let delivery;
   try {
-    await api.notify(sessionOf(run), reminder.id, "merge", !valid);
+    delivery = await api.notify(sessionOf(run), reminder.id, "merge", !valid, {
+      reminder: reminder.lastAt,
+    });
   } catch {
-    // Failed phone requests cannot hold a merge or local acceptance.
+    // Keep the previous timestamp as the delivery ID on partial failure.
+    if (valid)
+      journal.edit((latest) => {
+        if (
+          latest.mergeReminder?.id === reminder.id &&
+          latest.mergeReminder.lastAt === reminder.lastAt
+        )
+          retry(latest.mergeReminder, now);
+      });
     return;
   }
   journal.edit((latest) => {
-    if (latest.mergeReminder?.id !== reminder.id) return;
-    if (valid) latest.mergeReminder.lastAt = now();
-    else delete latest.mergeReminder;
+    if (
+      latest.mergeReminder?.id !== reminder.id ||
+      latest.mergeReminder.lastAt !== reminder.lastAt
+    )
+      return;
+    if (valid) {
+      acknowledge(latest.mergeReminder, now);
+      latest.mergeReminder.delivery = delivery;
+    } else delete latest.mergeReminder;
   });
 }
 
@@ -506,24 +544,63 @@ export async function reconcileQuestions(journal, run, api, now) {
   const settings = (run.epicLifecycle ?? run).communication;
   const minutes = settings?.reminderMinutes ?? 10;
   const event = run.active ? "decision" : "test";
-  if (
-    minutes > 0 &&
-    now() >= run.chatForm.lastAt + minutes * 60000 &&
-    (settings?.notifications ?? [event]).includes(event) &&
-    current()
-  ) {
-    let failed = false;
+  const enabled = (settings?.notifications ?? [event]).includes(event);
+  const reminder =
+    enabled && minutes > 0 && now() >= run.chatForm.lastAt + minutes * 60000;
+  // OpenCode handles the native form alert itself. The iPhone callback
+  // needs an explicit first alert. A due reminder covers both routes even
+  // during a callback outage, without a second alert in the same interval.
+  if (api.notifyCard && !reminder && !run.chatForm.mobile && current()) {
+    if (now() < (run.chatForm.retryAt ?? 0)) return false;
+    let mobile = "off";
     try {
-      await api.notify(session, messageKey(form.id), event);
+      if (enabled)
+        mobile = await api.notifyCard(
+          session,
+          messageKey(form.id),
+          event,
+          form.id,
+        );
     } catch {
-      // Keep using the open card. Retry on the next reminder interval.
+      mobile = null;
+    }
+    journal.edit((fresh) => {
+      const card = fresh.chatForm;
+      if (card?.id !== form.id) return;
+      if (mobile) {
+        card.mobile = mobile;
+        if (mobile === "accepted" || mobile === "generic") card.lastAt = now();
+        delete card.retryAt;
+        delete card.attempts;
+      } else retry(card, now);
+    });
+    return false;
+  }
+  if (reminder && current()) {
+    if (run.chatForm.reminderFailed && now() < run.chatForm.retryAt)
+      return false;
+    let failed = false;
+    let mobile;
+    try {
+      mobile = await api.notify(session, messageKey(form.id), event, false, {
+        formID: form.id,
+        reminder: run.chatForm.lastAt,
+      });
+    } catch {
+      // Keep the original due time as the identity for the failed route.
       failed = true;
     }
     journal.edit((fresh) => {
-      if (fresh.chatForm?.id !== form.id) return;
-      fresh.chatForm.lastAt = now();
-      if (failed) fresh.chatForm.reminderFailed = true;
-      else delete fresh.chatForm.reminderFailed;
+      const card = fresh.chatForm;
+      if (card?.id !== form.id || card.lastAt !== run.chatForm.lastAt) return;
+      if (failed) {
+        card.reminderFailed = true;
+        retry(card, now);
+        return;
+      }
+      acknowledge(card, now);
+      if (typeof mobile === "string") card.mobile = mobile;
+      delete card.reminderFailed;
     });
   }
   return false;

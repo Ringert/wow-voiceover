@@ -5,6 +5,7 @@ Quellenzusammenfassungen erklären das aufgenommene Material, seine Fassung und 
 ## Aufgenommene Grundlagen
 
 - [Ralph und Plattformschnittstellen](ralph.md) – Herkunft der optionalen Werkzeuge.
+- [OpenCode Mobile und iPhone-Mitteilungen](opencode-mobile.md) - App, Server, offizieller Sender und Grenzen des Gerätenachweises.
 
 - [Penpot Self-Hosting und MCP](penpot.md) - Editor-Plugin, OpenCode-Anbindung, Import und Export.
 

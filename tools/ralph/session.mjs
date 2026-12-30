@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { prepareClassicChat } from "./classic-chat.mjs";
+import { phoneNotice, phoneStatus } from "../communication/mobile.mjs";
 import {
   identifier,
   ralphSessionId,
@@ -242,7 +243,7 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
         projectID: session.projectID,
       };
     },
-    async checkChat({ directory, requireUnbound = false, classic }) {
+    async checkChat({ directory, requireUnbound = false, classic, sessionID }) {
       const location = { directory: realpathSync(directory) };
       if (classic) prepareClassicChat(location.directory, classic, repo);
       const { client, api } = await connect(true);
@@ -255,11 +256,14 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
           "Vorhandenen Ralph-Chat im Setup dem Journal zuordnen. Kein neuer Lauf.",
         );
       }
-      const pushDevices = await client.experimental.push.get().then(
-        (info) => info.devices.length,
-        () => null,
+      const push = await client.experimental.push.get().catch(() => null);
+      const mobile = await phoneStatus(
+        client,
+        location.directory,
+        sessionID,
+        push,
       );
-      return { projectID, pushDevices };
+      return { projectID, pushDevices: push?.devices.length ?? null, mobile };
     },
     async ensure({
       directory,
@@ -403,14 +407,27 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
         });
       }
     },
-    async notify({ directory, sessionID }, id, event, clear = false) {
-      const { client } = await bound({ directory, sessionID });
-      await client.rpc.call({
+    async notifyCard(input, id, event, formID) {
+      const { client, session } = await bound(input);
+      return phoneNotice(client, session, id, event, { formID });
+    },
+    async notify({ directory, sessionID }, id, event, clear = false, details) {
+      const { client, session } = await bound({ directory, sessionID });
+      const native = client.rpc.call({
         location: { directory },
         rpcID: "ralph.chat",
         method: "notify",
-        input: { sessionID, id, event, clear },
+        input: { sessionID, id, event, clear, ...details },
       });
+      if (clear) return native;
+      const results = await Promise.allSettled([
+        native,
+        phoneNotice(client, session, id, event, details),
+      ]);
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
+      if (results[0].value?.output?.status === "uncertain") return "uncertain";
+      return results[1].value;
     },
     async announce({ directory, sessionID }, notice, stillCurrent) {
       const { client } = await bound({ directory, sessionID });

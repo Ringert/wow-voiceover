@@ -14,9 +14,11 @@ sources:
     resource: "../standards/signal-integration.md"
   - id: adoption
     resource: "../sources/repository-baseline.md"
+  - id: mobile
+    resource: ../project/opencode-mobile.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T10:48:08Z"
+  at: "2026-12-30T04:56:43Z"
 ---
 
 # Arbeitsumgebung und Projektbetrieb
@@ -39,4 +41,4 @@ Nur Codex-Login-Port 1455 ist fest weitergeleitet. Home-Volume und MySQL-Volume 
 
 Der [Skill-Standard](../standards/skills.md) fordert konkrete Abdeckung statt vorsorglicher Installationen. Für Workflowtests wird bei Bedarf Node.js in der laufenden Umgebung genutzt; das macht Node nicht zum Produktstack. Produktprüfungen benötigen die jeweils passenden Python-/MySQL-/WoW-Komponenten.
 
-Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. [Einrichtung und spätere Änderungen](../project/project-initialization.md) erfolgen mit `npm run setup`. [Mobile Geräte](../../README.md#windows-und-handy-verbinden) können denselben Chat öffnen.
+Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich. [Einrichtung und spätere Änderungen](../project/project-initialization.md) erfolgen mit `npm run setup`. [Mobile Geräte](../../README.md#windows-und-handy-verbinden) können denselben Chat öffnen. Die [iPhone-Probe](../project/opencode-mobile.md) prüft den Zugang zur Frage am Sperrbildschirm. **Always Notify** gilt pro Chat.

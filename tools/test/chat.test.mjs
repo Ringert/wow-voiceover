@@ -7,11 +7,15 @@ import plugin from "../../.opencode/plugins/ralph/index.js";
 import {
   chatControl,
   intakeChat,
+  mergeReminder,
   publishNotice,
   queueNotice,
   reconcileQuestions,
 } from "../communication/chat.mjs";
 import {
+  currentNotice,
+  messageKey,
+  notificationAllowed,
   pendingForm,
   routeFor,
   storeAnswer,
@@ -406,6 +410,174 @@ test("Erinnerungen richten sich nach Intervall und Ereignis, unabhängige Sperre
   assert.equal(f.calls.length, 1);
 });
 
+test("Beide Zustellwege prüfen rundengenau Kategorie, Wartezeit, Pause, Stopp und Antwort", async (t) => {
+  const f = fixture(t);
+  await f.sync();
+  const { id: formID, lastAt } = f.read().chatForm;
+  const request = { formID, event: "test", id: messageKey(formID) };
+  const check = (input = request) =>
+    notificationAllowed(f.read(), input, null, f.now());
+  assert.equal(check(), true);
+  assert.equal(check({ ...request, id: messageKey("other") }), false);
+  assert.equal(check({ ...request, event: "decision" }), false);
+  const reminder = { ...request, reminder: lastAt };
+  assert.equal(check(reminder), false);
+  f.advance(60_000);
+  assert.equal(check(reminder), true);
+  assert.equal(check({ ...reminder, reminder: lastAt - 1 }), false);
+  for (const change of [
+    (run) => {
+      run.mode = "paused";
+    },
+    (run) => {
+      run.mode = "stopped";
+    },
+    (run) => {
+      run.control = { command: "stop" };
+    },
+    (run) => {
+      run.chatReady = false;
+    },
+    (run) => {
+      run.epicLifecycle.communication.notifications = [];
+    },
+    (run) => {
+      run.epicLifecycle.beta.operation = "other";
+    },
+    (run) => {
+      run.epicLifecycle.beta.approvalId = "other";
+    },
+    (run) => {
+      run.epicLifecycle.beta.lastForm = formID;
+    },
+    (run) => {
+      run.epicLifecycle.beta.hold = true;
+    },
+    (run) => {
+      run.decisionBarrier = 8;
+    },
+  ]) {
+    const run = f.read();
+    change(run);
+    assert.equal(notificationAllowed(run, request), false);
+    assert.equal(notificationAllowed(run, reminder, null, f.now()), false);
+  }
+  f.reply(pendingForm(f.read()));
+  assert.equal(check(), false);
+  assert.equal(check(reminder), false);
+});
+
+test("Eine fehlgeschlagene Erinnerung behält die Versandkennung bis beide Wege fertig sind", async (t) => {
+  const f = fixture(t);
+  f.api.notifyCard = async () => "accepted";
+  await f.sync();
+  await f.sync();
+  const original = f.read().chatForm;
+  const sent = [];
+  f.api.notify = async (_, id, event, clear, details) => {
+    sent.push({ id, event, clear, details });
+    if (sent.length === 1) throw new Error("offline");
+    return "accepted";
+  };
+  f.advance(60_000);
+  await f.sync();
+  assert.equal(f.read().chatForm.lastAt, original.lastAt);
+  f.advance(9999);
+  await f.sync();
+  assert.equal(sent.length, 1);
+  f.advance(1);
+  await f.sync();
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0], sent[1]);
+  assert.deepEqual(sent[1].details, {
+    formID: original.id,
+    reminder: original.lastAt,
+  });
+  assert.equal(f.read().chatForm.lastAt, f.now());
+  assert.equal(f.read().chatForm.retryAt, undefined);
+  f.advance(60_000);
+  await f.sync();
+  assert.notEqual(sent[2].details.reminder, original.lastAt);
+});
+
+test("Ungewisser Push bleibt sichtbar, der nächste Termin für den offenen Merge bleibt erhalten", async (t) => {
+  const f = fixture(t);
+  f.journal.edit((run) => {
+    delete run.epicLifecycle.beta;
+    run.epicLifecycle.communication.notifications.push("merge");
+    run.active = { operation: "op", phase: "owner-merge", mergeHead: sha };
+    queueNotice(f.journal, run, "merge-1", "Merge?", f.now, "merge");
+  });
+  const attempts = [];
+  f.api.notify = async (_, id, event, clear, details) => {
+    attempts.push(details?.reminder);
+    return "uncertain";
+  };
+  const first = f.now();
+  await f.publish();
+  assert.equal(f.read().lastNotification.state, "uncertain");
+  assert.equal(f.read().pendingNotifications, 0);
+  assert.equal(f.read().mergeReminder.lastAt, first);
+  f.advance(60_000);
+  await f.publish();
+  for (let i = 0; i < 2; i++)
+    await mergeReminder(f.journal, f.read(), f.api, f.now, true);
+  assert.deepEqual(attempts, [undefined, first]);
+  assert.equal(f.read().mergeReminder.lastAt, f.now());
+  assert.equal(f.read().mergeReminder.delivery, "uncertain");
+});
+
+test("Bei gleichem PR-Head gilt eine Erinnerung nur für den laufenden Auftrag und Öffnungszyklus", async (t) => {
+  const f = fixture(t);
+  const id = f.journal.edit((run) => {
+    delete run.epicLifecycle.beta;
+    run.epicLifecycle.communication.notifications.push("merge");
+    run.active = { operation: "op", phase: "owner-merge", mergeHead: sha };
+    return queueNotice(f.journal, run, "merge-1", "Merge?", f.now, "merge");
+  });
+  const notice = f.journal.dueNotice(f.now());
+  const allowed = (run, extra = {}) =>
+    notificationAllowed(run, { id, event: "merge", ...extra }, notice, f.now());
+  assert.equal(allowed(f.read()), false);
+  await f.publish();
+  notice.admitted = true;
+  assert.equal(allowed(f.read()), true);
+  const time = f.read().mergeReminder.lastAt;
+  f.advance(60_000);
+  assert.equal(allowed(f.read(), { reminder: time }), true);
+  const sent = [];
+  f.api.notify = async (_, key, event, clear, details) => {
+    sent.push({ key, event, clear, details });
+    if (sent.length === 1) throw new Error("offline");
+  };
+  const remind = () => mergeReminder(f.journal, f.read(), f.api, f.now, true);
+  await remind();
+  await remind();
+  assert.equal(sent.length, 1);
+  f.advance(10_000);
+  await remind();
+  assert.deepEqual(sent[0], sent[1]);
+  assert.equal(allowed(f.read(), { reminder: time }), false);
+  const reminder = f.now();
+  f.advance(60_000);
+  for (const patch of [
+    { operation: "op2" },
+    { reopened: "cycle2" },
+    { phase: "closed-pr" },
+  ]) {
+    const run = f.read();
+    Object.assign(run.active, patch);
+    assert.equal(currentNotice(run, notice), false);
+    assert.equal(allowed(run, { reminder }), false);
+  }
+  f.journal.edit((fresh) => {
+    fresh.active.reopened = "cycle2";
+  });
+  await remind();
+  assert.equal(sent[2].clear, true);
+  assert.equal(f.read().mergeReminder, undefined);
+});
+
 test("Im klassischen Auftrag steuern die Projekteinstellungen Push und Erinnerungen, die Frage bleibt bedienbar", async (t) => {
   const f = fixture(t);
   f.journal.edit((run) => {
@@ -632,6 +804,7 @@ test("Fachrollen erhalten keine Frage- oder Bildwerkzeuge und lösen keine Formu
   });
   const tools = {
     question: {},
+    notify_phone: {},
     penpot_image_preview: {},
     penpot_image_question: {},
     penpot_gallery: {},

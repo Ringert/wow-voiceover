@@ -518,13 +518,13 @@ opencode pair --remote
 ```
 
 1. Installiere [OpenCode Desktop](https://opencode.ai/desktop) unter Windows und füge in der Serverauswahl den Kopplungslink als Serveradresse hinzu. Wiederhole den Vorgang aus den anderen Projektcontainern. Wähle für einen neuen Chat den zugehörigen Projektserver und öffne dort den Ordner `/workspaces/wow-voiceover`. Dort lädt OpenCode die Rollen, Skills und Projektregeln. Du kannst Sitzungen verschiedener Server in derselben Anwendung öffnen.
-2. Installiere [OpenCode Mobile für iPhone oder Android](https://opencode.ai/mobile). Scanne für jedes Projekt einen neu erzeugten QR-Code aus dessen Container oder füge den Link in der App ein. Öffne dieselbe Sitzung wie unter Windows, um sie weiterzuführen.
+2. Installiere [OpenCode Mobile für iPhone oder Android](https://opencode.ai/mobile). Nutze den bereits gekoppelten Projektserver. Für einen neuen Zugang scanne den QR-Code aus dem jeweiligen Container oder füge den Link in der App ein. Öffne dieselbe Sitzung wie unter Windows, um sie weiterzuführen.
 
 Du, OpenCode und Ralph verwenden im Dev Container dieselbe [GitHub-App des Zielrepos](wiki/project/erste-einrichtung.md) für Git und `gh` über HTTPS. Mit **Workflows: Read and write** kann Ralph auch Workflows pflegen. GitHub regelt den Merge über den Branchschutz.
 
 Ein Kopplungslink gilt fünf Minuten und ist einmal verwendbar. `--remote` macht den Server nach deiner Freigabe über einen passwortgeschützten OpenTunnel erreichbar. Behandle Kopplungslinks und QR-Codes wie Zugangsdaten. Mit `opencode service set remote false` schaltest du den Remotezugriff aus. Der Dienst startet mit `opencode service start` wieder mit der geänderten Einstellung. [OpenCode Web und Kopplung](https://opencode.ai/docs/cli/web/)
 
-Öffne mobil denselben Hauptchat. Die Kopplung allein belegt weder eine Push-Registrierung noch den Empfang. **iOS-Push ist experimentell und auf dem iPhone noch nicht endgeprüft.** [Benachrichtigungen und Rückfragen prüfen](wiki/project/ralph.md#rückfragen-und-feedback)
+**Mitteilungen auf dem iPhone:** Sag im Setup „Richte die iPhone-Mitteilungen ein“. Der Chat prüft den Server und bereitet einen eigenen Mobiltest vor. Erlaube in der App unter **Settings → Notifications** die Mitteilungen. Tippe im gewünschten Chat oben auf den Titel und aktiviere **Always Notify**. Das gilt pro Chat. Prüfe [Push, Frage und Bildprobe](wiki/project/opencode-mobile.md) am gesperrten Gerät. Ralph bleibt im öffentlichen Fork deaktiviert.
 
 Für den Zugriff müssen Rechner, Docker, Projektcontainer und OpenCode-Dienst laufen. Anwendung und Compose-Dienste startest du gesondert. [Lokale Entwicklung](wiki/standards/local-development.md)
 

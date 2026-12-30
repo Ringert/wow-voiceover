@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-30
+
+- [Vorlage 4.0, PR #54](https://github.com/Ringert/Codex-Projektvorlage/pull/54), [Stand `25f1d27f7faf`](https://github.com/Ringert/Codex-Projektvorlage/tree/25f1d27f7fafa893a72b6195b2f828557588af07): [OpenCode Mobile](project/opencode-mobile.md) mit iPhone-Mitteilungen pro Chat und eigener Frage- und Bildprobe. [Schnittstellen und Grenzen](sources/opencode-mobile.md)
+
 ## 2026-12-29
 
 - [Vorlage 4.0, PR #53](https://github.com/Ringert/Codex-Projektvorlage/pull/53), [Stand `6fab14f6580b`](https://github.com/Ringert/Codex-Projektvorlage/tree/6fab14f6580b784c7c507c71d788bb1ba456e162): Die [Profiltests](../tools/test/setup-profiles.test.mjs) verwenden eigene temporäre Verzeichnisse für Home, Projekt und Journal.

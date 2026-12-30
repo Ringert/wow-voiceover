@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { locate } from "../ralph/project-profile.mjs";
 import { savedRun } from "../setup/inventory.mjs";
 import { Journal } from "../ralph/state.mjs";
@@ -7,6 +9,118 @@ import { ralphSessionId } from "../runtime/contracts.mjs";
 
 export const messageKey = (key) =>
   "ralph-" + createHash("sha256").update(key).digest("hex").slice(0, 40);
+
+// A reopened PR can have the same head, but needs its own review and alert.
+export function currentMerge(run, record) {
+  const active = run.active;
+  return Boolean(
+    record?.head &&
+    active?.phase === "owner-merge" &&
+    record.head === active.mergeHead &&
+    (!record.operation || record.operation === active.operation) &&
+    (record.reopened ?? null) === (active.reopened ?? null),
+  );
+}
+
+export function currentNotice(run, notice) {
+  if (notice.sessionID !== run.sessionID) return false;
+  if (notice.operation && run.active?.operation !== notice.operation)
+    return false;
+  if (notice.phase && run.active?.phase !== notice.phase) return false;
+  if (notice.event === "idle" && (!run.epicLifecycle?.idle || run.active))
+    return false;
+  if (
+    notice.event === "pr" &&
+    (!run.active ||
+      run.active.completion ||
+      run.active.phase === "closed-pr" ||
+      (notice.pull && run.active?.pr?.number !== notice.pull))
+  )
+    return false;
+  if (notice.foreground && run.foregroundNotice !== notice.foreground)
+    return false;
+  if (notice.event === "merge" && !currentMerge(run, notice)) return false;
+  if (
+    notice.sha &&
+    (run.epicLifecycle?.beta?.sha !== notice.sha ||
+      run.epicLifecycle.beta.instructionKey !== notice.messageKey)
+  )
+    return false;
+  return true;
+}
+
+// Re-read at the delivery boundary. An enabled category by itself is not
+// authority to send a message for an old assignment, round or reminder.
+export function notificationAllowed(
+  run,
+  { event, formID, id, reminder },
+  notice,
+  now = Date.now(),
+) {
+  const settings = (run.epicLifecycle ?? run).communication;
+  if (
+    run.mode !== "running" ||
+    run.control ||
+    !run.chatReady ||
+    (settings && !settings.notifications.includes(event))
+  )
+    return false;
+  const due = (record) => {
+    const minutes = settings?.reminderMinutes ?? 10;
+    return (
+      minutes > 0 &&
+      Number.isSafeInteger(reminder) &&
+      record?.lastAt === reminder &&
+      now >= reminder + minutes * 60_000
+    );
+  };
+  if (formID) {
+    if (!formID.startsWith("frm_ralph"))
+      return !id && event === "decision" && reminder === undefined;
+    const record = run.active?.question ?? run.epicLifecycle?.beta;
+    return (
+      pendingForm(run)?.id === formID &&
+      run.chatForm?.id === formID &&
+      !record?.answer &&
+      record?.lastForm !== formID &&
+      (!id || id === messageKey(formID)) &&
+      event === (run.active ? "decision" : "test") &&
+      (reminder === undefined || due(run.chatForm))
+    );
+  }
+  if (reminder !== undefined) {
+    return (
+      event === "merge" &&
+      currentMerge(run, run.mergeReminder) &&
+      run.mergeReminder.id === id &&
+      due(run.mergeReminder)
+    );
+  }
+  return Boolean(
+    notice?.admitted &&
+    notice.messageKey === id &&
+    notice.event === event &&
+    event !== "test" &&
+    currentNotice(run, notice),
+  );
+}
+
+function allows(directory, run, request) {
+  if (request.formID || request.reminder !== undefined)
+    return notificationAllowed(run, request);
+  const db = new DatabaseSync(join(directory, "journal.sqlite"), {
+    readOnly: true,
+    timeout: 1500,
+  });
+  try {
+    const row = db
+      .prepare("SELECT data FROM notices WHERE id=? AND due IS NOT NULL")
+      .get(request.id);
+    return notificationAllowed(run, request, row && JSON.parse(row.data));
+  } finally {
+    db.close();
+  }
+}
 
 export function routeFor(run) {
   const active = run.active;
@@ -144,7 +258,7 @@ export function storeAnswer(
   });
 }
 
-async function main(sessionID, formID) {
+async function main(sessionID, formID, request) {
   const root = realpathSync(process.cwd());
   const info = locate(root);
   const run = savedRun(info, { assignedWorktree: true });
@@ -156,6 +270,8 @@ async function main(sessionID, formID) {
     ralphSessionId(root, run.sessionKey) !== sessionID
   )
     return null;
+  if (formID === "--push")
+    return allows(info.directory, run, JSON.parse(request));
   if (formID && pendingForm(run)?.id === formID) {
     const { projectOpenCode } = await import("../runtime/opencode.mjs");
     const service = await projectOpenCode(false);

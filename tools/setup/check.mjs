@@ -30,6 +30,7 @@ npm run setup:check -- dev <Entwurfs-SHA> <app> [weitere Apps]
 npm run setup:check -- ready [Ticketnummer] <Entwurfs-SHA> <app> [weitere Apps]
 npm run setup:check -- apply
 npm run setup:check -- adopt|recover
+npm run setup:check -- mobile [install [Paket.tgz]|prepare|test|repeat]
 npm run setup:check -- hold|release merge|delivery
 npm run setup:check -- discard
 Ohne geplante Oberfläche: bei dev und ready statt SHA und Apps --no-ui angeben.
@@ -162,7 +163,10 @@ export async function prepareStart(
     );
   const api = await deps.sessions();
   // No Ralph session, prompt, message or worker is needed for this probe.
-  const { projectID, pushDevices } = await api.checkChat({ directory: root });
+  const { projectID, pushDevices, mobile } = await api.checkChat({
+    directory: root,
+    sessionID: waiting.sessionID,
+  });
 
   requireValue(
     projectID &&
@@ -200,6 +204,7 @@ export async function prepareStart(
     nextEpic: item?.number ?? null,
     backlog: item ? "available" : "waiting",
     pushDevices,
+    mobile,
     start: "npm run ralph",
   };
 }
@@ -248,9 +253,9 @@ async function applySettings(info, journal) {
   );
   verifyBranches(info, project);
   await checkRequiredCI(info, deps, sha);
-  const { projectID, pushDevices } = await (
+  const { projectID, pushDevices, mobile } = await (
     await deps.sessions()
-  ).checkChat({ directory: root });
+  ).checkChat({ directory: root, sessionID: run.sessionID });
   requireValue(
     projectID && (!flow.projectID || projectID === flow.projectID),
     "OpenCode-Projektzuordnung prüfen.",
@@ -292,11 +297,26 @@ async function applySettings(info, journal) {
     sha,
     state,
     pushDevices,
+    mobile,
     targets: checked.policy.targets,
   };
 }
 
 export async function checkSetup([stage, ...args]) {
+  if (stage === "mobile") {
+    requireValue(
+      !args.length ||
+        (args.length === 1 &&
+          ["install", "prepare", "test", "repeat"].includes(args[0])) ||
+        (args.length === 2 &&
+          args[0] === "install" &&
+          args[1].endsWith(".tgz")),
+      usage,
+    );
+    const { mobileSetup } = await import("./mobile.mjs");
+    const { projectOpenCode } = await import("../runtime/opencode.mjs");
+    return mobileSetup(root, args[0], await projectOpenCode(false), args[1]);
+  }
   requireValue(
     [
       "design",

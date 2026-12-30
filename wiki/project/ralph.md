@@ -30,9 +30,11 @@ sources:
     resource: epic-loop.md
   - id: adapter
     resource: setup-infrastructure.md
+  - id: mobile
+    resource: opencode-mobile.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T21:03:33Z"
+  at: "2026-12-30T04:56:43Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -141,9 +143,9 @@ Nur die Hauptchats kommunizieren mit dir. Fachrollen lösen Fragen im eigenen Um
 
 Schreib spontan „Wie weit bist du?“ oder „Beim erneuten Öffnen verschwindet die Notiz“. Der Orchestrator gleicht Meldungen mit vorhandenen Tickets ab. [Feedback und Freigaben](epic-loop.md#feedback-und-freigabe-in-opencode) beziehen sich ohne weitere Angabe auf den aktuellen Teststand. Eine Statusfrage ändert den Auftrag nicht.
 
-**Mobil prüfen:** Öffne auf dem [gekoppelten Gerät](../../README.md#windows-und-handy-verbinden) den gleichen Projektchat. Prüfe Benachrichtigungsrechte und die in `ready` oder `apply` gemeldeten `pushDevices`. Eine Kopplung belegt keine Push-Registrierung. Auch eine Registrierung belegt keine Zustellung. Prüfe am Gerät bei geschlossener App den Empfang einer Meldung, den Sprung zur offenen Frage und die Zuordnung der Antwort zur Sitzung. **iOS-Push ist experimentell; der iPhone-Endtest steht aus.** Erhalte [bestehende Zugänge](../standards/signal-integration.md).
+**Auf dem iPhone:** Du kannst [Mitteilungen, Bildanzeige und Antwort](opencode-mobile.md) für den Setup-Chat separat prüfen. Ralph bleibt im öffentlichen Fork deaktiviert.
 
-Unter `communication.notifications` in [project.config.json](../../project.config.json) wählst du Ereignisse wie `decision` und `test`. Für offene Fragen dieser aktivierten Kategorien steuert `reminderMinutes` das Erinnerungsintervall (Standard 10 Minuten, 0 schaltet Erinnerungen aus). Eine ausbleibende Meldung oder Antwort erteilt keine Freigabe. Prüfe offene Fragen direkt im Hauptchat.
+Nur bei gesondert aktiviertem Ralph in einem privaten Ziel: Unter `communication.notifications` in [project.config.json](../../project.config.json) wählst du Meldungen wie `decision` und `test`. Für offene Fragen, ausstehende Testfreigaben und geprüfte PRs mit Inhaber-Merge steuert `reminderMinutes` das Intervall (Standard 10 Minuten, 0 schaltet Erinnerungen aus). Vor einer Merge-Erinnerung gleicht Ralph den offenen PR erneut mit GitHub ab. Eine ausbleibende Meldung oder Antwort erteilt keine Freigabe. Prüfe offene Fragen direkt im Hauptchat.
 
 ## Lokal starten und Teststände verteilen
 

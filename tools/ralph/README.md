@@ -1,5 +1,7 @@
 # Ralph im Projektordner
 
+`npm run setup:check -- mobile` zeigt den aktuellen [Mobilstatus](../../wiki/project/opencode-mobile.md). Auf dem iPhone aktivierst du **Always Notify** im jeweiligen Chat. Die Probe ist im Setup möglich. Ralph bleibt hier aus.
+
 Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
 Ralph arbeitet im Projekt-Checkout auf dem Branch des Epics oder eigenständigen Bugs. Vor dem Wechsel prüft er Branch und lokale Änderungen. Wechsle während eines Auftrags den Branch nicht manuell. Die lokale Abnahme verwendet einen getrennten Prüfstand der integrierten Revision.

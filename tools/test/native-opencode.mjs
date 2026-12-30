@@ -71,18 +71,54 @@ for (const file of [
     filter: (path) => !path.endsWith("node_modules"),
   });
 }
+// A real OpenCode delegation, with the synthetic child held at the model
+// boundary until the parent has reached its first idle marker.
+const assignment = "qa-delegate-once";
+const childPrompt = "qa-return-report";
+const releaseChild = Promise.withResolvers();
+let delegated = false;
+async function reply(input) {
+  const last = input.messages.at(-1);
+  const content = JSON.stringify(last.content);
+  if (last.role === "user" && content.includes(childPrompt)) {
+    await releaseChild.promise;
+    return { role: "assistant", content: "Fachbericht" };
+  }
+  if (!delegated && last.role === "user" && content.includes(assignment)) {
+    delegated = true;
+    return {
+      role: "assistant",
+      tool_calls: [
+        {
+          index: 0,
+          id: "call_qa",
+          type: "function",
+          function: {
+            name: "subagent",
+            arguments: JSON.stringify({
+              agent: "fixture_helper",
+              description: "Test der Übergabe",
+              prompt: childPrompt,
+            }),
+          },
+        },
+      ],
+    };
+  }
+  return { role: "assistant", content: "answer" };
+}
 const server = createServer(async (req, res) => {
   const body = [];
   for await (const chunk of req) body.push(chunk);
   const input = JSON.parse(Buffer.concat(body));
   const model = "offline";
-  const token = "answer";
   const base = { id: "local", model, created: Math.floor(Date.now() / 1000) };
   if (input.stream) {
+    const message = await reply(input);
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     for (const [delta, finish_reason] of [
-      [{ role: "assistant", content: token }, null],
-      [{}, "stop"],
+      [message, null],
+      [{}, message.tool_calls ? "tool_calls" : "stop"],
     ])
       res.write(
         "data: " +
@@ -104,7 +140,7 @@ const server = createServer(async (req, res) => {
           {
             index: 0,
             finish_reason: "stop",
-            message: { role: "assistant", content: token },
+            message: { role: "assistant", content: "answer" },
           },
         ],
       }),
@@ -116,6 +152,10 @@ await once(server, "listening");
 const model = "fixture/offline";
 process.env.FIXTURE_LOCAL_KEY = "fixture";
 mkdirSync(".opencode/agents", { recursive: true });
+writeFileSync(
+  ".opencode/agents/fixture_helper.md",
+  `---\ndescription: Test\nmode: subagent\nmodel: ${model}\n---\nTest\n`,
+);
 for (const name of ["orchestrator", "project_setup"]) {
   writeFileSync(
     `.opencode/agents/${name}.md`,
@@ -156,16 +196,103 @@ const { bindResponse } = await import("../ralph/epic-engine.mjs");
 const { newBeta } = await import("../ralph/epic-state.mjs");
 async function eventually(check) {
   for (let count = 0; count < 100; count++) {
-    if (check()) return;
+    if (await check()) return;
     await delay(100);
   }
-  assert.ok(check(), "Plugin-Ereignis fehlt.");
+  assert.ok(await check(), "Plugin-Ereignis fehlt.");
+}
+
+async function checkDelegation(client, phone, pushCheck) {
+  const { id: sessionID } = await client.session.create({
+    location: { directory },
+    agent: "project_setup",
+    title: "Test mit Fachrolle",
+    permissions: [
+      { action: "subagent", resource: "fixture_helper", effect: "allow" },
+    ],
+  });
+  const history = () => client.session.context({ sessionID });
+  try {
+    await phone?.watchNative();
+    await client.session.prompt({
+      sessionID,
+      text: assignment,
+      metadata: phone?.oneShot,
+    });
+    await eventually(async () => (await history()).at(-1)?.type === "idle");
+    const running = await client.experimental.job.list({
+      sessionID,
+      kind: "subagent",
+      status: "running",
+    });
+    assert.equal(running.length, 1, "Fachrolle fehlt");
+    await pushCheck(true, sessionID);
+    await phone?.expect();
+    await client.session.prompt({
+      sessionID,
+      text: "Unabhängige Zwischenfrage",
+      metadata: phone?.otherPhone,
+    });
+    await client.session.wait(
+      { sessionID },
+      { signal: AbortSignal.timeout(15000) },
+    );
+    // The plugin handles this one: suppress a concurrent default alert.
+    await pushCheck(true, sessionID);
+    await phone?.intermediate(sessionID);
+    if (phone) {
+      await client.session.compact({ sessionID });
+      await client.session.wait(
+        { sessionID },
+        { signal: AbortSignal.timeout(15000) },
+      );
+      const after = await history();
+      assert.deepEqual(
+        after.map((item) => item.type),
+        ["compaction", "idle"],
+      );
+      assert.equal(after[0].status, "completed");
+      await phone.expect();
+    }
+  } finally {
+    releaseChild.resolve();
+  }
+  await eventually(async () => {
+    const messages = await history();
+    return (
+      messages.some((m) => m.metadata?.source === "subagent") &&
+      messages.at(-1)?.type === "idle"
+    );
+  });
+  const report = (await history()).find(
+    (m) => m.metadata?.source === "subagent",
+  );
+  assert.equal(report?.type, "synthetic");
+  assert.equal(report.metadata.state, "completed");
+  // The HTTP-side test hook has no access to the server's private storage.
+  // With the mobile plugin, check the last hook in the server itself.
+  if (!phone) await pushCheck(false, sessionID);
+  await phone?.expect(sessionID, "Eine Antwort ist da.", "OpenCode");
+  await phone?.finishNative(sessionID);
+  if (phone)
+    console.log(
+      "OK: separate native alert, compaction, then one native turn and the original callback",
+    );
+  await client.session.prompt({ sessionID, text: "Eigener Folgeauftrag" });
+  await client.session.wait(
+    { sessionID },
+    { signal: AbortSignal.timeout(15000) },
+  );
+  await phone?.expect();
+  console.log(
+    "OK: no early alert, separate prompt, delayed child report, one final reply and no subscription",
+  );
 }
 const info = locate(directory);
 const journal = new Journal(info.directory);
 // The service, unlike the CLI, may start outside the project terminal.
 delete process.env.RALPH_STATE_DIR;
-async function checkWorktreeImages(client, classic, sessionID) {
+async function checkWorktreeImages(client, classic, sessionID, phone) {
   const { directory: state, checkout, worktree } = classic;
   const { data } = await client.mcp.list({ location: { directory: worktree } });
   assert.deepEqual(
@@ -223,6 +350,7 @@ async function checkWorktreeImages(client, classic, sessionID) {
       captions: ["Grün"],
     });
     const round = currentRound(worktree, sessionID);
+    if (phone) await phone.expect(sessionID, phone.labels.decision);
     await client.session.form.reply({
       sessionID,
       formID: round.formID,
@@ -241,7 +369,8 @@ async function checkWorktreeImages(client, classic, sessionID) {
   }
 }
 
-async function checkClassic(client, layout) {
+async function checkClassic(service, layout, phone) {
+  const { client } = service;
   const source = join(root, layout);
   mkdirSync(source);
   const cmd = (...args) => git("-C", source, ...args);
@@ -328,15 +457,26 @@ async function checkClassic(client, layout) {
     });
     const location = { directory: classic.worktree };
     const chat = connectSessions({ repo: classic.repo });
+    const communication = {
+      notifications: layout === "nested" ? [] : ["decision"],
+      reminderMinutes: 0,
+    };
     const connect = () =>
       tick(db, {
         chatOnly: true,
         sessions: () => chat,
-        settings: { communication: { notifications: [], reminderMinutes: 0 } },
+        settings: { communication },
       });
     assert.equal((await connect()).error, undefined);
     const { sessionID } = db.read();
     assert.ok(sessionID);
+    if (phone) {
+      await phone.subscribe(sessionID);
+      const { mobileSetup } = await import("../setup/mobile.mjs");
+      const status = await mobileSetup(source, undefined, service);
+      assert.equal(status.ralph, "callback");
+      assert.equal(status.testChat, undefined);
+    }
     assert.equal((await connect()).error, undefined);
     assert.equal(db.read().sessionID, sessionID);
     db.edit((run) => {
@@ -353,6 +493,7 @@ async function checkClassic(client, layout) {
       { signal: AbortSignal.timeout(15000) },
     );
     const messages = await chat.messages({ ...location, sessionID, since: 0 });
+    await phone?.expect(sessionID, "Eine Antwort ist da.");
     assert.deepEqual(
       messages.messages.map((m) => m.text),
       ["Wie weit?"],
@@ -367,6 +508,15 @@ async function checkClassic(client, layout) {
     for (let i = 0; i < 2; i++)
       await reconcileQuestions(db, db.read(), chat, Date.now);
     const [card] = await client.session.form.list({ sessionID });
+    if (phone) {
+      if (layout === "nested") {
+        assert.equal(db.read().chatForm.mobile, "off");
+        await phone.expect();
+      } else {
+        assert.equal(db.read().chatForm.mobile, "accepted");
+        await phone.expect(sessionID, phone.labels.decision);
+      }
+    }
     db.close();
     db = null;
     await client.session.form.reply({
@@ -426,11 +576,12 @@ async function checkClassic(client, layout) {
     assert.equal(receipt().duplicate, true);
     assert.equal(db.read().active.phase, "working");
     assert.equal(db.read().lastDecision.receipt, progress[2]);
+    communication.notifications = ["decision"];
     assert.equal((await connect()).error, undefined);
     assert.equal(db.read().sessionID, sessionID);
     assert.equal((await client.session.form.list({ sessionID })).length, 0);
     assert.equal(existsSync(marker), false);
-    await checkWorktreeImages(client, classic, sessionID);
+    await checkWorktreeImages(client, classic, sessionID, phone);
     assert.equal(
       cmd("-C", classic.worktree, "status", "--porcelain").toString(),
       "",
@@ -458,11 +609,12 @@ try {
   const api = connectSessions({ repo: info.repo });
   const location = { directory };
   await client.location.get({ location });
-  const { projectID, pushDevices } = await api.checkChat({
+  const { projectID, pushDevices, mobile } = await api.checkChat({
     directory,
     requireUnbound: true,
   });
   assert.equal(pushDevices, 0);
+  assert.equal(mobile, "missing");
   const { sessionKey } = journal.initialize({
     ...info,
     worktree: directory,
@@ -470,6 +622,15 @@ try {
   });
   const { sessionID } = await api.ensure({ directory, key: sessionKey });
   const session = { directory, sessionID };
+  const phone = process.argv[2]
+    ? await (
+        await import("./iphone-opencode.mjs")
+      ).testPhone(service, directory, process.argv[2])
+    : null;
+  if (phone) {
+    await phone.subscribe(sessionID);
+    assert.equal((await api.checkChat(session)).mobile, "callback");
+  }
   // The pinned plugin context is a subset of the HTTP client. Exercise the
   // hook with real context/idle messages even when no device is registered.
   const { default: plugin } =
@@ -496,25 +657,33 @@ try {
     },
     event: { async *subscribe() {} },
   });
-  const pushCheck = async (skip) => {
+  const pushCheck = async (skip, target = sessionID) => {
     const last = (
-      await client.message.list({ sessionID, limit: 1, order: "desc" })
+      await client.message.list({ sessionID: target, limit: 1, order: "desc" })
     ).data[0];
     assert.equal(last.type, "idle");
     const event = {
       type: "turn",
       directory,
-      sessionID,
-      data: { outcome: "succeeded", idleMessageID: last.id },
+      sessionID: target,
+      title: "privater Sitzungsname",
+      data: {
+        outcome: "succeeded",
+        idleMessageID: last.id,
+        text: "privater Chatinhalt",
+      },
       skip: false,
     };
     await pushHook(event);
+    assert.equal(event.title, target === sessionID ? "Ralph" : "OpenCode");
+    assert.equal(event.data.text, undefined);
     assert.equal(
       event.skip,
       skip,
       "Falsche Push-Zuordnung für den letzten Turn",
     );
   };
+  await checkDelegation(client, phone, pushCheck);
   const tools = { question: {}, penpot_image_question: {}, read: {} };
   await hooks.context({ sessionID, tools });
   assert.ok(tools.question);
@@ -563,6 +732,7 @@ try {
   const typed = await client.session.prompt({ sessionID, text: "Status?" });
   await wait();
   await pushCheck(false);
+  await phone?.expect(sessionID, "Eine Antwort ist da.");
   const input = await api.messages({ ...session, since: 0 });
   assert.deepEqual(
     input.messages.map((msg) => msg.text),
@@ -587,10 +757,32 @@ try {
     receipt: "1",
   });
   await reconcileQuestions(journal, journal.read(), api, Date.now);
+  phone?.respond(503);
   await reconcileQuestions(journal, journal.read(), api, Date.now);
   const [form] = await client.session.form.list({ sessionID });
   assert.equal(form.metadata.kind, "question");
   assert.equal(form.fields[0].options[0].label, "Grün");
+  if (phone) {
+    assert.equal(journal.read().chatForm.attempts, 1);
+    phone.respond(204);
+    journal.edit((fresh) => {
+      fresh.chatForm.retryAt = Date.now();
+    });
+    await reconcileQuestions(journal, journal.read(), api, Date.now);
+    assert.equal(journal.read().chatForm.mobile, "accepted");
+    await reconcileQuestions(journal, journal.read(), api, Date.now);
+    await phone.expect(sessionID, phone.labels.decision);
+    journal.edit((fresh) => {
+      fresh.chatForm.lastAt -= 600001;
+    });
+    await reconcileQuestions(journal, journal.read(), api, Date.now);
+    await reconcileQuestions(journal, journal.read(), api, Date.now);
+    await phone.expect(sessionID, phone.labels.decision);
+    assert.equal(
+      (await client.session.form.list({ sessionID }))[0].id,
+      form.id,
+    );
+  }
   await client.session.form.reply({
     sessionID,
     formID: form.id,
@@ -622,6 +814,7 @@ try {
   );
   await wait();
   await pushCheck(true);
+  if (phone) await phone.expect(sessionID, phone.labels.complete);
   dispose();
   await intakeChat(journal, journal.read(), api, {}, Date.now);
   assert.equal(journal.read().mode, "running");
@@ -645,6 +838,7 @@ try {
   await sync();
   await sync();
   const [second] = await client.session.form.list({ sessionID });
+  if (phone) await phone.expect(sessionID, phone.labels.decision);
   await client.session.form.cancel({ sessionID, formID: second.id });
   await eventually(() => journal.read().active.question.cancelledAt);
   await sync();
@@ -656,6 +850,7 @@ try {
     text: "Meine Entscheidung ist Blau.",
   });
   await wait();
+  await phone?.expect(sessionID, "Eine Antwort ist da.");
   await intake();
   assert.equal(
     journal.read().active.question.answer.text,
@@ -710,6 +905,7 @@ try {
     const [image] = await client.session.form.list({ sessionID });
     assert.equal(image.id, round.formID);
     assert.equal(image.fields[0].options[0].value, `${n}A`);
+    if (phone) await phone.expect(sessionID, phone.labels.decision);
     const ref = { sessionID, formID: image.id };
     if (n === 1)
       await client.session.form.reply({ ...ref, answer: { choice: "1A" } });
@@ -742,6 +938,7 @@ try {
   await sync();
   await sync();
   const [oldTest] = await client.session.form.list({ sessionID });
+  if (phone) await phone.expect(sessionID, phone.labels.test);
   control(journal, "pause");
   await client.session.form.reply({
     sessionID,
@@ -755,6 +952,10 @@ try {
   await sync();
   await sync();
   const [test] = await client.session.form.list({ sessionID });
+  if (phone) {
+    await phone.expect(sessionID, phone.labels.test);
+    await phone.subscribe(sessionID, false);
+  }
   assert.notEqual(test.id, oldTest.id);
   assert.equal(journal.read().epicLifecycle.beta.answer, undefined);
   assert.equal(journal.read().epicLifecycle.beta.approvalId, undefined);
@@ -781,7 +982,13 @@ try {
   }
   console.log("OK: native test approval, control messages, replay protection");
   for (const layout of ["external", "nested", "current"])
-    await checkClassic(client, layout);
+    await checkClassic(service, layout, phone);
+  if (phone) {
+    await phone.expect();
+    console.log(
+      "OK: iPhone chat selection, form, notice, image, test and silent continuations",
+    );
+  }
 } catch (error) {
   console.error(error.message, error._tag, error.reason);
   throw error;
