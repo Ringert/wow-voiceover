@@ -17,7 +17,6 @@ const execute = new AsyncFunction(
   "context",
   "core",
   "process",
-  "setTimeout",
   script,
 );
 
@@ -66,7 +65,6 @@ async function run({
       info: (message) => messages.push(message),
     },
     { env: { PROJECT_KEY: projectKey } },
-    (callback) => callback(),
   );
 
   return { failures, messages, requests };
