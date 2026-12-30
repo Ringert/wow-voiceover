@@ -26,11 +26,9 @@ sources:
     resource: https://opencode.ai/docs/build/plugins/
   - id: rpc
     resource: https://opencode.ai/docs/build/plugins/rpc/
-  - id: integration
-    resource: ../../tools/test/iphone-opencode.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-30T04:27:22Z"
+  at: "2026-12-30T14:17:33Z"
 ---
 
 # OpenCode Mobile und iPhone-Mitteilungen
@@ -52,4 +50,4 @@ Der [Installer](../../tools/communication/iphone/install.mjs) prüft das Archiv 
 
 Der private Pluginspeicher reserviert vor dem Versand pro Weg und Meldung eine Kennung. Er speichert dafür nur einen Hash und den Status. Bei ausbleibender Antwort des Relays oder fehlendem Beleg bleibt die Reservierung bestehen. Die Gegenstelle bietet hier keine Abfrage, mit der sich ein verlorener Beleg zuverlässig rekonstruieren ließe.
 
-Die [Offline-Probe](../../tools/test/native-opencode.mjs) mit dem geprüften npm-Archiv nutzt den festgelegten OpenCode-Dienst, [simulierte Geräte und Relay](../../tools/test/iphone-opencode.mjs) sowie ein lokales Testmodell ohne Internetzugang. Sie prüft Kopplung, Nutzlast, Bildprobe, Frage, Wiederholung und Verbindungsabbruch. Bei laufender Fachrolle prüft sie eine Zwischenfrage mit anderer Adresse, eine manuelle Kürzung und den Abschluss nach dem verzögerten Bericht. Ein Test der installierten iOS-Version, der Zustellung durch Apple oder der Anzeige auf einem gesperrten Gerät braucht zusätzlich den Mobiltest am iPhone.
+Ob die installierte App eine Mitteilung empfängt und auf dem Sperrbildschirm anzeigt, lässt sich mit dem [Mobiltest am iPhone](../project/opencode-mobile.md#am-gesperrten-iphone-testen) prüfen.

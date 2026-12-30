@@ -2,11 +2,13 @@
 
 ## 2026-12-30
 
+- [Vorlage 4.0, PR #55](https://github.com/Ringert/Codex-Projektvorlage/pull/55), [Stand `fb0de5a61733`](https://github.com/Ringert/Codex-Projektvorlage/tree/fb0de5a617334a7ac50f9fc0db0780d2c3daa671): Die gemeinsamen Vorlagentests und ihre Hilfsdateien entfallen ersatzlos. Die [Geräteprüfung für OpenCode Mobile](project/opencode-mobile.md#am-gesperrten-iphone-testen) bleibt verfügbar.
+
 - [Vorlage 4.0, PR #54](https://github.com/Ringert/Codex-Projektvorlage/pull/54), [Stand `25f1d27f7faf`](https://github.com/Ringert/Codex-Projektvorlage/tree/25f1d27f7fafa893a72b6195b2f828557588af07): [OpenCode Mobile](project/opencode-mobile.md) mit iPhone-Mitteilungen pro Chat und eigener Frage- und Bildprobe. [Schnittstellen und Grenzen](sources/opencode-mobile.md)
 
 ## 2026-12-29
 
-- [Vorlage 4.0, PR #53](https://github.com/Ringert/Codex-Projektvorlage/pull/53), [Stand `6fab14f6580b`](https://github.com/Ringert/Codex-Projektvorlage/tree/6fab14f6580b784c7c507c71d788bb1ba456e162): Die [Profiltests](../tools/test/setup-profiles.test.mjs) verwenden eigene temporäre Verzeichnisse für Home, Projekt und Journal.
+- [Vorlage 4.0, PR #53](https://github.com/Ringert/Codex-Projektvorlage/pull/53), [Stand `6fab14f6580b`](https://github.com/Ringert/Codex-Projektvorlage/tree/6fab14f6580b784c7c507c71d788bb1ba456e162): Die damaligen Profiltests verwendeten eigene temporäre Verzeichnisse für Home, Projekt und Journal.
 - [Vorlage 4.0, Stand `b21ee5b462af`](https://github.com/Ringert/Codex-Projektvorlage/tree/b21ee5b462afc9f0ec6bd371e94e9ee68da6dde8): Die [gemeinsamen Werkzeuge](sources/repository-baseline.md) prüfen die Zuordnung von Chat, Projektprofil und PR. Der öffentliche Fork bleibt auf `master` mit [deaktiviertem Ralph](../project.config.json).
 - [Klassische Arbeitsordner](project/ralph.md#klassischer-arbeitsordner) übernehmen die OpenCode-Einstellungen aus dem Ursprungsprojekt. Der gewählte [Betriebsmodus](../project.config.json) bleibt erhalten.
 - [Vorlage 4.0](sources/repository-baseline.md): Das [Setup](project/project-initialization.md) ändert Einstellungen im selben Dialog. Der OpenCode-Hauptchat übernimmt Bildwahl und Rückfragen. Der öffentliche Fork bleibt auf `master` ohne Ralph-Aktivierung.

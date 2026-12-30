@@ -53,6 +53,8 @@ Neue dauerhafte Erkenntnisse gehören im bestehenden Schreibauftrag ins Wiki. Qu
 
 `Ringert/Codex-Projektvorlage` ist die verbindliche Quelle für gemeinsame Werkzeuge und Abläufe. Ändere und prüfe sie zuerst dort. Übernimm erst den gemergten Stand in die Zielprojekte. Entferne mit jeder Änderung überholte Einstiege, Codepfade und Anleitungen. Bei einem inkompatiblen Wechsel prüfe und löse die Umstellung einzeln im jeweiligen Zielprojekt. Halte die Vorlage frei von Übergangslösungen und projektspezifischen Ausnahmen. Erhalte laufende Arbeit, private Daten und getroffene Entscheidungen.
 
+Liefere bei der Vorlagenpflege keine Tests, Testdaten oder Testbefehle für die gemeinsamen Werkzeuge mit. Projektspezifische Tests bleiben im jeweiligen Projekt.
+
 ## Kontext gezielt laden
 
 Ralph und die Vorlagenwerkzeuge bleiben in einem eigenen Paket und getrennt vom Produkt. Produktmodule besitzen ihre Abhängigkeiten, Build- und Prüfkonfiguration selbst; das Root-Manifest bietet die Projektbefehle für Setup und Ralph. Ralph ruft vorhandene Projektbefehle auf. Produktbuilds bleiben unabhängig von den Vorlagenwerkzeugen. Änderungen am Vorlagenwerkzeugbaum gehören in einen separaten Pflegeauftrag.
