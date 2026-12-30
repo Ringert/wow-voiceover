@@ -1,8 +1,8 @@
 ---
 type: Playbook
 title: Ralph einrichten und bedienen
-description: Ein Projekt über GitHub steuern, einen lokal startbaren Stand übernehmen und Rückfragen oder Testfeedback über Signal zuordnen.
-tags: [opencode, ralph, github, signal, deployment]
+description: Ralph im Terminal steuern, in OpenCode Rückfragen beantworten und lokale Abnahme sowie Testziele prüfen.
+tags: [opencode, ralph, github, deployment]
 status: stable
 scope: project
 sources:
@@ -16,35 +16,36 @@ sources:
     resource: ../../tools/ralph/delivery.mjs
   - id: sessions
     resource: ../../tools/ralph/session.mjs
+  - id: chat
+    resource: ../../tools/communication/chat.mjs
+  - id: classic-chat
+    resource: ../../tools/ralph/classic-chat.mjs
+  - id: settings
+    resource: ../../tools/ralph/settings.mjs
   - id: process
     resource: ../standards/development-process.md
   - id: sources
-    resource: https://github.com/Ringert/Codex-Projektvorlage/blob/cd5c47dfab1c09887771611732aec746814102ac/wiki/sources/ralph.md
+    resource: ../sources/ralph.md
   - id: epic
     resource: epic-loop.md
   - id: adapter
     resource: setup-infrastructure.md
+  - id: mobile
+    resource: opencode-mobile.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T16:59:01Z"
+  at: "2026-12-30T04:56:43Z"
 ---
 
 # Ralph einrichten und bedienen
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
-**Nur für gesondert freigegebene Projekte:** Die folgenden Betriebsanleitungen gelten außerhalb des aktuellen Projektbetriebs. Starte im Projektterminal [das Setup mit `npm run setup`](project-initialization.md). Ralph bleibt während der Einrichtung aus. Nach erfolgreicher Übergabe gibst du selbst mit `npm run ralph` die Arbeit am ersten Epic unmittelbar frei. Im [Epic-Modus auf `dev`](epic-loop.md) wählst du Merge und Testfreigabe getrennt. Die Verträge für [lokale Abnahme](#lokale-abnahme-konfigurieren) und [externe Anbieter](#eigenen-testanbieter-oder-testflight-anbinden) stehen auf dieser Seite.
-
-**Story- und Bug-Aufträge auf `main`:** Ohne Epic-Profil wählt Ralph Epics und Bugs aus GitHub und arbeitet im eigenen Worktree mit Story-PRs. Dein normaler Checkout bleibt für eigene Arbeit verfügbar. Die folgenden Anweisungen zu `start`, `--goal` und Story-PRs gelten für diesen Ablauf. [Entwicklungsprozess](../standards/development-process.md)
+[Projekt einrichten oder ändern](project-initialization.md) · [PR, Review und Testfreigabe auf dev](epic-loop.md) · [Externe Anbieter](#eigenen-testanbieter-oder-testflight-anbinden)
 
 ## Projekt vorbereiten
 
-Für neue Epic-Projekte folge der [Ersteinrichtung mit GitHub-App](erste-einrichtung.md). Die folgenden vier Schritte gelten für den Story- und Bug-Ablauf auf `main`.
-
-1. Öffne den Projektcontainer und melde den Modellanbieter an. Richte die [Projekt-App](erste-einrichtung.md) im Container ein. Ohne `epicPolicy` oder vorhandenes Epic-Profil prüft `sh .devcontainer/setup-ralph.sh` die App und erhält den klassischen Ablauf. Prüfe `gh auth status --hostname github.com`, die HTTPS-Adresse von `origin` und Push-Zugriff. Für Dauerbetrieb braucht der Container diese Zugänge auch bei geschlossenem Editor. Dieser ältere Ablauf setzt `main` als Standardbranch voraus. Verlangt sein Branchschutz oder die Testumgebung eine persönliche Freigabe, wartet dieser Schritt auf die berechtigte Person. [Projekteinstieg](project-initialization.md) · [GitHub-Rechte](github-workflow.md)
-2. Beim ausdrücklichen Start richtet Ralph fehlende GitHub-Labels für Roadmap, Epic, Story, Bug und Umsetzungsbereitschaft im Zielrepository ein. Möchtest du die Formulare vorher verwenden, lege `type:epic` und `type:bug` dort an. Unter **Issues → New issue → Funktion oder Gestaltung wünschen** beschreibst du das gewünschte Nutzerergebnis. Wähle **Fehler melden** für einen Bug mit beobachtetem und erwartetem Verhalten. [GitHub-Einrichtung](../standards/development-process.md#github-einrichtung)
-3. Für die lokale Abnahme liest Ralph am integrierten Commit die Datei `ralph.acceptance.json` aus dem Projektstamm. Nur beim Story- und Bug-Ablauf auf `main` hat eine private Einstellung unter `acceptance` Vorrang. Bei einem eingerichteten Testserver oder TestFlight-Ziel ergänze dessen Anbindung im privaten Profil.
-4. Möchtest du Signal verwenden, bitte beim Start um Meldungen über Signal, verwende im Terminal `--signal` oder setze `"signal": true` im privaten Profil. Bei der ersten Einrichtung öffne den regulären Projektchat. Die Bridge zeigt dort bei Bedarf den privaten QR-Code und richtet die Projektgruppe ein. Ralph bindet seine Sitzung an diese Gruppe auch dann, wenn das Projekt noch auf das erste Ticket wartet. Antworten im Ralph-Chat stehen ebenfalls zur Verfügung. [Signal einrichten](../standards/signal-integration.md#neues-projekt-und-optionale-kopplung)
+Starte `npm run setup` im Dev Container. Prüfe die [GitHub-App](erste-einrichtung.md), die lokalen Projektbefehle und die gewählten Testziele. Für den Betrieb müssen Rechner, Docker, Projektcontainer und OpenCode erreichbar sein. Im Fork gilt der [Story-Workflow auf `master`](github-workflow.md). Die lokalen Vorlagenwerkzeuge für `main` sind kein Ersatz für die Projektworkflows. Vergleiche bei der Übernahme die [historischen Start- und Testwege auf main](https://github.com/Ringert/Codex-Projektvorlage/blob/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d/wiki/project/ralph.md) mit dem jeweiligen Altprojekt. Erhalte laufende Altaufträge.
 
 ## Lokale Abnahme konfigurieren
 
@@ -70,36 +71,33 @@ Für neue Projekte richtet der Setup-Chat `ralph.acceptance.json` im Projektstam
 
 Jedes Befehlsarray enthält Programm und einzelne Argumente. `start` kehrt nach dem Start zurück. Das optionale `setup` bereitet einen frischen Stand vor, etwa durch Installation aus dem Lockfile. `entryPoint` beschreibt bei Bedarf die erreichbare Ansicht oder App, `timeoutMs` begrenzt die Laufzeit eines Prüfschritts. Ein Fehler muss einen Exitcode ungleich null ergeben. `stop` räumt auch nach einem fehlgeschlagenen Start ausschließlich die Dienste dieser Prüfung auf. Verwende getrennte Ports, Daten und bei Compose den von Ralph gesetzten Projektnamen.
 
-Ralph führt diese Befehle auf der angegebenen integrierten SHA mit eigenem `HOME`, `PATH`, `COMPOSE_PROJECT_NAME`, `RALPH_REPO` und `RALPH_SHA` aus. Nur bei einer Ticketlieferung ist `RALPH_ISSUE` gesetzt. Die Setup-Prüfung arbeitet mit einem frischen Checkout von `dev`, den sie bei Erfolg aufräumt. Für lokale Epic-Tests bewahrt Ralph den geprüften Checkout auf und sendet den Pfad mit `startInstructions` und ggf. `entryPoint` über Signal. Halte die gesamte Anleitung einschließlich Pfad unter 1200 Zeichen und frei von Zugangsdaten.
+Ralph führt die Befehle auf der integrierten SHA mit eigenem `HOME`, `PATH`, `COMPOSE_PROJECT_NAME`, `RALPH_REPO` und `RALPH_SHA` aus. Nur bei einer Ticketlieferung ist `RALPH_ISSUE` gesetzt. Die Setup-Prüfung arbeitet mit einem frischen Checkout von `dev`, den sie bei Erfolg aufräumt. Bei lokalem Testzugang enthält die Übergabe den Pfad, `startInstructions` und ggf. `entryPoint`. Halte die Anleitung samt Pfad unter 1200 Zeichen und frei von Zugangsdaten.
 
 ## Privates Profil
 
-Im Dev Container liegt das private Profil unter `.local/ralph/<owner>/<repo>/config.json` im Workspace. Verwende kleingeschriebene GitHub-Namen. Der Container setzt `RALPH_STATE_DIR` auf `/workspaces/wow-voiceover/.local/ralph`. Außerhalb dieser Konfiguration ist der Basispfad `${XDG_STATE_HOME:-$HOME/.local/state}/ralph`. Erhalte ein vorhandenes Journal am vorgesehenen Ort. Beispiel für das synthetische Remote `beispiel/notizbuch`:
+Im Dev Container liegt das private Profil unter `.local/ralph/<owner>/<repo>/config.json` im Workspace. Verwende kleingeschriebene GitHub-Namen. Der Container setzt `RALPH_STATE_DIR` auf `/workspaces/wow-voiceover/.local/ralph`. Ohne diese Variable verwendet Ralph ein vorhandenes Projektprofil oder sonst `${XDG_STATE_HOME:-$HOME/.local/state}/ralph`. Findet er ein Journal an einem anderen dieser Orte oder im früheren Container-Home, hält er vor dem Öffnen an. Gleiche die Zuordnung im Setup ab und erhalte die ursprüngliche Datenbank einschließlich ihrer SQLite-Begleitdateien. Beispiel für das synthetische Remote `beispiel/notizbuch`:
 
 ```bash
 install -d -m 700 "${RALPH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ralph}/beispiel/notizbuch"
 ```
 
-Für ein Projekt auf `main` ergänze Signal, GitHub Project und Testauslieferung nach Bedarf. Für neue Epic-Projekte hinterlegt der Chat `"signal": true`, `epicPolicy` und einen [expliziten Testweg](epic-loop.md#testweg-wählen). Erhalte bestehende Profile und Journale. Ein Neustart erteilt keine zusätzlichen Rechte und hebt keine Pause auf.
+`config.json` (Modus 600) enthält nur projektbezogene lokale Adapter und bei Bedarf GitHub-Project-Felder. `app-profile.json` erzeugt der [Bootstrap](erste-einrichtung.md#4-prüfen-und-erst-danach-starten). Die [Projektentscheidungen](../../project.config.json) und der lokale Abnahmevertrag liegen versioniert im Projektstamm. Ein Neustart erteilt keine zusätzlichen Rechte und hebt keine Pause auf.
+
+### Klassischer Arbeitsordner
+
+Bei `ralph.mode: "classic"` startet Ralph im ursprünglichen Projekt. Der Hauptchat arbeitet in einem eigenen Git-Worktree unter `<Zustandsordner>/<owner>/<repo>/worktree`. Dort greifen Fragen, Antworten und Fortschrittsmeldungen auf dasselbe Journal zu. Bei einer privaten Ablage im Projekt prüft Ralph die Zuordnung beider Arbeitsordner auch ohne `RALPH_STATE_DIR` im OpenCode-Dienst. Ein konkurrierendes Journal stoppt den Zugriff. Prüfe in diesem Fall beide Arbeitsordner im Setup.
+
+Bei externer Ablage müssen Terminal und OpenCode-Dienst denselben Zustandsordner verwenden. Das gilt auch für `XDG_STATE_HOME=$HOME/.local`. In diesem Fall liegt der Worktree unter `$HOME/.local/ralph/<owner>/<repo>/worktree`.
+
+Ralph lädt das Chat-Plugin und die aktuellen Penpot-Werkzeuge über `<Zustandsordner>/<owner>/<repo>/.opencode/opencode.json`. Diese [private Konfiguration](../../tools/ralph/classic-chat.mjs) gilt auch auf älteren Produktbranches. Bei einer abweichenden Datei hält Ralph an. Prüfe die Zuordnung im Setup und erhalte die vorhandene Datei. Die CLI und der Story-Linker kommen aus dem ursprünglichen Projekt. Der Hauptchat arbeitet weiter im Worktree; Galerie, Screenshots und Bildantworten bleiben dort.
+
+Entfällt vor der Reservierung eine Voraussetzung, verwirft Ralph die Auswahl. Eine bereits geschriebene eigene Reservierung bleibt bei einem Konflikt zur Klärung erhalten. Bei der Abnahme prüft Ralph den vollständigen Branch des verknüpften PRs mit dem [Projektkürzel](github-workflow.md) und bei wieder geöffneten Bugs dem aktuellen `-rN`-Zusatz. `PROJECT` gilt nur bei nachweislich fehlender `PROJECT_KEY`-Variable.
+
+Die `communication`-Einstellungen des ursprünglichen Projekts steuern Pushs und Erinnerungen auch im klassischen Ablauf. `notifications: []` schaltet die Meldungen von Ralph auf dem Handy aus. Die Fragen bleiben im Chat zugänglich. `reminderMinutes: 0` schaltet nur die Wiederholungen aus.
 
 ## Starten und wieder übernehmen
 
-Nach dem [Setup im Epic-Modus](epic-loop.md#start-im-neuen-projekt) genügt `npm run ralph`. Für einzelne Story- und Bug-Aufträge auf `main` verwende im OpenCode-Orchestrator die URL deines Projekts.
-
-```text
-@Ralph Kümmer dich um das Projekt https://github.com/beispiel/notizbuch
-```
-
-Bei einem neuen Produkt kannst du das Ziel in derselben Nachricht angeben. Dieses Terminalbeispiel übergibt das Ziel mit `--goal` und beauftragt mit `--signal` die Kommunikation über die Projektgruppe. Auch bei leerem Backlog richtet Ralph die Sitzungsbindung ein.
-
-```bash
-npm run ralph -- start https://github.com/beispiel/notizbuch --signal --goal 'Notizen anlegen, nach Neustart wieder öffnen und löschen.'
-npm run ralph
-```
-
-Sind bereits Produkt-Epics oder Bugs vorhanden, bearbeitet Ralph die ausführbaren Tickets nach Priorität. Für den einmaligen Erstschnitt eines neuen, leeren Backlogs nutzt Ralph dein mitgegebenes Produktziel. Beim Start nur mit der URL kann das Ziel aus genau einem offenen Top-level-Issue mit `type:roadmap` stammen. Der Autor braucht Schreibrecht. Bei einem verknüpften GitHub Project muss diese Roadmap zum Board gehören. Schreibe beispielsweise unter `## Produktziel`, welche Arbeit ein Nutzer mit der fertigen Anwendung erledigen kann. Der Product Owner schneidet daraus Epics und Storys zu.
-
-Fehlt zum Start ein eindeutiges Ziel, wartet Ralph. Füge ein Epic oder einen Bug hinzu, oder gib im noch unbenutzten Lauf das Ziel später mit `start <URL> --goal <Produktziel>` an. Laufende Aufträge und bereits gelieferte Arbeit behalten ihren Umfang. Nach dem letzten Ticket wartet Ralph im offenen Terminal auf neue Epics und Bugs. Im Leerlauf genügt die technische Abfrage des Backlogs.
+Nur du startest nach der [Erstübergabe](epic-loop.md#start-im-neuen-projekt) `npm run ralph` im Projektterminal. Ohne freie Epics oder Bugs wartet Ralph auf neue Arbeit. Melde in GitHub unter **Issues** das gewünschte Nutzerergebnis oder bei einem Fehler das beobachtete und erwartete Verhalten. Für Rückfragen und spontane Hinweise verwende den dauerhaften Ralph-Orchestrator-Hauptchat dieses Projekts.
 
 | Im Projektchat           | Im Containerterminal      | Wirkung                                                                                       |
 | ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------- |
@@ -110,15 +108,17 @@ Fehlt zum Start ein eindeutiges Ziel, wartet Ralph. Füge ein Epic oder einen Bu
 
 Status und Steuerung beziehen sich auf das Repository des Checkouts. Ein erneuter Start aus einem zweiten Client für dasselbe Projekt greift auf denselben Lauf zu. Möchtest du ein laufendes Ticket selbst bearbeiten, halte den Lauf an, prüfe seine Sitzung, den Branch und den offenen PR und kläre die Übergabe mit dem Orchestrator. Mit `resume` hebst du die kooperative Pause auf. Nach einem Ralph-Stopp setzt `resume` auch die von Ralph selbst unterbrochene Sitzung fort, wenn deren Unterbrechungsbeleg zur aktuellen Sitzung passt. Zeigt der Status eine separate native OpenCode-Pause, eine konkurrierende Unterbrechung oder fehlt der Beleg, öffne die angezeigte ursprüngliche Sitzung und setze die Arbeit dort fort. Für ein pausiertes natives Goal verwende dort `/goal resume`.
 
+Bei Pause oder Stopp verliert eine noch offene Fragekarte ihre Gültigkeit. Bereits übernommene Freigaben bleiben gespeichert. Mit „Warte noch, ich teste weiter“ kannst du die Freigabe der aktuellen Testrunde auch während der Pause oder nach dem Stopp zurücknehmen. Eine separate Merge- oder Liefersperre im Setup lässt deine Steuerbefehle wirksam.
+
+Nach dem Fortsetzen stellt Ralph eine noch ausstehende Frage erneut. Eine alte Karte, eine Nachricht aus der Pause oder „Weiter“ allein gibt den Teststand nicht frei. Hast du die Karte selbst abgebrochen, kannst du im Hauptchat antworten.
+
 ### Ralph bleibt im Terminal
 
-Lass nach dem [ersten Terminalstart](epic-loop.md#start-im-neuen-projekt) das Projektterminal offen. Die Ausgabe zeigt Zustandswechsel und Signal-Ereignisse mit Textauszügen. Bewahre die Ausgabe privat auf. `Strg+C` oder ein geschlossenes Terminal stoppt Ralphs lokale Schleife; der gespeicherte Stand bleibt erhalten. Der Container und die unabhängigen Signal-/OpenCode-Dienste werden dabei nicht heruntergefahren. Ein bereits an OpenCode übergebener Auftrag ist von der lokalen Schleife getrennt; bei Bedarf zuerst `npm run ralph -- stop` verwenden.
+Lass das Projektterminal offen und bewahre die Ausgabe privat auf. `Strg+C` oder ein geschlossenes Terminal beendet die lokale Schleife; der gespeicherte Stand bleibt erhalten. Der Container und OpenCode laufen unabhängig. Für bereits an OpenCode übergebene Arbeit bei Bedarf zuerst `npm run ralph -- stop` verwenden. Zum Wiederanlauf startest du selbst `npm run ralph`.
 
 ## Tickets und Prioritäten steuern
 
-Im [Epic-Modus](epic-loop.md) wählt Ralph ausschließlich freie Produkt-Epics nach den unten beschriebenen Prioritäten. Auch die Projekt-App darf Autor sein. Ralph arbeitet mit einem PR pro Epic nach `dev`. Die folgenden Regeln für eigenständige Bugs, Story-PRs und deren Link-Check gelten für den Story- und Bug-Ablauf auf `main`.
-
-Ralph wählt offene, ausführbare Top-level-Issues aus dem Projekt-Repository. Der Autor braucht GitHub-Schreibrecht am Repository. Pro Ticket gilt genau ein Typ-Label `type:epic` oder `type:bug`. Eine offene native Voraussetzung, eine Zuweisung oder ein bereits verknüpfter Branch oder PR sperrt die Neureservierung. Bei einem Epic ordnet der Orchestrator die Lieferungen über native Storys im selben Milestone. Der eigenständige Bug kann über den Story-Linker direkt seinen eigenen Branch und PR erhalten. Der unabhängige Reviewer prüft den aktuellen PR-Head. Vor dem Merge hält der Orchestrator das Urteil und den erfolgreichen Link-Check für dieselbe Revision im PR fest. Der [Werkzeugvertrag](github-workflow.md) beschreibt das Format. Nach der Integration prüft Ralph das Nutzerergebnis. [Story- und Bug-Verknüpfung](github-workflow.md) · [GitHub-Abhängigkeiten](https://docs.github.com/en/rest/issues/issue-dependencies)
+Im [Epic-Modus](epic-loop.md#einmal-vorbereiten) wählt Ralph freie Top-Level-Issues mit genau einem Typ `type:epic` oder `type:bug`. Die Projekt-App darf Autor sein. Ralph prüft [native Voraussetzungen](https://docs.github.com/en/rest/issues/issue-dependencies), Zuweisungen und verknüpfte Arbeit. Bei einem Epic ordnet der Orchestrator die Storys im selben Milestone zu. Ein eigenständiger Bug braucht kein Epic. Für beide gilt ein PR pro Auftrag nach `dev` mit unabhängigem Review des aktuellen Heads.
 
 Standardmäßig haben `P0` oder `priority:P0` die höchste Priorität, danach folgen P1, P2 und P3. Ohne Priorität gilt P2. Bei Gleichstand kommt das älteste Ticket zuerst, dann die kleinere Nummer. Ist während Epic #12 ein neuer P0-Bug #19 eingegangen, bleibt #12 bis zur Abnahme und zur eingerichteten Testauslieferung aktiv. Erst dann wählt Ralph den nächsten ausführbaren Auftrag. Melde einen anderen Fehler als neues Bug-Ticket mit Bezug zum getesteten Build. Tritt derselbe Fehler erneut auf, kannst du das ausgelieferte Bug-Ticket in GitHub wieder öffnen. Der nächste Bearbeitungszyklus erhält einen eigenen Branch und PR.
 
@@ -139,57 +139,17 @@ Wer mit einem GitHub Project arbeitet, kann im privaten Profil das zugehörige B
 
 ## Rückfragen und Feedback
 
-Bei Epic-PRs nach `dev` kannst du [Feedback und Freigabe frei formulieren](epic-loop.md#feedback-und-freigabe-über-signal). Schreib einfach, was dir auffällt. Ohne andere Angabe gilt der neueste `dev`-Build. Deine Erlaubnis weiterzumachen schließt die Runde ab. Eine Freigabe nach dem Merge gilt auch dann, wenn der Teststand noch in Arbeit ist. Die folgenden Beispiele für Bugmeldungen beziehen sich auf den Story- und Bug-Ablauf auf `main`.
+Nur die Hauptchats kommunizieren mit dir. Fachrollen lösen Fragen im eigenen Umfang und melden Ergebnisse intern. Bei einer Sperre, die nur du lösen kannst, erhältst du Kontext, Empfehlung und den nötigen Schritt. Auch vereinbarte Freigaben erscheinen im Hauptchat. Antworte direkt auf die offene Frage. Unabhängige Arbeit geht weiter.
 
-In einem Projekt mit aktiviertem Signal kannst du eine Rückfrage direkt in der gekoppelten Gruppe beantworten. Zitiere bei mehreren offenen Fragen die passende Nachricht. Die Bridge ordnet Frage und Antwort der ursprünglichen Ralph-Sitzung zu. Dieselbe Entscheidung kann auch dort eingehen. Eine ausstehende Entscheidung bleibt ohne Ablaufzeit gespeichert. Ralph kann unabhängige Arbeit im aktuellen Auftrag fortführen. Sobald der weitere Schritt die Antwort braucht, prüft der Dienst den gespeicherten Vorgang in Abständen. Modellzeit fällt erst wieder für eine fachliche Bearbeitung an.
+Schreib spontan „Wie weit bist du?“ oder „Beim erneuten Öffnen verschwindet die Notiz“. Der Orchestrator gleicht Meldungen mit vorhandenen Tickets ab. [Feedback und Freigaben](epic-loop.md#feedback-und-freigabe-in-opencode) beziehen sich ohne weitere Angabe auf den aktuellen Teststand. Eine Statusfrage ändert den Auftrag nicht.
 
-Falls im GitHub-Ticket eine offene Frage mit einer Referenz steht, kann ein Nutzer mit Schreibrecht dort antworten. Verwende in der ersten Kommentarzeile `Ralph-Reply: <Referenz>` und schreibe die Antwort in die folgenden Zeilen.
+**Auf dem iPhone:** Du kannst [Mitteilungen, Bildanzeige und Antwort](opencode-mobile.md) für den Setup-Chat separat prüfen. Ralph bleibt im öffentlichen Fork deaktiviert.
 
-Eine ausstehende Antwort bleibt auch bei einem Container-, Signal- oder OpenCode-Ausfall gespeichert. Während der Host ausgeschaltet ist, findet keine Prüfung statt. Bei erhaltenem Benutzer-Volume gleicht der Dienst nach Wiederanlauf den offenen Vorgang mit der Bridge ab. Mehrdeutige Antworten bleiben einer Klärung zugänglich. Für unklaren Zustellstatus nutze den bestehenden [Signal-Werkzeugvertrag](../standards/signal-integration.md#antwort-über-signal-oder-im-chat).
-
-Du kannst ohne Anrede schreiben. Eine eindeutige aktive Ralph-Bindung führt die Nachricht in die Ralph-Sitzung des Projekts. Bei einer zitierten Nachricht hat der zitierte Vorgang Vorrang. Beispiele sind „Wie ist der Stand?“ und „Die Notizansicht schließt sich beim erneuten Öffnen.“ Bei Feedback ordnet der Orchestrator Build, Ticket oder Testlink zu, prüft auf vorhandene Meldungen und sendet den GitHub-Verweis zur neuen oder bereits erfassten Arbeit. In einem gestoppten oder pausierten Lauf bleibt der Eingang für eine spätere Fortsetzung erhalten.
+Nur bei gesondert aktiviertem Ralph in einem privaten Ziel: Unter `communication.notifications` in [project.config.json](../../project.config.json) wählst du Meldungen wie `decision` und `test`. Für offene Fragen, ausstehende Testfreigaben und geprüfte PRs mit Inhaber-Merge steuert `reminderMinutes` das Intervall (Standard 10 Minuten, 0 schaltet Erinnerungen aus). Vor einer Merge-Erinnerung gleicht Ralph den offenen PR erneut mit GitHub ab. Eine ausbleibende Meldung oder Antwort erteilt keine Freigabe. Prüfe offene Fragen direkt im Hauptchat.
 
 ## Lokal starten und Teststände verteilen
 
-Im Status der letzten Lieferung findest du Commit, Pfad zum geprüften Checkout und Startanleitung. Wechsle im Projektcontainer an diesen Pfad und starte das Produkt mit der ausgegebenen Anleitung. Der Checkout entspricht der integrierten Revision auf `main`. Bei der Abnahme führt Ralph dort den eingestellten Start und den Nutzerweg aus. Ein fehlgeschlagener Start oder Nutzerweg hält den Auftrag offen. Bei einem fachlichen Fehler erhält der Orchestrator den Fehlerbeleg für eine Korrektur am selben Auftrag. Ein korrigierter integrierter Stand durchläuft die Abnahme erneut. Der Prüfbefehl verwendet einen eigenen Benutzerordner. Für einen späteren lokalen Test verwendest du deine eigene Umgebung.
-
-Für ein schon vorhandenes Testdeployment nach jedem Merge auf `main` kannst du die passende GitHub-Umgebung eintragen. Das Deployment muss den integrierten Commit, die benannte Umgebung, einen erfolgreichen Status und die erreichbare Test-URL in `environment_url` zurückmelden. Das Projekt sorgt über seinen bestehenden Workflow für den Start des Deployments. [GitHub-Umgebungen und Deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments)
-
-```json
-{
-  "deployment": {
-    "environment": "test",
-    "provider": "github-environment",
-    "target": "staging"
-  }
-}
-```
-
-### GitHub-Testdeployment nach der lokalen Abnahme auslösen
-
-Ergänze im obigen `deployment`-Objekt `"trigger": "tag"`, wenn Ralph den Testworkflow selbst starten soll. Ralph legt beim Anbieter einen Tag für die geprüfte Commit-ID an. Für `staging` hat er die Form `ralph-test/staging/<ticket>/<schlüssel>`. Nach einem Neustart gleicht Ralph denselben Tag und sein GitHub-Deployment ab. Die Projekt-App braucht Schreibrecht für die Referenz und muss Folgeworkflows auslösen können. [GitHub-Referenzen](https://docs.github.com/en/rest/git/refs) · [Auslöser und Zugangsdaten](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
-
-Beispiel für das abgeleitete Projekt unter `.github/workflows/ralph-staging.yml`. Richte in GitHub die Testumgebung `staging`, die Repositoryvariable `STAGING_URL` und die Testzugänge ein. Die beiden Projektskripte liefern den ausgecheckten Stand auf diese Umgebung und prüfen dort den Nutzerweg sowie die ausgelieferte Revision. Bestehende Release-Workflows sollten ausschließlich ihre eigenen Release-Tags auswählen. [GitHub-create-Ereignis](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#create) · [Checkout-Action](https://github.com/actions/checkout)
-
-```yaml
-name: Ralph-Staging
-on: create
-permissions:
-  contents: read
-jobs:
-  staging:
-    if: github.event.ref_type == 'tag' && startsWith(github.event.ref, 'ralph-test/staging/')
-    runs-on: ubuntu-latest
-    environment:
-      name: staging
-      url: ${{ vars.STAGING_URL }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: ./ci/deploy-staging "$GITHUB_SHA"
-      - run: ./ci/check-staging "$GITHUB_SHA"
-```
-
-Nach einem erfolgreichen Lauf zeigt die Lieferung die GitHub-Deployment-ID und die Test-URL für diesen Tag und Commit. Solange der Build läuft oder die Umgebung noch keinen Erfolg meldet, bleibt das Ticket reserviert. Ein Fehler im getesteten Build geht im selben Auftrag zur Nacharbeit.
+Bei einem lokalen Testzugang wechsle im Container zum angegebenen Checkout und führe die Startanleitung aus. Vergleiche die SHA mit der integrierten Revision auf `dev`. Ein fehlgeschlagener Start oder Nutzerweg hält den Auftrag offen. Bei fachlichen Fehlern prüft der Orchestrator den Fehlerbeleg. Der korrigierte Stand durchläuft die Abnahme erneut. [CI, Builds, Verteilung und Testbackend](setup-infrastructure.md) werden getrennt geprüft.
 
 ### Eigenen Testanbieter oder TestFlight anbinden
 
@@ -208,14 +168,12 @@ Der Adapter erhält bei Ticketlieferungen `lookup` oder `ensure` als Argument un
 
 **Im Epic-Modus** erfordert `available` zusätzlich zu `receipt` eine eindeutige `build`-Kennung und genau einen Zugang: `testUrl` als HTTPS-Adresse ohne Anmeldedaten oder `localTest` als ausführbare Testanleitung mit höchstens 1200 Zeichen. Beispiel: `"build":"android-42","localTest":"Im internen Testkanal die Version 42 installieren und die Notizliste öffnen."` Ralph ordnet deine Freigabe intern dem passenden Build zu.
 
-Mit `epicPolicy` enthält der externe Auftrag zusätzlich `targets`. Gib die Liste unverändert zurück und liefere bei `available` in `evidence` je Ziel genau einen verfügbaren Beleg für dieselbe SHA. [Vollständiges Adapterbeispiel](setup-infrastructure.md#beispiel-für-den-privaten-adapter). Bei `feedback: "continue"` prüft Ralph vor der externen Auslieferung auch lokal die integrierte Epic-Revision. Erst mit dieser Abnahme und allen vereinbarten Zugängen darf er automatisch fortfahren.
-
-Nach einer unterbrochenen Übermittlung schaut Ralph zuerst beim Anbieter nach. Für einen reinen Upload wartet Ralph auf Verarbeitung und Testerzugang. Auf `main` endet die Lieferung ohne konfiguriertes Testziel mit der lokalen Abnahme. Ein Produktionsrelease braucht einen eigenen Auftrag.
+Bei aktiven erforderlichen `dev`-Zielen enthält der externe Auftrag zusätzlich `targets`. Gib die Liste unverändert zurück und liefere bei `available` in `evidence` je Ziel genau einen verfügbaren Beleg für dieselbe SHA. [Vollständiges Adapterbeispiel](setup-infrastructure.md#beispiel-für-den-privaten-adapter). Nach einer Unterbrechung zuerst beim Anbieter nachschlagen. Ein Upload allein belegt keinen Testerzugang. Ein Produktionsrelease braucht einen eigenen Auftrag.
 
 ## Betrieb und Wiederherstellung
 
 Im privaten Projektverzeichnis liegen Konfiguration, SQLite-Journal und der Arbeitsstand der Orchestrator-Sitzung. GitHub führt Tickets, Beziehungen, PRs und Lieferhistorie. Der Dienst vergleicht nach Ausfällen seine gespeicherten Kennungen und Phasen mit GitHub, OpenCode und dem Testziel. Ein geschlossener Client beeinflusst die serverseitige Arbeit nicht. Für laufende Entwicklung müssen Rechner, Docker, Projektcontainer, OpenCode und die für den Arbeitsschritt benötigten externen Dienste erreichbar sein.
 
-Verwende einen aktiven Projektcontainer pro Repository. Windows und Handy können parallel diese Instanz öffnen. Bei „wartet“ prüfe im Status das aktive Ticket, die offene Frage und den zuletzt gemeldeten Fehler. Bei gestopptem oder pausiertem Lauf verwende die oben genannten Steuerbefehle. Bei einem verschobenen Checkout oder einem anderen Benutzer-Volume kläre zuerst, wo die zugehörigen privaten Daten liegen. Eine Sicherung umfasst den zusammengehörigen Zustand von Ralph, OpenCode und der Signal-Bridge. [Container-Persistenz](../standards/local-development.md#persistenter-zustand)
+Verwende einen aktiven Projektcontainer pro Repository. Windows und Handy können parallel diese Instanz öffnen. Prüfe im Status Ticket, offene Frage und letzten Fehler. Bei verschobenem Checkout oder anderem Benutzer-Volume kläre zuerst den Ort der privaten Daten. Sichere den zusammengehörigen Zustand von Ralph und OpenCode. [Container-Persistenz](../standards/local-development.md#persistenter-zustand) · [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf)
 
-Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](https://github.com/Ringert/Codex-Projektvorlage/blob/cd5c47dfab1c09887771611732aec746814102ac/wiki/sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.
+Die Implementierung wird in dieser Vorlage gepflegt. Der [Quellennachweis](../sources/ralph.md) ordnet die ursprüngliche Ralph-Idee und die verwendeten Schnittstellen ein.

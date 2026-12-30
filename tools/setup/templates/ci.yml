@@ -1,0 +1,21 @@
+name: "CI TARGET BRANCH"
+
+on:
+  push:
+    branches: [BRANCH]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check branch
+        if: github.event_name != 'pull_request'
+        run: test "$GITHUB_REF" = refs/heads/BRANCH
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: bash tools/automation/ci-TARGET.sh

@@ -39,11 +39,15 @@ export function textField(value, label) {
   return value;
 }
 
-export function oid(value) {
-  requireValue(
-    typeof value === "string" && /^[a-f0-9]{40}$/.test(value),
-    "Missing or invalid Git commit OID.",
+// Git supports two full object formats. Abbreviated IDs are never evidence.
+export function isOid(value) {
+  return (
+    typeof value === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
   );
+}
+
+export function oid(value) {
+  requireValue(isOid(value), "Missing or invalid Git commit OID.");
 
   return value;
 }

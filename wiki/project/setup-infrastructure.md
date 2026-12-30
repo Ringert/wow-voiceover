@@ -1,57 +1,140 @@
 ---
 type: Playbook
 title: Projekt-Infrastruktur einrichten
-description: Den lokalen Testweg, optionale Beta-Builds, Beta-Releases und automatische Test-Deployments einrichten und prüfen.
-tags: [einrichtung, ralph, deployment, builds]
+description: CI, Testbuilds, Beta-Uploads und Testumgebungen einzeln ergänzen und für eine Revision prüfen.
+tags: [einrichtung, ralph, ci, deployment, builds]
 status: stable
 scope: project
 sources:
+  - id: settings
+    resource: ../../tools/ralph/settings.mjs
+  - id: automation
+    resource: ../../tools/setup/automation.mjs
+  - id: observation
+    resource: ../../tools/ralph/automation.mjs
   - id: delivery
     resource: ../../tools/ralph/delivery.mjs
-  - id: policy
-    resource: ../../tools/ralph/epic-policy.mjs
-  - id: access
-    resource: ../../tools/ralph/git-access.mjs
-  - id: compose
-    resource: ../../tools/setup/templates/compose-deploy.yml
-  - id: mobile
-    resource: ../../tools/setup/templates/mobile-build.yml
-  - id: store
-    resource: ../../tools/setup/templates/store-distribute.yml
+  - id: templates
+    resource: ../../tools/setup/templates
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T16:59:01Z"
+  at: "2026-12-29T11:39:01Z"
 ---
 
 # Projekt-Infrastruktur einrichten
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
-
-Im Dev Container nutzen Ralph, Git und `gh` ausschließlich die GitHub-App des Projekts. Die Vorlagen für externe Deploy- und Build-Runner verwenden zum Auschecken den kurzlebigen, nur lesenden Zugang von GitHub Actions. Keine persönlichen GitHub-Zugangsdaten oder Schlüssel zwischen diesen Rollen teilen.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
 ## Den Testweg im Setup festlegen
 
-1. Erprobe zuerst die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem frischen Checkout. Halte Start, Dateninitialisierung, Zugang und Aufräumen in `ralph.acceptance.json` und den [Projektbefehlen](local-development.md) fest. Plane verschiedene Ports und eigene Testdaten ein. Zusätzliche Host-Weiterleitungen bleiben beim Nutzer.
-2. `project_setup` fragt bei `npm run setup` für dieses Projekt getrennt: Welche **Beta-Builds** sollen auf `dev` entstehen? Welche **Beta-Releases** dürfen an welche Testgruppe gehen? Welche Dienste sollen automatisch in welche **Testumgebungen** deployen? Kläre je Ziel Auslöser, Freigabe und zuständige Rolle für Runner, Signierung, Veröffentlichung und Testzugriff. Eine Build-Freigabe erlaubt keinen Upload. Aktiviere jeden Weg erst nach ausdrücklicher Freigabe.
-3. Halte jede Auswahl im [privaten Profil](epic-loop.md#testweg-wählen) als eigene Liste fest. `[]` bedeutet ausdrücklich abgewählt. Bei drei leeren Listen verwende `"deployment": {"provider": "local"}`. Bei mindestens einem Ziel braucht das Projekt einen externen Adapter. Ein fehlendes Ziel hält das Setup offen; kein Wechsel auf lokal.
-4. Der Software Developer richtet die gewählten Workflows, Runner und Zugänge ein. Prüft mit den vereinbarten Rollen am integrierten `dev`-Commit die benötigten Rechte und pro Ziel die Buildkennung, SHA und den Einstieg aus Testersicht. Für den frischen Checkout im Container bindet der [Zugangscheck](../../tools/ralph/git-access.mjs) den Git-Helfer der Projekt-App an die HTTPS-Adresse.
-5. Führe die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) nach dem Setup-Merge aus. Halte offene Schritte in `.local/tools/setup/TODO.md` fest. Nach erfolgreicher Übergabe startet der Nutzer selbst `npm run ralph`. Bei `feedback: "required"` wartet Ralph auf die manuelle Testfreigabe. Bei `feedback: "continue"` verlangt der Controller für jeden Testweg zusätzlich den lokalen Epic-Test derselben SHA und prüft, dass keine Fragen offen sind.
+Beginne mit der [lokalen Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem frischen Checkout. Halte Start, Testdaten, Zugang und Aufräumen in `ralph.acceptance.json` und den [Projektbefehlen](local-development.md) fest. Du kannst alle folgenden Module bei der [Einrichtung](project-initialization.md) überspringen und einzeln nachrüsten. Lokal braucht es dafür weder Runner noch Adapter noch einen Aufruf von `gh`.
+
+Vereinbare je Ziel Branch, Auslöser, Testzugang und Verantwortliche für Freigabe und Betrieb. Ergänze oder ändere in [project.config.json](../../project.config.json) unter `automation` nur den gewählten Eintrag. Beispiele:
+
+```json
+[
+  {
+    "kind": "ci",
+    "name": "pr",
+    "state": "planned",
+    "trigger": "pull_request",
+    "branch": "dev",
+    "required": false,
+    "workflow": "pr.yml"
+  },
+  {
+    "kind": "ci",
+    "name": "branch",
+    "state": "planned",
+    "trigger": "push",
+    "branch": "dev",
+    "required": false,
+    "workflow": "branch.yml"
+  },
+  {
+    "kind": "builds",
+    "name": "android",
+    "state": "planned",
+    "trigger": "push",
+    "branch": "dev",
+    "required": false,
+    "workflow": "android.yml"
+  },
+  {
+    "kind": "releases",
+    "name": "internal",
+    "state": "planned",
+    "trigger": "manual",
+    "branch": "dev",
+    "required": false,
+    "workflow": "beta.yml"
+  },
+  {
+    "kind": "deployments",
+    "name": "backend",
+    "state": "planned",
+    "trigger": "manual",
+    "branch": "dev",
+    "required": false,
+    "workflow": "backend.yml"
+  },
+  {
+    "kind": "deployments",
+    "name": "candidate",
+    "state": "planned",
+    "trigger": "push",
+    "branch": "staging",
+    "required": false,
+    "workflow": "candidate.yml"
+  }
+]
+```
+
+`deferred` (später), `disabled` (aus) und `irrelevant` bleiben beim Generator gesperrt. Zum Nachrüsten `planned` setzen, Voraussetzungen unten prüfen und das Skript für den gewählten Weg anlegen. `ready` kennzeichnet die vorbereitete Einrichtung, `active` den erprobten Weg, `failed` einen offenen Fehler. Pro Kategorie eindeutige Namen und pro Modul eine eigene Workflowdatei verwenden.
+
+## Einen Workflow erzeugen und prüfen
+
+Im Projektstamm mit Node 24, hier für PR-CI mit `tools/automation/ci-pr.sh`:
+
+```sh
+node tools/setup/automation.mjs generate pr.yml
+node tools/setup/automation.mjs check pr.yml
+actionlint .github/workflows/pr.yml
+```
+
+`generate` schreibt ausschließlich die ausgewählte fehlende Datei in `.github/workflows/`. `check` vergleicht sie lokal mit der [Vorlage](../../tools/setup/templates) und prüft das Vorhandensein des Projektskripts. Beide lehnen Abweichungen ab. Bei Änderungen zuerst den Diff in einem getrennten Checkout prüfen, eigene Anpassungen erhalten und die Zusammenführung bewusst vornehmen. Das Werkzeug führt weder Projektskripte noch Workflows aus. Die Skripte und ihre Abhängigkeiten separat prüfen; sie bestimmen die Wirkung.
+
+**Der Workflow gilt auf GitHub ab Übernahme der YAML-Datei.** Der Konfigurationsstatus allein schaltet ihn weder an noch aus. Vor dem Push erforderliche Schutzregeln, Umgebungen und Freigaben einrichten. Zum Abschalten auch den Workflow deaktivieren oder im geprüften PR entfernen. Das Werkzeug ändert keine Branches, Regeln, Secrets oder GitHub-Einstellungen. Für `manual` muss der Workflow auf dem Standardbranch vorhanden sein. In Actions den vereinbarten Branch auswählen.
+
+Nach einem autorisierten Lauf mit der Projekt-App im richtigen Checkout:
+
+```sh
+node tools/setup/automation.mjs status pr.yml "$(git rev-parse HEAD)"
+```
+
+`status` liest per `gh api` (Actions: read) den jüngsten Lauf für Datei, Ereignis, SHA und Branch. Bei mehreren PRs mit derselben Head-SHA die PR-Nummer als letztes Argument ergänzen, etwa `status pr.yml "$(git rev-parse HEAD)" 42`. Bei fehlender oder mehrdeutiger Zuordnung, mehr als 100 Treffern, laufendem oder fehlgeschlagenem Lauf endet die Prüfung mit Fehlerstatus. Der Abgleich funktioniert auch für eigene Workflowdateien im unterstützten Bereich. Er belegt nur den Lauf. Buildkennung, Testerzugriff und die bereitgestellte Revision separat am Ziel prüfen.
+
+## Laufstatus für Ralph
+
+Die [Beobachtung](../../tools/ralph/automation.mjs) liest nur aktive Workflows für `dev`. Bei PRs zählt die CI für genau diese Nummer, Basis und Head-SHA. Für die integrierte SHA zählen Push-CI und optionale Push-Testziele. Manuelle Schritte, andere Branches und aufgeschobene Module bleiben außen vor. Keine Abfrage startet einen Lauf.
+
+`success` steht für einen erfolgreichen Abschluss, `pending` für einen wartenden oder laufenden Job und `failed` auch für abgebrochene oder übersprungene Läufe. `unknown` bedeutet, dass ein eindeutiger Nachweis fehlt, etwa bei einer unvollständigen Antwort oder einem Zugriffsfehler. Bei Pflicht-CI nur `success` für die geprüfte Revision als Erfolg werten. Optionale Fehler im Hauptchat melden. Nach einem neuen Push den Status für die neue SHA lesen.
+
+## Runner in GitHub zuordnen
+
+- **CI:** `pull_request` prüft den Merge-Stand gegen den gewählten Basisbranch, `push` den Branchstand. Beide verwenden GitHub-gehostetes Ubuntu, `contents: read`, keine gespeicherten Checkout-Zugangsdaten und keine Secrets. `tools/automation/ci-<name>.sh` installiert die festgelegten Abhängigkeiten und führt die Projektprüfungen aus. Für PRs keine privilegierten Runner oder `pull_request_target` einsetzen.
+- **Testbuild:** Auf einem isolierten macOS-Runner das Label `REPO-mobile-BRANCH` setzen (Repositoryname ohne Inhaber). Environment `build-<name>-<branch>` einrichten. `tools/automation/builds-<name>.sh` erhält ein leeres Zielverzeichnis und muss bei fehlenden erwarteten Artefakten scheitern. Keine Store-Zugänge. Kandidaten bleiben auf diesem Runner getrennt nach Repository-ID, Branch, SHA, Lauf-ID und Versuch erhalten. Auf `main` erlaubt der Generator nur CI und manuelle Testbuilds.
+- **Beta:** Den Testtrack und die Testgruppe separat freigeben. Auf demselben Mac den manuellen Workflow mit `build_id`, `attempt` des geprüften Builds und `approved_sha` starten. Nur `dev` oder `staging`, jeweils am geprüften Stand. Environment `beta-<name>-<branch>` mit verpflichtender Freigabe und ggf. `BETA_TOKEN` ausschließlich für den Testtrack einrichten. `tools/automation/releases-<name>.sh` erhält den Kandidatenpfad, prüft Signatur, Inhalt, Buildherkunft und Ziel-ID, verhindert Doppeluploads und prüft den Testerzugang. Vor einem neuen Dispatch den Anbieterstatus abgleichen. Öffentlicher Release und Produktion brauchen eigene Verfahren und ausdrückliche Freigaben.
+- **Testbackend oder Staging:** Nur für vorhandene Compose-Projekte den vorgesehenen Linux-Runner mit `REPO-compose-BRANCH` verwenden. Je Ziel einen eigenen sauberen, dauerhaften Checkout mit direktem HTTPS-`origin`, getrennten Ports, Volumes und Testdaten vorsehen. Im Environment `test-<name>-<branch>` die Variablen `DEPLOY_CHECKOUT` (absolut), `DEPLOY_PROJECT` (eindeutig) und `DEPLOY_COMPOSE_FILE` (relativ) setzen. Der Workflow prüft Branch und Revision, integriert per Fast-Forward und führt `docker compose config --quiet` und `up -d --build --wait` aus. Healthchecks, Migrationen, Datensicherung und Rückweg vorab projektspezifisch prüfen. Bestehende Schutzmaßnahmen erhalten. Ohne geeigneten Compose-Weg den vorhandenen Projektablauf verwenden.
+
+Labels dienen der Auswahl. Selbst gehostete Runner vor Zugriff durch fremde Workflows und ungeprüften Code schützen, Docker-Zugriff isolieren und jedes Environment vorab auf den vorgesehenen geschützten Branch begrenzen. Secrets außerhalb von Git halten. `staging` erst nach Wahl des Ausgangsstands, Einrichtung des Branches und `github.staging: true` nutzen. Promotion über geprüfte PRs `dev → staging → main` bleibt separat.
 
 ## Beispiel für den privaten Adapter
 
-Ausschnitt aus `.local/ralph/example/app/config.json` mit einer freigegebenen internen Beta:
+Nur `active` mit `required: true` auf `dev` in `builds`, `releases` oder `deployments` geht an Ralphs Testadapter. Ohne solche Pflichtziele bleibt die Auslieferung lokal. Bei Pflichtzielen den [privaten Adapter](ralph.md#eigenen-testanbieter-oder-testflight-anbinden) im privaten Projektprofil einrichten, etwa unter `deployment`:
 
 ```json
 {
-  "epicPolicy": {
-    "repo": "example/app",
-    "git": "app",
-    "merge": "owner",
-    "feedback": "required",
-    "builds": ["android"],
-    "releases": ["internal"],
-    "deployments": ["backend"]
-  },
   "deployment": {
     "environment": "test",
     "target": "dev-beta",
@@ -60,92 +143,6 @@ Ausschnitt aus `.local/ralph/example/app/config.json` mit einer freigegebenen in
 }
 ```
 
-Der [private Adapter](ralph.md#eigenen-testanbieter-oder-testflight-anbinden) erhält `lookup` oder `ensure` als Argument und ein JSON-Objekt auf stdin. `target` benennt den gemeinsamen Testweg. `targets` enthält zuerst Builds, dann Releases und dann Deployments. Innerhalb jeder Kategorie sind die Namen nach Zeichencode sortiert. Ein Umordnen der Konfiguration ändert den Auftragsschlüssel nicht. Beispiel für ein Epic:
+Wenn die drei `dev`-Testziele oben aktiv und erforderlich werden, erhält der Adapter `targets: ["builds/android", "releases/internal", "deployments/backend"]`. Bei `lookup` den Stand anhand von Repository, SHA und allen Zielen lesen. Die Setup-Prüfung nutzt nur `lookup` mit `purpose: "setup"`. `ensure` muss bestehende Aufträge anhand des Schlüssels wiederaufnehmen und bei ausstehender manueller Freigabe warten. Auch nach Antwortverlust oder Journalverlust keine erneute Veröffentlichung auf Verdacht.
 
-```json
-{
-  "repo": "example/app",
-  "issue": 42,
-  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "target": "dev-beta",
-  "targets": ["builds/android", "releases/internal", "deployments/backend"],
-  "key": "ralph-v1-061c42a6c59124efa61f927dba45673068cec865f3e04efcde72d94253611a45"
-}
-```
-
-- `checkDev` prüft lokal in einem frischen Checkout und ruft extern ausschließlich `lookup` mit `purpose: "setup"` anstelle von `issue` und eigenem `ralph-setup-…`-Schlüssel auf. Suche den vom Workflow erzeugten Stand anhand von Repo, SHA und Zielen. Nur `available` schließt die Prüfung ab.
-- `deploy` beginnt auch nach einem Abbruch mit `lookup`. Nur bei `missing` oder wiederholbarem `failed` folgt `ensure`. Reserviere den Schlüssel atomar, übernimm passende bestehende Jobs und setze offene Ziele idempotent fort. Verhindere doppelte Uploads auch bei verlorener Antwort. Ein laufender Auftrag liefert `processing` und wird beim nächsten Abruf erneut gelesen.
-- **Journal verloren:** Bei einem aus GitHub wiederhergestellten Epic mit `epicPolicy` bleibt es bei `lookup`. Ordne beim Anbieter frühere Aufträge auch unter älteren Schlüsseln anhand von Repo, Epic, Merge-SHA und allen Zielen eindeutig zu. Prüfe bei fehlender Zuordnung die Vorgeschichte und stelle den vereinbarten Testweg beim Anbieter wieder her. Kein zweiter Upload auf Verdacht.
-- Gib auf stdout genau ein JSON-Objekt mit unverändertem `key`, `sha`, `target`, `targets`, einem `status` und außer bei `missing` einer `receipt` zurück. Bei dauerhaftem `failed` setze `retryable: false` (`RALPH_REPAIR`). Abweichende oder unvollständige Antworten führen zu `RALPH_DELIVERY_INVALID`. Nur für das Journal geeignete Kennungen und Zugänge liefern, keine Tokens, signierten URLs oder vertraulichen Diagnosen.
-- `available` braucht eine Buildkennung, genau einen gemeinsamen Zugang (`testUrl` per HTTPS oder `localTest` mit höchstens 1200 Zeichen) und genau einen verfügbaren Beleg je gewähltem Ziel mit derselben SHA. Die Testseite oder Anleitung muss alle Zugänge abdecken. Beispielantwort:
-
-```json
-{
-  "key": "ralph-v1-061c42a6c59124efa61f927dba45673068cec865f3e04efcde72d94253611a45",
-  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "target": "dev-beta",
-  "targets": ["builds/android", "releases/internal", "deployments/backend"],
-  "status": "available",
-  "receipt": "run-853",
-  "build": "beta-853",
-  "testUrl": "https://test.example.org/beta/853",
-  "evidence": [
-    {
-      "target": "builds/android",
-      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "status": "available",
-      "receipt": "apk-853"
-    },
-    {
-      "target": "releases/internal",
-      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "status": "available",
-      "receipt": "internal-853"
-    },
-    {
-      "target": "deployments/backend",
-      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "status": "available",
-      "receipt": "backend-853"
-    }
-  ]
-}
-```
-
-## Projekt und Branches
-
-- Monorepo und modularer Monolith sind der Ausgangspunkt für mehrere Module und eigene Serverlogik. Eine Web-App kann einen eigenen Web-Build oder ein Compose-Deployment erhalten. Mobile Builds laufen auf einem für die Plattform geeigneten Host. Ein Backend bekommt bei Bedarf einen eigenen Weg.
-- Starte mit `dev` und dem gewählten Testweg für die Feedback-Runde. `staging` (Release-Kandidaten), `main` (Release) und Store-Testkanäle können später eingerichtet werden; `dev` darf davor der Standardbranch sein. Neue Feature-Branches zweigen von `dev` ab. Promotion per geprüftem PR `dev → staging → main`. Für `staging → main` vor dem Merge den projektspezifischen Testbericht zur genauen Revision prüfen. Der Standard-Workflow fördert keinen Commit, mergt keinen PR und publiziert nichts nach `main`.
-- Bestehende Branches und Workflows zuerst abgleichen. Fehlende Branches nur nach Wahl des Ausgangscommits und Freigabe des Inhabers erstellen. Keine vorhandenen Branches umbenennen oder zurücksetzen. Automatische Jobs erst einschalten, wenn die gewählten Branches geschützt, Runner und Checkout bereit und die Projektbefehle geprüft sind.
-- Die Dateien in [tools/setup/templates](../../tools/setup/templates) sind **inaktiv**. Nur die ausgewählten und überprüften Vorlagen nach `.github/workflows/` übernehmen. Keine Schlüssel, Store-IDs, Hostpfade oder Ports aus Fitemup kopieren.
-
-## Compose auf einem privaten Testserver, nur wenn ausgewählt
-
-1. Pro Projekt und ausgewählter Umgebung einen separaten dauerhaften Checkout des richtigen Branches einrichten, z. B. `/srv/apps/example/dev` und `/srv/apps/example/staging`. Beide haben unterschiedliche Compose-Projektnamen, Ports und eigene Konfiguration/Secrets sowie persistente Volumes. Besonders Staging-Daten und Backup-/Migrationsregeln nicht durch einen Testlauf überschreiben. Ein reines Frontend kann ebenfalls ein eigener Compose-Stack sein.
-2. Unter der Identität des Runner-Dienstes die direkte HTTPS-Adresse `https://github.com/OWNER/REPO.git` für `origin` einrichten. Keine anderen Anmeldungen, URL-Umschreibungen oder gespeicherten Zugangsdaten verwenden. Die Vorlage übergibt den [kurzlebigen Actions-Zugang](https://docs.github.com/en/actions/concepts/security/github_token) mit `contents: read` ausschließlich an den Abruf. Bei bestehenden Runnern eine Umstellung vorab separat abstimmen.
-3. Pro Projekt und Umgebung einen passenden Linux-Runner samt eindeutigem Projekt-/Umgebungslabel bereitstellen. Bei gemeinsamem Docker-Host mindestens getrennte Benutzer, Checkouts, Compose-Namen und Ports einplanen. Der Zugriff auf die Docker-Gruppe gibt umfassenden Zugriff auf den Docker-Daemon einschließlich der Container und Volumes anderer Benutzer. Wo echte Isolation nötig ist, getrennte VMs bzw. Docker-Daemons verwenden. Die Vorlage ist für private, vertrauenswürdige Projekte; [unvertrauenswürdiger Workflow-Code darf keinen Zugriff auf diese Runner haben](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners). Repository-Labels sind keine Sicherheitsgrenze. Wenn Rechte/Runner-Zuordnung die nötige Trennung nicht hergeben, Setup als offen in `.local/tools/setup/TODO.md` lassen.
-4. [GitHub Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) `dev` bzw. `staging` vorab erstellen, nur den passenden Branch als Deployment-Branch einlassen. Variablen je Environment, keine Secrets:
-
-   | Variable              | Beispiel                            |
-   | --------------------- | ----------------------------------- |
-   | `DEPLOY_CHECKOUT`     | `/srv/apps/example/dev`             |
-   | `DEPLOY_PROJECT`      | `example-dev`                       |
-   | `DEPLOY_COMPOSE_FILE` | `compose.yaml` relativ zum Checkout |
-   | `DEPLOY_SSH_HOST`     | `github-example`                    |
-
-   Repository-Variablen: `DEPLOY_REPOSITORY=OWNER/REPO` in GitHub-Schreibweise. Pro ausgewähltem Branch `DEPLOY_DEV_RUNNER_LABEL` bzw. `DEPLOY_STAGING_RUNNER_LABEL` mit dem passenden Label. Den jeweiligen Schalter `DEPLOY_DEV_ENABLED` bzw. `DEPLOY_STAGING_ENABLED` erst nach der Freigabe auf exakt `true` setzen.
-
-5. [compose-deploy.yml](../../tools/setup/templates/compose-deploy.yml) ins Workflow-Verzeichnis übernehmen. Der Job bricht bei falschem Branch/Origin oder lokal veränderten Dateien ab. Er holt den Branch, überspringt einen durch neueren Push ersetzten Lauf und integriert nur per Fast-Forward, dann nutzt er `docker compose config --quiet` und `docker compose up -d --build --wait`. Passende Projekt-Healthchecks in Compose hinterlegen. Anwendungen mit persistenten Daten brauchen zusätzlich ihren geprüften Start- und Migrationsablauf (Fitemup prüft z. B. vor dem Update auf das vorhandene MySQL-Volume). Diese Regeln nicht durch den allgemeinen Standardablauf überschreiben. Keine Volumes löschen, keine Passwörter regenerieren oder fehlende Daten stillschweigend neu anlegen.
-
-## Mobile Build auf dem Mac mini, nur wenn ausgewählt
-
-1. Plattform, Testart und geprüften SDK-/Toolchain-Stand ins Projekt-Wiki aufnehmen. Der dedizierte macOS-Runner benötigt ein eindeutiges Label für dieses Repo. Getrennte Runner-Benutzer und lokale Pfade schützen Projektkonfiguration und Zugangsdaten vor versehentlicher Vermischung. Den Mac nicht für Workflows mit unüberprüftem Code öffnen.
-2. [mobile-build.yml](../../tools/setup/templates/mobile-build.yml) als `.github/workflows/mobile-build.yml` und einen projektspezifischen `tools/release/build-mobile.sh` für den konkreten Stack vorbereiten. Er erhält ein leeres Zielverzeichnis als Argument, prüft/kompiliert den exakten ausgecheckten Kandidaten, schreibt testbare Ausgaben und scheitert mit Exitcode ungleich null, wenn die erwartete Ausgabe fehlt. Keine Store-Zugänge im lokalen Build verwenden. Android-Emulator/Telefon und iOS-Simulator sind verschiedene Testziele; ein Simulator-Build ist keine TestFlight-IPA.
-3. Repository-Variablen `MOBILE_REPOSITORY=OWNER/REPO`, `MOBILE_RUNNER_LABEL` (eindeutig für den Projekt-Mac), danach `MOBILE_DEV_ENABLED` und/oder `MOBILE_STAGING_ENABLED` einschalten. Lokale Kandidaten werden pro Repository-ID, Branch, SHA, Lauf-ID und Versuch abgelegt, ohne GitHub-Artefakt- oder Store-Upload. Ein Wiederholungslauf ersetzt nicht den vorigen Kandidaten. Beim Aufräumen keine Kandidaten entfernen, die noch auf Feedback warten.
-4. Ralphs Projektadapter muss den abgeschlossenen, genauen Build und den Testzugang belegen; einen laufenden Job oder ein Verzeichnis einer anderen Revision nicht melden. Bei Fitemup erst beide Plattformen desselben Merges melden, dann Feedback für den gemeldeten Build abwarten. Bei anderen Projekten kann der Testnachweis etwa eine konkrete Web-Testumgebung oder ein einzelner Plattformbuild sein. Die Beispiel-Workflows starten keinen Ralph-Prozess.
-
-## Beta-Veröffentlichung im Setup oder später
-
-- Bereits im Setup kann der Inhaber die Veröffentlichung für einen konkreten Testtrack und eine Testgruppe ausdrücklich freigeben. Entwicklerkonto, App-ID, Signierung und Zugänge prüfen, dann den **separaten** signierten Build- und Beta-Veröffentlichungsablauf einrichten und mit der Testgruppe erproben. Ohne Freigabe bleibt der Upload aus. Ein öffentlicher Store-Release ist ausgeschlossen.
-- [store-distribute.yml](../../tools/setup/templates/store-distribute.yml) als `.github/workflows/store-distribute.yml` ist nur eine Aufrufvorlage. Erst wenn das Projekt den signierten Kandidaten und den genauen Test-Track prüfen kann, `tools/release/publish-beta.sh` und den optionalen Aufruf hinter `needs: build` umsetzen. Script nimmt den **unveränderten** Kandidatenpfad, prüft die signierten Artefakte und Ziel-ID, lädt ausschließlich zum vorgesehenen Test-Track hoch und meldet das Ergebnis. Der gehandhabte Wiederholungslauf behält die Kandidatenidentität; ein Upload darf nicht als Testerzugang ausgegeben werden.
-- Store-Zugriff über ein eigenes GitHub Environment je aktivem Branch (z. B. `store-dev` nur von `dev`), mit spezifischen Test-Track-Berechtigungen, kurzlebiger Authentisierung, wo möglich, und niemals `secrets: inherit`. Projektspezifische Freigabe, Schutzregeln und Zugangsdaten prüfen. `STORE_BETA_ENABLED=true` erst bewusst nach vollständiger Einrichtung setzen. Die Vorlage startet **keinen öffentlichen Release**.
+Bei `available` den Auftragsschlüssel, SHA, Ziel, Zielmenge, Beleg, Buildkennung und gemeinsamen Testzugang sowie für jedes Ziel einen eigenen `evidence`-Eintrag derselben SHA liefern. Keine Tokens oder signierten URLs im Journal. Erst nach der [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) startet der Nutzer Ralph selbst.

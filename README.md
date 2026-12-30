@@ -1,13 +1,15 @@
 # VoiceOver for World of Warcraft
 
 ## v2: https://allvoice.ai
-Contribute voices on [allvoice.ai](https://allvoice.ai) so I can give each NPC a unique AI voicemodel to power their dialog. The top rated voice for each NPC will be used. 
 
+Contribute voices on [allvoice.ai](https://allvoice.ai) so I can give each NPC a unique AI voicemodel to power their dialog. The top rated voice for each NPC will be used.
 
 ### [voiceover discord](https://discord.gg/VdhUmA8ZCt)
+
 ### [allvoice code](https://github.com/allvoice/allvoice-website)
 
 ## Overview
+
 - TTS CLI tool to create audio files for quests and gossip text
 - In-game addon for playing generated voiceovers
 - CLI uses data fetched from a local MySQL database
@@ -28,6 +30,7 @@ The wiki records corrections to the older setup guide below: MySQL settings in
 and `gen_lookup_tables` creates lookup tables rather than synthesizing audio.
 
 ## Below is for developers only
+
 Go to [releases](https://github.com/mrthinger/wow-voiceover/releases) if you're looking to install the addon.
 
 ---
@@ -55,12 +58,14 @@ This guide will walk you through setting up the complete development environment
 ### Step 1: Install System Dependencies
 
 #### Ubuntu/Debian
+
 ```bash
 sudo apt update
 sudo apt install -y build-essential ffmpeg git curl docker.io docker-compose
 ```
 
 #### Fedora/RHEL
+
 ```bash
 sudo dnf install -y @development-tools ffmpeg git curl docker docker-compose
 ```
@@ -181,6 +186,7 @@ python cli-main.py --lang deDE gen_lookup_tables
 ```
 
 The generated audio files will be saved in:
+
 - `AI_VoiceOverData_Vanilla/generated/sounds/quests/`
 - `AI_VoiceOverData_Vanilla/generated/sounds/gossip/`
 
@@ -212,6 +218,7 @@ source .venv/bin/activate
 ```
 
 Make sure the TTS webservice is running:
+
 ```bash
 # In a separate terminal
 cd ~/lib-tts
@@ -254,18 +261,18 @@ python cli-main.py extract_model_data
 
 ## Supported Languages
 
-| Language Code | Language |
-| ------------- | ------- |
-| enUS          | English (US) |
-| enGB          | English (GB) |
-| koKR          | Korean |
-| frFR          | French |
-| deDE          | German |
-| zhCN          | Simplified Chinese |
+| Language Code | Language            |
+| ------------- | ------------------- |
+| enUS          | English (US)        |
+| enGB          | English (GB)        |
+| koKR          | Korean              |
+| frFR          | French              |
+| deDE          | German              |
+| zhCN          | Simplified Chinese  |
 | zhTW          | Traditional Chinese |
-| esES          | European Spanish |
-| esMX          | Mexican Spanish |
-| ruRU          | Russian |
+| esES          | European Spanish    |
+| esMX          | Mexican Spanish     |
+| ruRU          | Russian             |
 
 ---
 
@@ -297,6 +304,7 @@ reference transcript; depending on the server adapter, this may trigger transcri
 ### API Endpoints Used
 
 **POST** `/api/v1/synthesize`
+
 - Generates audio from text
 - Multipart body: text field `request` contains the JSON below, and file field
   `file` contains the local WAV (`audio/wav`). Do not include `voice_id`.
@@ -332,6 +340,7 @@ reference transcript; depending on the server adapter, this may trigger transcri
   ```
 
 **GET** `/api/v1/sounds/{file_id}`
+
 - Downloads the generated audio file using the response `file_id`, as required
   by the current service manual; do not use its `file_path` value.
 
@@ -361,6 +370,7 @@ wow-voiceover/
 ### TTS Webservice Connection Error
 
 If you see errors like `Connection refused` or `unable to generate audio via webservice`:
+
 1. Ensure lib-tts is reachable at the address configured in `.env` (default: `http://localhost:8000`)
 2. Test the configured address, e.g. `curl http://localhost:8000/health` with the defaults (if available)
 3. Check lib-tts logs for errors
@@ -409,46 +419,44 @@ If you want to contribute to this project, please feel free to open an issue or 
 
 The dataframe schema before calling `preprocess_dataframe` consists of:
 
-| Column        | Description                                                  |
-|---------------|--------------------------------------------------------------|
-| `source`      | Interaction type: 'accept', 'progress', 'complete', 'gossip' |
-| `quest`       | Quest ID or empty string if gossip interaction    |
-| `text`        | Text template content of the interaction                           |
-| `DisplayRaceID` | Race ID of the NPC          |
-| `DisplaySexID`  | Gender ID of the NPC        |
-| `name`        | NPC name               |
-| `type`        | NPC type: 'creature', 'gameobject', or 'item' |
-| `id`          | Creature/gameobject/item ID |
+| Column          | Description                                                  |
+| --------------- | ------------------------------------------------------------ |
+| `source`        | Interaction type: 'accept', 'progress', 'complete', 'gossip' |
+| `quest`         | Quest ID or empty string if gossip interaction               |
+| `text`          | Text template content of the interaction                     |
+| `DisplayRaceID` | Race ID of the NPC                                           |
+| `DisplaySexID`  | Gender ID of the NPC                                         |
+| `name`          | NPC name                                                     |
+| `type`          | NPC type: 'creature', 'gameobject', or 'item'                |
+| `id`            | Creature/gameobject/item ID                                  |
 
 `DisplayRaceID = -1` is used for inanimate NPCs (gameobjects, items). It's mapped to "narrator" voice.
 
 ### Fields Added by `preprocess_dataframe`
 
-| Column                   | Description                                                  |
-|--------------------------|--------------------------------------------------------------|
-| `race`                   | NPC race, mapped from `DisplayRaceID` via `RACE_DICT` |
-| `gender`                 | NPC gender, mapped from `DisplaySexID` via `GENDER_DICT` |
-| `voice_name`             | Voice name: combination of race + gender |
-| `templateText_race_gender` | Combination of text, race, and gender          |
-| `templateText_race_gender_hash` | Hash of templateText_race_gender          |
-| `cleanedText` | Rendered template text |
-| `player_gender` | Player character gender (if applicable) |
-| esES          | European Spanish |
-| esMX          | Mexican Spanish |
-| ruRU          | Russian |
+| Column                          | Description                                              |
+| ------------------------------- | -------------------------------------------------------- |
+| `race`                          | NPC race, mapped from `DisplayRaceID` via `RACE_DICT`    |
+| `gender`                        | NPC gender, mapped from `DisplaySexID` via `GENDER_DICT` |
+| `voice_name`                    | Voice name: combination of race + gender                 |
+| `templateText_race_gender`      | Combination of text, race, and gender                    |
+| `templateText_race_gender_hash` | Hash of templateText_race_gender                         |
+| `cleanedText`                   | Rendered template text                                   |
+| `player_gender`                 | Player character gender (if applicable)                  |
+| esES                            | European Spanish                                         |
+| esMX                            | Mexican Spanish                                          |
+| ruRU                            | Russian                                                  |
 
 ## Output
-The generated TTS audio files will be saved in the sounds folder, with separate subfolders for quests and gossip. Lookup tables and sound length tables will also be generated for use in the addon. 
+
+The generated TTS audio files will be saved in the sounds folder, with separate subfolders for quests and gossip. Lookup tables and sound length tables will also be generated for use in the addon.
 
 ## Addon Install
-Copy over the `generated` folder to the VoiceOverData_Vanilla folder, then the VoiceOver and VoiceOverData_Vanilla folder to `World of Warcraft/_classic_era_/Interface/AddOns`. Alternatively, you can syslink instead of copying for faster development.
-Example syslink:
-```bash
-export WOW_DIR=PATH_OF_YOUR_WOW_DIR
-ln -s ./VoiceOver "$WOW_DIR/_classic_era_/Interface/AddOns"
-ln -s ./VoiceOver_Vanilla "$WOW_DIR/_classic_era_/Interface/AddOns"
-```
+
+Keep `generated/` inside `AI_VoiceOverData_Vanilla/`. Copy or symlink both `AI_VoiceOver` and `AI_VoiceOverData_Vanilla` into `World of Warcraft/_classic_era_/Interface/AddOns/`. See [Step 9](#step-9-install-addon-to-wow) for both commands.
+
 ## Contributing
+
 If you want to contribute to this project, please feel free to open an issue or submit a pull request.
 
 # CLI Docs
@@ -457,16 +465,16 @@ If you want to contribute to this project, please feel free to open an issue or 
 
 The dataframe schema before calling the `preprocess_dataframe` function consists of the following columns:
 
-| Column        | Description                                                  |
-|---------------|--------------------------------------------------------------|
-| `source`      | Indicates the type of interaction, can be 'accept', 'progress', 'complete', or 'gossip' |
-| `quest`       | The quest ID or empty string if it's a gossip interaction    |
-| `text`        | The text template content of the interaction                           |
-| `DisplayRaceID` | The race ID of the NPC involved in the interaction          |
-| `DisplaySexID`  | The gender ID of the NPC involved in the interaction        |
-| `name`        | The name of the NPC involved in the interaction               |
-| `type`        | The type of the NPC involved in the interaction ('creature', 'gameobject', or 'item') |
-| `id`          | The creature/gameobject/item ID of the NPC involved in the interaction |
+| Column          | Description                                                                             |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `source`        | Indicates the type of interaction, can be 'accept', 'progress', 'complete', or 'gossip' |
+| `quest`         | The quest ID or empty string if it's a gossip interaction                               |
+| `text`          | The text template content of the interaction                                            |
+| `DisplayRaceID` | The race ID of the NPC involved in the interaction                                      |
+| `DisplaySexID`  | The gender ID of the NPC involved in the interaction                                    |
+| `name`          | The name of the NPC involved in the interaction                                         |
+| `type`          | The type of the NPC involved in the interaction ('creature', 'gameobject', or 'item')   |
+| `id`            | The creature/gameobject/item ID of the NPC involved in the interaction                  |
 
 `DisplayRaceID = -1` is used for interactions with inanimate NPCs: gameobjects, items etc. It's mapped to a voice called "narrator" in `RACE_DICT`.
 
@@ -474,14 +482,14 @@ The dataframe schema before calling the `preprocess_dataframe` function consists
 
 The `preprocess_dataframe` function adds the following new fields to the dataframe:
 
-| Column                   | Description                                                  |
-|--------------------------|--------------------------------------------------------------|
-| `race`                   | The race of the NPC, mapped from `DisplayRaceID` using `RACE_DICT` |
-| `gender`                 | The gender of the NPC, mapped from `DisplaySexID` using `GENDER_DICT` |
-| `voice_name`             | The voice name, which is a combination of the race and gender fields |
-| `templateText_race_gender` | A combination of the text, race, and gender fields          |
-| `templateText_race_gender_hash` | A hash of the `templateText_race_gender` field          |
-| `cleanedText` | `text` after rendering template |
+| Column                          | Description                                                           |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `race`                          | The race of the NPC, mapped from `DisplayRaceID` using `RACE_DICT`    |
+| `gender`                        | The gender of the NPC, mapped from `DisplaySexID` using `GENDER_DICT` |
+| `voice_name`                    | The voice name, which is a combination of the race and gender fields  |
+| `templateText_race_gender`      | A combination of the text, race, and gender fields                    |
+| `templateText_race_gender_hash` | A hash of the `templateText_race_gender` field                        |
+| `cleanedText`                   | `text` after rendering template                                       |
 
 ## Development agents
 
@@ -493,6 +501,37 @@ The OpenCode UI Designer uses [self-hosted Penpot](wiki/standards/penpot.md) in 
 
 ## Projekteinrichtung in OpenCode
 
-`npm run setup` öffnet im Dev Container die [Projekteinrichtung](wiki/project/project-initialization.md). Nach einem Update den Container mit erhaltenem Home-Volume neu bauen. Git und `gh` verwenden im Dev Container ausschließlich die [GitHub-App des Projekts](wiki/project/erste-einrichtung.md) über HTTPS. Der Chat gleicht bei jedem Start frühere Entscheidungen, lokale Änderungen, Branches, PRs und Epics ab. Vor Änderungen fragt er nach offenen Einrichtungstickets und deinen Korrekturen. Für jeden offenen Schritt bleibt eine lokale Zusammenfassung erhalten. Für neue Oberflächen wählst du das [Grunddesign](wiki/standards/grunddesign.md) anhand von Bildern über Signal. Nach deiner Wahl entstehen die editierbaren Penpot-Mockups. Builds, Beta-Releases und Deployments vereinbarst du einzeln. Ralph bleibt während des Setups aus.
+`npm run setup -- --status` zeigt den lokalen Bestand. `npm run setup` öffnet die [Projekteinrichtung](wiki/project/project-initialization.md) für Erstprüfung und spätere Änderungen. Gleiche frühere Entscheidungen, lokale Arbeit, Branches, PRs und Tickets zuerst lesend ab. Kläre offene Punkte, führe beauftragte Änderungen im selben Dialog durch und aktualisiere [Projektentscheidungen](project.config.json), Wiki und betroffene Nachweise gemeinsam. Sichere offene Schritte privat in `.local/tools/setup/TODO.md`. Für [Grunddesign](wiki/standards/grunddesign.md) geeigneten Bestand übernehmen und nur vereinbarte Wege ausarbeiten. CI, Builds, Beta und Deployment bleiben getrennte Entscheidungen.
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
+
+Nach Prüfung der [bisherigen Kopplungen](wiki/standards/signal-integration.md) den Dev Container mit erhaltenem Home-Volume neu bauen. Fragen, Bildwahl und Rückmeldungen gehören in den ursprünglichen OpenCode-Hauptchat. Fachrollen melden intern zurück. Erhalte bestehende Remote-Zugänge und private Kopplungen. In Codex bleibt der eigene Chat maßgeblich.
+
+Python 3.10, das Lua-Addon, Host-Compose und der separate Codex-Ablauf bleiben erhalten. Für Storys gilt der [GitHub-Workflow](wiki/project/github-workflow.md) mit `WOWVO`. Nur in einem separat freigegebenen privaten Ziel prüft im [Epic-Modus](wiki/project/epic-loop.md#steuerung-und-freigaben) ein unbeteiligter Agent den aktuellen PR-Head. Je nach Profil mergst du oder Ralph diesen Stand nach `dev`, sobald GitHub es erlaubt.
+
+## Windows und Handy verbinden
+
+Prüfe zuerst mit `opencode service status` den gemeinsamen Dienst im Projektcontainer und öffne eine bestehende Kopplung. Nur für ein neues Gerät oder einen fehlenden Zugang erstellst du im zugehörigen Container einen Kopplungslink:
+
+```bash
+opencode pair --remote
+```
+
+1. Installiere [OpenCode Desktop](https://opencode.ai/desktop) unter Windows und füge in der Serverauswahl den Kopplungslink als Serveradresse hinzu. Wiederhole den Vorgang aus den anderen Projektcontainern. Wähle für einen neuen Chat den zugehörigen Projektserver und öffne dort den Ordner `/workspaces/wow-voiceover`. Dort lädt OpenCode die Rollen, Skills und Projektregeln. Du kannst Sitzungen verschiedener Server in derselben Anwendung öffnen.
+2. Installiere [OpenCode Mobile für iPhone oder Android](https://opencode.ai/mobile). Nutze den bereits gekoppelten Projektserver. Für einen neuen Zugang scanne den QR-Code aus dem jeweiligen Container oder füge den Link in der App ein. Öffne dieselbe Sitzung wie unter Windows, um sie weiterzuführen.
+
+Du, OpenCode und Ralph verwenden im Dev Container dieselbe [GitHub-App des Zielrepos](wiki/project/erste-einrichtung.md) für Git und `gh` über HTTPS. Mit **Workflows: Read and write** kann Ralph auch Workflows pflegen. GitHub regelt den Merge über den Branchschutz.
+
+Ein Kopplungslink gilt fünf Minuten und ist einmal verwendbar. `--remote` macht den Server nach deiner Freigabe über einen passwortgeschützten OpenTunnel erreichbar. Behandle Kopplungslinks und QR-Codes wie Zugangsdaten. Mit `opencode service set remote false` schaltest du den Remotezugriff aus. Der Dienst startet mit `opencode service start` wieder mit der geänderten Einstellung. [OpenCode Web und Kopplung](https://opencode.ai/docs/cli/web/)
+
+**Mitteilungen auf dem iPhone:** Sag im Setup „Richte die iPhone-Mitteilungen ein“. Der Chat prüft den Server und bereitet einen eigenen Mobiltest vor. Erlaube in der App unter **Settings → Notifications** die Mitteilungen. Tippe im gewünschten Chat oben auf den Titel und aktiviere **Always Notify**. Das gilt pro Chat. Prüfe [Push, Frage und Bildprobe](wiki/project/opencode-mobile.md) am gesperrten Gerät. Ralph bleibt im öffentlichen Fork deaktiviert.
+
+Für den Zugriff müssen Rechner, Docker, Projektcontainer und OpenCode-Dienst laufen. Anwendung und Compose-Dienste startest du gesondert. [Lokale Entwicklung](wiki/standards/local-development.md)
+
+## Die Vorlage in einem bestehenden Projekt aktualisieren
+
+Verwende die gemergte Revision von `Ringert/Codex-Projektvorlage` auf `main`. Vergleiche sie mit dem zuletzt übernommenen Vorlagencommit und den eigenen Änderungen im Zielprojekt. Halte die Revision im Übernahme-PR fest. Prüfe bei fehlender Basis zuerst den Projektverlauf.
+
+Gleiche im Zielprojekt Aufrufe, Konfiguration, Daten und Anleitungen mit der neuen Fassung ab. Löse inkompatible Änderungen dort und entferne überholte Einstiege. Erhalte eigene Arbeit, Produktkonfiguration, private Einstellungen, Journal und Home-Volume. Ändere keinen laufenden Auftrag. Prüfe den Projektstart und den betroffenen Nutzerweg in einem eigenen Checkout und lass das Ergebnis vor der Übernahme unabhängig prüfen.
+
+Bewahre bestehende Kopplungen und eine private Signal-Bridge bis zur geprüften Umstellung. [Hinweise für Altprojekte](wiki/standards/signal-integration.md)

@@ -1,3 +1,4 @@
+import { isOid } from "../story-link/contracts.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 
 const positive = (number) => Number.isSafeInteger(number) && number > 0;
@@ -61,13 +62,12 @@ export function correctionSource(ticket) {
   if (!markers.length) {
     return null;
   }
-  const source = /^<!-- ralph-fix:([1-9]\d*):([a-f0-9]{40}) -->$/.exec(
-    markers[0],
-  );
+  const source = /^<!-- ralph-fix:([1-9]\d*):([a-f0-9]+) -->$/.exec(markers[0]);
 
   requireTicket(
     markers.length === 1 &&
       source &&
+      isOid(source[2]) &&
       positive(Number(source[1])) &&
       Number(source[1]) !== ticket.number,
     "Bezug des Fix-Epics zur ursprünglichen Revision prüfen.",
@@ -120,13 +120,18 @@ export function checkEpicForClosure(item, issue) {
       issue.node_id === item.id &&
       issue.number === item.number &&
       !issue.pull_request &&
-      type(issue, "epic") &&
+      type(issue, item.kind === "bug" ? "bug" : "epic") &&
+      (item.kind !== "bug" ||
+        (issue.sub_issues_summary?.total === 0 &&
+          !issue.parent_issue_url &&
+          issue.issue_dependencies_summary?.blocked_by === 0 &&
+          !issue.locked)) &&
       !excludedFromEpicQueue(issue) &&
       (completed(issue) ||
         (issue.state === "open" &&
           !issue.locked &&
           issue.issue_dependencies_summary?.blocked_by === 0)),
-    `Identität, Zustand und offene Abhängigkeiten von Epic #${item.number} vor dem Abschluss prüfen.`,
+    `Identität, Zustand und offene Abhängigkeiten von #${item.number} vor dem Abschluss prüfen.`,
   );
 }
 

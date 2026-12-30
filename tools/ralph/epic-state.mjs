@@ -1,6 +1,7 @@
+import { isOid } from "../story-link/contracts.mjs";
+
 export function excludedFromEpicQueue(issue) {
   const labels = issue.labels?.nodes ?? issue.labels;
-
   return (
     (Array.isArray(labels) &&
       labels.some((label) =>
@@ -23,9 +24,7 @@ export function recordEpicDispatch(run, now) {
     delete epicLifecycle.setupReady;
   }
   active.phase = "working";
-  if (active.reviewTask) {
-    active.reviewTask.dispatched = true;
-  }
+  if (active.reviewTask) active.reviewTask.dispatched = true;
   active.continuations = active.dispatch.original
     ? (active.continuations ?? 0) + 1
     : 0;
@@ -33,9 +32,7 @@ export function recordEpicDispatch(run, now) {
 }
 
 export function epicProfile(value) {
-  if (value == null) {
-    return null;
-  }
+  if (value == null) return null;
   if (
     value.branch !== "dev" ||
     !Number.isSafeInteger(value.appId) ||
@@ -43,83 +40,43 @@ export function epicProfile(value) {
     !Number.isSafeInteger(value.ownerId) ||
     value.ownerId < 1 ||
     !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$/.test(value.owner ?? "") ||
-    (value.isolated === true
-      ? value.appTokenCommand != null ||
-        !Number.isSafeInteger(value.reviewer?.id) ||
-        value.reviewer.id <= 0 ||
-        !/^[a-z0-9][a-z0-9-]{0,90}\[bot\]$/.test(value.reviewer.login) ||
-        value.reviewer.login === "github-actions[bot]" ||
-        value.reviewer.login === value.appLogin?.toLowerCase()
-      : typeof value.appTokenCommand !== "string" ||
-        !value.appTokenCommand.startsWith("/")) ||
     !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,90}\[bot\]$/.test(value.appLogin ?? "")
   ) {
     throw new Error(
-      "Epic-Modus: dev, Review-Modus, GitHub-Inhaber und App-Zugang konfigurieren.",
+      "Epic-Modus: Projekt-App im Dev Container mit npm run setup einrichten.",
     );
   }
-
   return {
     branch: value.branch,
     appId: value.appId,
     ownerId: value.ownerId,
     owner: value.owner.toLowerCase(),
     appLogin: value.appLogin.toLowerCase(),
-    ...(value.isolated === true
-      ? {
-          isolated: true,
-          reviewer: { id: value.reviewer.id, login: value.reviewer.login },
-        }
-      : { appTokenCommand: value.appTokenCommand }),
-    ...(value.contents ? { contents: value.contents } : {}),
-    ...(value.actions ? { actions: value.actions } : {}),
-    ...(value.checks ? { checks: value.checks } : {}),
-    ...(value.restricted === true ? { restricted: true } : {}),
   };
 }
 
 function errorNotice(error) {
-  if (!error) {
-    return "";
-  }
+  if (!error) return "";
   const status = /\bHTTP [45]\d\d\b/.exec(error)?.[0];
-  if (/github/i.test(error)) {
+  if (/github/i.test(error))
     return " · GitHub" + (status ? " " + status : " nicht erreichbar");
-  }
-  if (/opencode|session/i.test(error)) {
-    return " · OpenCode nicht bereit";
-  }
-  if (/signal/i.test(error)) {
-    return " · Signal nicht bereit";
-  }
-
+  if (/opencode|session/i.test(error)) return " · OpenCode nicht bereit";
   return " · Prüfschritt fehlgeschlagen, erneuter Versuch folgt";
 }
 
 export function epicStatus(run) {
   const flow = run.epicLifecycle;
-  if (!flow) {
-    return "Epic-Modus ist nicht eingerichtet.";
-  }
-  if (run.mode !== "running") {
-    return "Ralph ist " + run.mode + ".";
-  }
+  if (!flow) return "Epic-Modus ist nicht eingerichtet.";
+  if (run.mode !== "running") return "Ralph ist " + run.mode + ".";
   if (flow.beta && !run.active) {
     const beta = flow.beta;
     const prefix = "#" + beta.issue + " · Build " + beta.build + ": ";
-    if (beta.phase === "triage") {
-      return prefix + "Ich ordne dein Feedback zu.";
-    }
-    if (beta.clarification) {
-      return prefix + beta.clarification;
-    }
-    if (beta.approvalId) {
-      return prefix + "Deine Freigabe liegt vor.";
-    }
+    if (beta.phase === "triage") return prefix + "Ich ordne dein Feedback zu.";
+    if (beta.clarification) return prefix + beta.clarification;
+    if (beta.approvalId) return prefix + "Deine Freigabe liegt vor.";
     const n = beta.pendingFollowup
       ? " · Folgeepic #" + beta.pendingFollowup
       : "";
-
     return (
       prefix +
       "wartet auf deine Testfreigabe. " +
@@ -137,19 +94,19 @@ export function epicStatus(run) {
       " · " +
       ({
         waiting: run.active.question?.requestId
-          ? "wartet auf die Antwort zur Signal-Frage"
+          ? "wartet auf deine Antwort im Hauptchat"
           : "wartet auf Rückmeldung" +
             (run.active.pr ? " und prüft GitHub" : ""),
         dispatch: "übergibt den nächsten Schritt an OpenCode",
-        "independent-review": "wartet auf das unabhängige GitHub-Review",
-        "owner-review": "wartet auf dein GitHub-Review",
         deploy: run.active.testResponse?.approvalId
           ? "Freigabe liegt vor, der Teststand wird noch geprüft"
           : "wartet auf die verfügbare Beta",
         diagnosis: run.active.diagnosis?.blocked
           ? "Abnahme pausiert. Bitte den gemeldeten Schritt im Projektchat klären"
           : "prüft die Ursache der fehlenden Abnahme",
-        merge: "prüft den PR und die Pflichtchecks für den Merge nach dev",
+        merge: "wartet auf den Merge nach dev durch GitHub",
+        "closed-pr":
+          "PR ohne Merge geschlossen; wartet auf Wiederöffnung oder Integration",
         "owner-merge": run.error
           ? "Merge-Status offen; Ralph prüft erneut"
           : "wartet auf deinen Merge in GitHub",
@@ -159,32 +116,25 @@ export function epicStatus(run) {
       errorNotice(run.error)
     );
   }
-
   return (
-    "Wartet auf ein geeignetes Epic ohne offene Abhängigkeiten." +
+    "Wartet auf ein ausführbares Epic oder einen eigenständigen Bug." +
     errorNotice(run.error)
   );
 }
 
-export function applyEpicSignal(run, command) {
+export function applyFeedback(run, command) {
   const flow = run.epicLifecycle;
   const { action, build, text, id } = command;
-  if (!flow || typeof id !== "string" || !id || id.length > 240) {
-    return null;
-  }
-  if (action === "status") {
-    return epicStatus(run);
-  }
-  if (run.mode !== "running") {
+  if (!flow || typeof id !== "string" || !id || id.length > 240) return null;
+  if (action === "status") return epicStatus(run);
+  const hold = action === "hold" || action === "feedback-hold";
+  if (run.mode !== "running" && !hold)
     return "Ralph ist gestoppt oder pausiert. Das löst keine Entwicklung aus.";
-  }
 
   let beta = flow.beta;
   if (command.pendingSha) {
     const active = run.active;
-    if (!active || active.operation !== command.target?.operation) {
-      return null;
-    }
+    if (!active || active.operation !== command.target?.operation) return null;
     if (active.testResponse?.sha !== command.pendingSha) {
       active.testResponse = { ...feedbackRound(), sha: command.pendingSha };
     }
@@ -194,21 +144,15 @@ export function applyEpicSignal(run, command) {
   }
 
   const approval = action === "approve" || action === "feedback-approve";
-  const hold = action === "hold" || action === "feedback-hold";
-  if (hold || action === "fix") {
-    delete beta.approvalId;
-  }
+  if (hold || action === "fix") delete beta.approvalId;
   if (hold) {
     beta.hold = true;
     beta.phase = "waiting";
     delete beta.triage;
   }
-  if (approval || action === "fix") {
-    delete beta.hold;
-  }
-  if (action === "hold") {
+  if (approval || action === "fix") delete beta.hold;
+  if (action === "hold")
     return "Ich warte. Deine bisherigen Punkte bleiben gespeichert.";
-  }
 
   if (
     ["feedback", "feedback-approve", "feedback-hold", "fix"].includes(action)
@@ -222,9 +166,7 @@ export function applyEpicSignal(run, command) {
     delete beta.triage;
   }
 
-  if (approval) {
-    beta.approvalId = id;
-  }
+  if (approval) beta.approvalId = id;
   const evaluate =
     !beta.hold &&
     (beta.approvalId ||
@@ -232,10 +174,8 @@ export function applyEpicSignal(run, command) {
       beta.phase === "triage" ||
       beta.clarification ||
       beta.pendingFollowup);
-
   if (evaluate && beta.feedbackRevision !== beta.processedRevision) {
     beta.phase = "triage";
-
     return command.pendingSha
       ? "Ich habe deine Rückmeldung und ordne die Punkte zu, sobald der Teststand bereit ist."
       : beta.approvalId
@@ -249,13 +189,10 @@ export function applyEpicSignal(run, command) {
       ? "Deine Freigabe liegt vor. Sobald die Prüfungen durch sind, mache ich weiter."
       : null;
   }
-  if (action === "feedback-hold") {
+  if (action === "feedback-hold")
     return "Ich habe deinen Punkt aufgenommen und warte.";
-  }
-  if (action === "feedback") {
+  if (action === "feedback")
     return "Ich habe das für den aktuellen dev-Stand aufgenommen.";
-  }
-
   return null;
 }
 
@@ -274,12 +211,10 @@ export function checkTestAccess({ sha, build, testUrl, localTest }) {
     typeof localTest === "string" &&
     localTest.trim().length > 0 &&
     localTest.length <= 1200;
-
   const hasLink =
     typeof testUrl === "string" && /^https:\/\/[^\s]+$/.test(testUrl);
-
   if (
-    !/^[a-f0-9]{40}$/.test(sha) ||
+    !isOid(sha) ||
     !(typeof build === "string" || Number.isSafeInteger(build)) ||
     !identifier.test(String(build ?? "")) ||
     (localTest == null ? !hasLink : !hasLocalInstructions || testUrl != null)
@@ -291,9 +226,8 @@ export function checkTestAccess({ sha, build, testUrl, localTest }) {
 }
 
 export function newBeta({ issue, sha, build, testUrl, localTest }) {
-  if (!Number.isSafeInteger(issue) || issue < 1) {
+  if (!Number.isSafeInteger(issue) || issue < 1)
     throw new Error("Epic-Nummer fehlt.");
-  }
   checkTestAccess({ sha, build, testUrl, localTest });
 
   return {

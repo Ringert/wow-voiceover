@@ -11,9 +11,10 @@ import {
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isOid } from "../story-link/contracts.mjs";
 import { checkTestAccess } from "./epic-state.mjs";
 import { orderedTargets } from "./epic-policy.mjs";
-import { appGitOptions } from "./git-access.mjs";
+import { appOrigin } from "./git-access.mjs";
 
 function digest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -33,7 +34,7 @@ function verifyItem({ repo, issue, sha }, setup = false) {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(repo) ||
     (setup ? issue !== undefined : !Number.isSafeInteger(issue) || issue < 1) ||
-    !/^[a-f0-9]{40}$/.test(sha)
+    !isOid(sha)
   ) {
     throw new Error(
       "Delivery requires owner/repo, an issue number and a full GitHub commit SHA.",
@@ -323,15 +324,14 @@ async function accept(
     capture: true,
   });
 
-  const settings = projectAccess
-    ? appGitOptions(projectRoot, repo.toLowerCase(), remote)
-    : [];
+  if (projectAccess && appOrigin(projectRoot, repo.toLowerCase()) !== remote) {
+    throw new Error("Projektadresse für die Abnahme prüfen.");
+  }
 
   requireActive(item);
   await execute(
     [
       "git",
-      ...settings,
       "clone",
       "--no-local",
       "--no-checkout",
@@ -712,7 +712,6 @@ async function deploy(projectRoot, config, item, setup = false, selected) {
   const key = setup
     ? "ralph-setup-" + digest([repo, sha, target, ...scope])
     : "ralph-v1-" + digest([repo, issue, sha, target, ...scope]);
-
   const request = {
     repo,
     ...(setup ? { purpose: "setup" } : { issue }),
@@ -721,7 +720,6 @@ async function deploy(projectRoot, config, item, setup = false, selected) {
     ...(targets ? { targets } : {}),
     key,
   };
-
   const options = {
     cwd: projectRoot,
     signal,
@@ -741,7 +739,6 @@ async function deploy(projectRoot, config, item, setup = false, selected) {
   const adapter = await realpath(config.adapter).catch(() => {
     throw new Error("Private test adapter is inaccessible.");
   });
-
   const trees = await execute(
     ["git", "worktree", "list", "--porcelain", "-z"],
     {
@@ -782,6 +779,10 @@ async function deploy(projectRoot, config, item, setup = false, selected) {
 
   async function invoke(operation) {
     requireActive(item);
+    if (operation === "ensure") {
+      item.beforeSubmit?.(key);
+      requireActive(item);
+    }
     const output = await execute([adapter, operation], {
       ...options,
       cwd: dirname(adapter),
@@ -845,7 +846,6 @@ function localTest({ sha, location, startInstructions, entryPoint }) {
   ]
     .filter(Boolean)
     .join("\n");
-
   if (instructions.length > 1200) {
     throw new Error(
       "Lokale Testanleitung mit Einstieg auf 1200 Zeichen kürzen.",
@@ -865,7 +865,6 @@ export function createDelivery({
   handoffRoot,
   acceptance,
   deployment,
-  automaticAcceptance = false,
   targets,
   integrationBranch = "main",
 }) {
@@ -916,7 +915,7 @@ export function createDelivery({
   return {
     accept: (item) => runAcceptance(item),
     async deploy(item) {
-      if (integrationBranch === "dev" && (local || automaticAcceptance)) {
+      if (integrationBranch === "dev") {
         const { sha, verifiedAt, ...proof } = await runAcceptance(item);
         const result = local
           ? localTest({ sha, ...proof })
@@ -942,7 +941,6 @@ export function createDelivery({
       const rehearsal = await runAcceptance(item, true);
       if (local) {
         const { build } = localTest(rehearsal);
-
         return {
           sha,
           status: "available",

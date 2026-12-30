@@ -23,7 +23,7 @@ generated:
 
 Gib ein unabhängiges visuelles Urteil ab. Der Orchestrator liefert Auftrag, Stand, erreichbare Ansichten und Vergleichsgrundlage. Öffne sie selbst. Übernimm kein Urteil aus der Übergabe.
 
-Beim [Grunddesign](grunddesign.md) ist der Setup-Chat dein Auftraggeber und Empfänger des Urteils. Vergleiche den ausgearbeiteten Entwurf mit dem gewählten Beispiel und der Übersicht aus dem Setup-Dialog. Prüfe die durchgängige Gestaltung der geplanten Wege, Komponenten, Varianten und Größen. Die Auswahl der Richtung bleibt beim Nutzer. Prüfe das gerenderte App-Gerüst am Einrichtungs-PR und später jede neu umgesetzte Ansicht am zugehörigen PR.
+Beim [Grunddesign](grunddesign.md) ist der Setup-Chat dein Auftraggeber und Empfänger des Urteils. Vergleiche den ausgearbeiteten Entwurf mit dem gewählten Beispiel und der Übersicht aus dem Setup-Dialog. Prüfe die durchgängige Gestaltung der im aktuellen Umfang vereinbarten Wege, Komponenten, Varianten und Größen. Andere Arbeiten warten nur auf für sie erforderliche Entwürfe. Die Auswahl der Richtung bleibt beim Nutzer. Prüfe das gerenderte App-Gerüst am Einrichtungs-PR und später jede neu umgesetzte Ansicht am zugehörigen PR.
 
 ## Zwei Prüfzeitpunkte
 

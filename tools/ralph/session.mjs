@@ -1,22 +1,19 @@
 import { realpathSync } from "node:fs";
-import { ralphSignalRead, signalRead } from "./signal-activity.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
+import { prepareClassicChat } from "./classic-chat.mjs";
+import { phoneNotice, phoneStatus } from "../communication/mobile.mjs";
 import {
   identifier,
   ralphSessionId,
   requireValue,
   text as checkedText,
-} from "../signal-bridge/src/contracts.mjs";
+} from "../runtime/contracts.mjs";
 import {
   projectOpenCode,
   queueAccepted,
   queueMessageId,
-} from "../signal-bridge/src/opencode.mjs";
-import { defaultStateDir } from "../signal-bridge/src/service.mjs";
-import { ensureDaemon, connection } from "../signal-bridge/src/cli.mjs";
-import { callIpc } from "../signal-bridge/src/ipc.mjs";
-import { readTestMessages, signalIntent } from "./signal-lifecycle.mjs";
+} from "../runtime/opencode.mjs";
 
 function checkedSession(session, directory, sessionID) {
   const marker = session.metadata?.ralph;
@@ -31,32 +28,6 @@ function checkedSession(session, directory, sessionID) {
   );
 }
 
-// This reader never claims, acknowledges or delivers anything on the chat's behalf.
-export function signalQuestion(stateDir, directory, sessionID, requestId) {
-  identifier(requestId);
-
-  return signalRead(stateDir, { waiting: true, answered: false }, (db) => {
-    const result = db
-      .prepare(
-        `SELECT r.state,
-      EXISTS(SELECT 1 FROM assessments a WHERE a.request_id=r.id AND json_extract(a.data,'$.phase')='accepted') AS accepted,
-      json_extract(r.data,'$.chatEvidence') AS chatEvidence
-      FROM requests r JOIN bindings b ON b.id=r.binding_id
-      WHERE b.active=1 AND b.cwd=? AND b.thread_id=? AND r.id=?
-      AND coalesce(json_extract(r.data,'$.kind'),'question')='question'`,
-      )
-      .get(directory, sessionID, requestId);
-
-    const answered = Boolean(
-      result &&
-      ((result.accepted && ["received", "continued"].includes(result.state)) ||
-        (result.state === "resolved_in_chat" && result.chatEvidence)),
-    );
-
-    return { waiting: !answered, answered };
-  });
-}
-
 function interruptProof(session, goal) {
   if (
     session.outcome !== "interrupted" ||
@@ -68,10 +39,8 @@ function interruptProof(session, goal) {
     !Number.isSafeInteger(session.time.busy) ||
     !Number.isSafeInteger(session.time.updated) ||
     session.time.idle < session.time.busy
-  ) {
+  )
     return null;
-  }
-
   return {
     sessionID: session.id,
     projectID: session.projectID,
@@ -83,22 +52,59 @@ function interruptProof(session, goal) {
   };
 }
 
-export function connectSessions({
-  connect = projectOpenCode,
-  stateDir = process.env.SIGNAL_BRIDGE_STATE_DIR || defaultStateDir(),
-} = {}) {
-  async function original(service, directory, sessionID) {
-    const session = await service.api.getSession(sessionID);
-    checkedSession(session, directory, sessionID);
-    requireValue(
-      session.projectID &&
-        session.projectID === (await service.api.getProjectId(directory)),
-      "ralph_project_changed",
-    );
+// Only messages admitted by the project plugin can affect Ralph's state.
+// The runtime's own queued prompts have type "user" as well.
+export function admittedInput(message, repo, sessionID, since) {
+  const route = message.metadata?.ralphInput;
+  if (
+    message.type !== "user" ||
+    !/^msg_[a-zA-Z0-9]+$/.test(message.id) ||
+    /^msg_[a-f0-9]{64}$/.test(message.id) ||
+    message.metadata?.ralphInternal ||
+    route?.sessionID !== sessionID ||
+    route.repo !== repo ||
+    !Number.isSafeInteger(route.at) ||
+    route.at < since ||
+    typeof message.text !== "string" ||
+    !message.text.trim()
+  )
+    return null;
+  return {
+    id: message.id,
+    text: message.text,
+    target: route.target,
+    question: route.question,
+    epoch: route.epoch,
+    mode: route.mode,
+    timestamp: route.at,
+    receivedAt: route.at,
+  };
+}
 
-    return session;
-  }
+export async function readMessages(client, { sessionID, repo, since, after }) {
+  const incoming = [];
+  let cursor, latest;
+  do {
+    const page = await client.message.list({
+      sessionID,
+      type: "user",
+      limit: 50,
+      ...(cursor ? { cursor } : { order: "desc" }),
+    });
+    latest ??= page.data[0]?.id;
+    for (const message of page.data) {
+      if (message.id === after || message.time.created < since) {
+        return { messages: incoming.reverse(), latest };
+      }
+      const input = admittedInput(message, repo, sessionID, since);
+      if (input) incoming.push(input);
+    }
+    cursor = page.cursor?.next;
+  } while (cursor);
+  return { messages: incoming.reverse(), latest };
+}
 
+export function connectSessions({ connect = projectOpenCode, repo } = {}) {
   const jobs = (client, sessionID) =>
     client.experimental.job.list({
       sessionID,
@@ -106,76 +112,192 @@ export function connectSessions({
       descendants: true,
     });
 
+  async function original(service, directory, sessionID) {
+    const session = await service.api.getSession(sessionID);
+    checkedSession(session, directory, sessionID);
+    requireValue(
+      session.projectID &&
+        session.projectID === (await service.api.getProjectId(directory)) &&
+        (!session.metadata.ralph.repo || session.metadata.ralph.repo === repo),
+      "ralph_project_changed",
+    );
+    return session;
+  }
+
+  async function bound({ directory, sessionID }) {
+    const service = await connect(true);
+    const session = await original(service, realpathSync(directory), sessionID);
+    return { ...service, session };
+  }
+
   async function lastInterruptMessage(client, sessionID) {
-    const page = await client.message.list({
-      sessionID,
-      order: "desc",
-      limit: 1,
-    });
-
-    const last = page.data[0];
-
+    const last = (
+      await client.message.list({ sessionID, order: "desc", limit: 1 })
+    ).data[0];
     return last?.type === "idle" && last.outcome === "interrupted"
       ? last.id
       : null;
   }
 
-  async function activity(service, directory, sessionID) {
-    const session = await original(service, directory, sessionID);
-    if (session.time.archived != null) {
-      return { state: "paused", reason: "archived" };
-    }
-    if (session.agent !== "orchestrator") {
-      return { state: "paused", reason: "agent_changed" };
-    }
-    if (session.revert) {
-      return { state: "paused", reason: "revert_pending" };
-    }
-    const goal = await service.api.getGoal(sessionID, directory);
-    if (goal?.status === "paused") {
-      return { state: "paused", reason: "goal_paused" };
-    }
-    const active = await service.client.session.active();
-    if (active[sessionID]) {
-      return { state: "busy", reason: "running" };
-    }
-    if (session.outcome === "interrupted") {
-      return { state: "paused", reason: "interrupted" };
-    }
-    if ((await jobs(service.client, sessionID)).length) {
-      return { state: "busy", reason: "jobs" };
-    }
-    if ((await service.client.session.inbox.list({ sessionID })).length) {
-      return { state: "busy", reason: "queued" };
-    }
-    if ((await service.client.session.form.list({ sessionID })).length) {
-      return { state: "busy", reason: "form" };
-    }
-    if (goal?.status === "active") {
-      return { state: "busy", reason: "goal_active" };
-    }
+  async function markedSessions(api, directory) {
+    let cursor;
+    const sessions = [];
+    do {
+      const page = await api.listSessions(directory, cursor);
+      sessions.push(
+        ...page.items.filter(
+          (s) =>
+            !s.parentID &&
+            !s.fork &&
+            s.location.directory === directory &&
+            s.metadata?.ralph?.key,
+        ),
+      );
+      cursor = page.nextCursor;
+    } while (cursor);
+    return sessions;
+  }
 
+  async function checkPlugin(client, location) {
+    const probe = async () => {
+      try {
+        const { data } = await client.agent.get({
+          agentID: "orchestrator",
+          location,
+        });
+        requireValue(data.mode === "primary", "ralph_agent_unavailable");
+        await client.rpc.call({
+          location,
+          rpcID: "ralph.chat",
+          method: "ready",
+          input: {},
+        });
+        return true;
+      } catch (error) {
+        if (
+          error._tag === "AgentNotFoundError" ||
+          error.type === "rpc.unavailable"
+        )
+          return false;
+        throw error;
+      }
+    };
+    if (await probe()) return;
+    // On the first visit a cold server can answer location.get before loading
+    // the project agents and the plugin's RPC registration.
+    const until = Date.now() + 30000;
+    for (let wait = 100; Date.now() < until; wait = Math.min(1500, wait * 2)) {
+      await delay(wait);
+      if (await probe()) return;
+    }
+    throw new Error("OpenCode: Orchestrator oder Ralph-Plugin nicht geladen.");
+  }
+
+  async function inspect({ directory, sessionID }) {
+    const { api, client, session } = await bound({ directory, sessionID });
+    if (session.time.archived != null)
+      return { state: "paused", reason: "archived" };
+    if (session.agent !== "orchestrator")
+      return { state: "paused", reason: "agent_changed" };
+    if (session.revert) return { state: "paused", reason: "revert_pending" };
+    const goal = await api.getGoal(sessionID, directory);
+    if (goal?.status === "paused")
+      return { state: "paused", reason: "goal_paused" };
+    if ((await client.session.active())[sessionID])
+      return { state: "busy", reason: "running" };
+    if (session.outcome === "interrupted")
+      return { state: "paused", reason: "interrupted" };
+    if ((await jobs(client, sessionID)).length)
+      return { state: "busy", reason: "jobs" };
+    if ((await client.session.inbox.list({ sessionID })).length)
+      return { state: "busy", reason: "queued" };
+    if ((await client.session.form.list({ sessionID })).length)
+      return { state: "busy", reason: "form" };
+    if (goal?.status === "active")
+      return { state: "busy", reason: "goal_active" };
     return { state: "idle" };
   }
 
   return {
-    async ensure({ directory, sourceDirectory = directory, key, sessionID }) {
+    inspect,
+    async findChat({ directory }) {
+      const root = realpathSync(directory);
+      const service = await connect(true);
+      const matches = await markedSessions(service.api, root);
+      if (!matches.length) return null;
+      requireValue(
+        matches.length === 1,
+        "Mehrere Ralph-Hauptchats im Projekt. Zuordnung im Setup prüfen.",
+      );
+      const session = await original(service, root, matches[0].id);
+      requireValue(
+        session.agent === "orchestrator" &&
+          session.time.archived == null &&
+          !session.revert &&
+          session.metadata.ralph.sourceDirectory === root,
+        "ralph_source_changed",
+      );
+      return {
+        sessionID: session.id,
+        key: session.metadata.ralph.key,
+        projectID: session.projectID,
+      };
+    },
+    async checkChat({ directory, requireUnbound = false, classic, sessionID }) {
+      const location = { directory: realpathSync(directory) };
+      if (classic) prepareClassicChat(location.directory, classic, repo);
+      const { client, api } = await connect(true);
+      const projectID = await api.getProjectId(location.directory);
+      requireValue(projectID, "ralph_project_changed");
+      await checkPlugin(client, location);
+      if (requireUnbound) {
+        requireValue(
+          !(await markedSessions(api, location.directory)).length,
+          "Vorhandenen Ralph-Chat im Setup dem Journal zuordnen. Kein neuer Lauf.",
+        );
+      }
+      const push = await client.experimental.push.get().catch(() => null);
+      const mobile = await phoneStatus(
+        client,
+        location.directory,
+        sessionID,
+        push,
+      );
+      return { projectID, pushDevices: push?.devices.length ?? null, mobile };
+    },
+    async ensure({
+      directory,
+      sourceDirectory = directory,
+      key,
+      sessionID,
+      projectName,
+    }) {
       directory = realpathSync(directory);
       const id = ralphSessionId(directory, key);
       requireValue(!sessionID || sessionID === id, "ralph_session_mismatch");
       const service = await connect(true);
+      const title =
+        "Ralph · " +
+        (projectName || repo?.split("/").at(-1) || "Projektentwicklung");
       if (!sessionID) {
-        // The API returns an existing session with this ID unchanged after a lost receipt.
+        const { data: agent } = await service.client.agent.get({
+          agentID: "orchestrator",
+          location: { directory },
+        });
         const session = await service.client.session.create({
           id,
           agent: "orchestrator",
-          title: "Ralph · Projektentwicklung",
+          model: agent.model,
+          title,
           location: { directory },
           metadata: {
-            ralph: { key, sourceDirectory: realpathSync(sourceDirectory) },
+            ralph: {
+              key,
+              repo,
+              sourceDirectory: realpathSync(sourceDirectory),
+            },
           },
         });
-
         checkedSession(session, directory, id);
       }
       const session = await original(service, directory, id);
@@ -184,66 +306,33 @@ export function connectSessions({
           realpathSync(sourceDirectory),
         "ralph_source_changed",
       );
-
-      return { sessionID: id };
+      if (
+        session.title === "Ralph · Projektentwicklung" &&
+        session.title !== title &&
+        !session.time.archived &&
+        !session.revert
+      )
+        await service.client.session.update({ sessionID: id, title });
+      return { sessionID: id, projectID: session.projectID };
     },
     async sessionMissing({ sessionID }) {
-      const service = await connect(true);
+      const { api } = await connect(true);
       try {
-        // Only this lookup can prove deletion. A missing project cannot.
-        await service.api.getSession(sessionID);
-
+        await api.getSession(sessionID);
         return false;
       } catch (error) {
-        // OpenCode can return a typed error without an HTTP status.
-        if (error?._tag === "SessionNotFoundError") {
-          return error.sessionID === sessionID;
-        }
-        if (error?.sessionID != null && error.sessionID !== sessionID) {
-          return false;
-        }
-
-        return error?.status === 404 || error?.response?.status === 404;
+        if (
+          error?._tag === "SessionNotFoundError" &&
+          error.sessionID === sessionID
+        )
+          return true;
+        throw error;
       }
-    },
-    async inspect({ directory, sessionID, requestId, checkQuestions }) {
-      directory = realpathSync(directory);
-      const status = await activity(await connect(true), directory, sessionID);
-      if (checkQuestions && status.state === "idle") {
-        const free = ralphSignalRead(stateDir, false, (db) =>
-          db
-            .prepare(
-              `SELECT 1 FROM bindings b JOIN ralph_bindings rb ON rb.binding_id=b.id
-            WHERE b.active=1 AND b.cwd=? AND b.thread_id=? AND NOT EXISTS (
-              SELECT 1 FROM requests r WHERE r.binding_id=b.id
-                AND r.state IN ('open','answered','received')
-                AND coalesce(json_extract(r.data,'$.kind'),'question')='question'
-            )`,
-            )
-            .get(directory, sessionID),
-        );
-
-        if (!free) {
-          return { state: "busy", reason: "signal_question_or_binding" };
-        }
-      }
-      if (requestId) {
-        status.signal = signalQuestion(
-          stateDir,
-          directory,
-          sessionID,
-          requestId,
-        );
-      }
-
-      return status;
     },
     async promptAccepted({ directory, sessionID, key, text }) {
-      const service = await connect(true);
-      await original(service, realpathSync(directory), sessionID);
-
+      const { client } = await bound({ directory, sessionID });
       return queueAccepted(
-        service.client,
+        client,
         sessionID,
         queueMessageId(sessionID, identifier(key)),
         checkedText(text, 32000),
@@ -251,300 +340,117 @@ export function connectSessions({
     },
     async prompt({ directory, sessionID, key, text, stillCurrent }) {
       directory = realpathSync(directory);
-      identifier(key);
-      checkedText(text, 32000);
-      const service = await connect(true);
-      await original(service, directory, sessionID);
-
-      return service.api.enqueue(
+      const { api } = await bound({ directory, sessionID });
+      return api.enqueue(
         sessionID,
-        text,
-        key,
+        checkedText(text, 32000),
+        identifier(key),
         undefined,
         directory,
         async () => {
-          const status = await activity(service, directory, sessionID);
+          const status = await inspect({ directory, sessionID });
           requireValue(status.state !== "paused", "queue_suspended");
           requireValue(status.state === "idle", "ralph_session_busy");
           requireValue((await stillCurrent?.()) !== false, "queue_suspended");
         },
       );
     },
-    async testMessages({ directory, sessionID, after, since }) {
-      directory = realpathSync(directory);
-      identifier(sessionID);
-
-      return ralphSignalRead(stateDir, [], (db) =>
-        readTestMessages(db, { directory, sessionID, after, since }),
-      );
-    },
-    async interpretSignal({
-      directory,
-      sessionID,
-      message,
-      clarification,
-      previousFeedback,
-    }) {
-      const service = await connect(true);
-      const session = await original(
-        service,
-        realpathSync(directory),
-        sessionID,
-      );
-
+    async messages(input) {
+      const { client, session } = await bound(input);
       requireValue(
         session.agent === "orchestrator" &&
           session.time.archived == null &&
           !session.revert,
-        "ralph_session_mismatch",
+        "ralph_session_suspended",
       );
-
-      return signalIntent(
-        async (prompt) => {
-          const result = await service.client.experimental.generate.text({
-            prompt,
-            model: session.model,
-          });
-
-          return result.text;
-        },
-        message,
-        clarification,
-        previousFeedback,
-      );
+      return readMessages(client, { ...input, repo });
     },
-    async settleSignal({ bindingId, requestId, sessionID, destination }) {
-      await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
-      const result = await callIpc({
-        ...connection(stateDir),
-        method: "settle_ralph",
-        params: { bindingId, requestId, sessionID, destination },
-        timeoutMs: 12000,
-      });
-
-      requireValue(
-        result?.destination === destination,
-        "signal_settlement_failed",
-      );
+    async classify(input, prompt) {
+      const { client, session } = await bound(input);
+      // Session-local generation also supports providers installed only in
+      // this project. It neither appends a turn nor invokes tools.
+      return (
+        await client.session.generate(
+          { sessionID: session.id, prompt },
+          { signal: AbortSignal.timeout(35000) },
+        )
+      ).text;
     },
-    async sendLifecycleReply({ directory, sessionID, key, text }) {
-      directory = realpathSync(directory);
-      identifier(sessionID);
-      identifier(key);
-      checkedText(text, 4000);
-
-      const bindingId = ralphSignalRead(
-        stateDir,
-        null,
-        (db) =>
-          db
-            .prepare(
-              "SELECT b.id FROM bindings b JOIN ralph_bindings r ON b.id=r.binding_id WHERE b.active=1 AND b.thread_id=? AND b.cwd=?",
-            )
-            .get(sessionID, directory)?.id,
-      );
-
-      if (!bindingId) {
-        return { state: "unavailable" };
-      }
-      const service = await connect(true);
-      await original(service, directory, sessionID);
-      await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
-
-      return callIpc({
-        ...connection(stateDir),
-        method: "message",
-        params: { bindingId, messageKey: key, message: text },
-        timeoutMs: 12000,
-      });
-    },
-    async messageReceipt({ directory, sessionID, key }) {
-      directory = realpathSync(directory);
-      identifier(key);
-
-      return ralphSignalRead(stateDir, { state: "unavailable" }, (db) => {
-        const row = db
-          .prepare(
-            `SELECT p.id, json_extract(p.data,'$.groupId') AS groupID,
-          json_extract(p.data,'$.account') AS account, b.id AS bindingID
-          FROM bindings b JOIN projects p ON p.id=b.project_id JOIN ralph_bindings rb ON rb.binding_id=b.id
-          WHERE b.thread_id=? AND b.cwd=? AND b.active=1`,
-          )
-          .get(sessionID, directory);
-
-        if (!row) {
-          return { state: "unavailable" };
-        }
-        const receipt = db
-          .prepare(
-            `SELECT state FROM outbox WHERE identity=? AND binding_id=? AND
-          json_extract(data,'$.groupId')=? AND json_extract(data,'$.account')=?`,
-          )
-          .get(
-            JSON.stringify(["message", row.id, sessionID, key]),
-            row.bindingID,
-            row.groupID,
-            row.account,
-          );
-
-        return { state: receipt?.state ?? "missing" };
-      });
-    },
-    async restoreSignal({ directory, sessionID }) {
-      directory = realpathSync(directory);
-      const bindingId = ralphSignalRead(
-        stateDir,
-        null,
-        (db) =>
-          db
-            .prepare(
-              "SELECT b.id FROM bindings b JOIN ralph_bindings r ON b.id=r.binding_id WHERE b.active=1 AND b.thread_id=? AND b.cwd=?",
-            )
-            .get(sessionID, directory)?.id,
-      );
-
-      if (!bindingId) {
-        return { state: "unavailable" };
-      }
-      const service = await connect(true);
-      await original(service, directory, sessionID);
-      await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
-
-      return callIpc({
-        ...connection(stateDir),
-        method: "restore_ralph",
-        params: { bindingId, pid: service.api.pid },
-        timeoutMs: 12000,
-      });
-    },
-    async checkSetupSignal({ directory, remote }) {
-      const { client } = await connect(true);
-      const { data } = await client.agent.get({
-        agentID: "orchestrator",
-        location: { directory },
-      });
-
-      requireValue(data.mode === "primary", "ralph_agent_unavailable");
-      await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
-
-      return callIpc({
-        ...connection(stateDir),
-        method: "setup_signal_readiness",
-        params: { directory, remote },
-        timeoutMs: 12000,
-      });
-    },
-    async signalReadiness({ directory, sourceDirectory, sessionID }) {
-      directory = realpathSync(directory);
-      sourceDirectory = realpathSync(sourceDirectory);
+    async form({ directory, sessionID }, definition, create) {
+      const { client } = await bound({ directory, sessionID });
       try {
-        // An unpaired checkout can wait without starting a daemon or an agent.
-        const registered = signalRead(stateDir, false, (db) =>
-          db
-            .prepare(
-              "SELECT 1 FROM projects, json_each(projects.data,'$.checkouts') c WHERE json_extract(c.value,'$.cwd')=? LIMIT 1",
-            )
-            .get(sourceDirectory),
-        );
-
-        if (!registered) {
-          return { state: "unpaired" };
-        }
-        const service = await connect(true);
-        await ensureDaemon(stateDir, "/opt/codex-signal-bridge/src/cli.mjs");
-
-        return await callIpc({
-          ...connection(stateDir),
-          method: "ralph_signal_readiness",
-          params: {
-            pid: service.api.pid,
-            directory,
-            sourceDirectory,
-            sessionID,
-          },
-          timeoutMs: 12000,
+        return await client.session.form.get({
+          sessionID,
+          formID: definition.id,
         });
-      } catch {
-        return { state: "unavailable" };
+      } catch (error) {
+        if (error._tag !== "FormNotFoundError" || error.id !== definition.id)
+          throw error;
+      }
+      if (!create) return null;
+      await client.session.form.create(definition);
+      return client.session.form.get({ sessionID, formID: definition.id });
+    },
+    async closeForm(session, formID) {
+      const { client } = await bound(session);
+      const forms = await client.session.form.list({
+        sessionID: session.sessionID,
+      });
+      if (
+        forms.some(
+          (item) => item.id === formID && item.metadata?.ralph === true,
+        )
+      ) {
+        await client.session.form.cancel({
+          sessionID: session.sessionID,
+          formID,
+        });
       }
     },
-    async verifyReviews({ directory, sessionID, reviewers }) {
-      const service = await connect(true);
-      const parent = await original(
-        service,
-        realpathSync(directory),
+    async notifyCard(input, id, event, formID) {
+      const { client, session } = await bound(input);
+      return phoneNotice(client, session, id, event, { formID });
+    },
+    async notify({ directory, sessionID }, id, event, clear = false, details) {
+      const { client, session } = await bound({ directory, sessionID });
+      const native = client.rpc.call({
+        location: { directory },
+        rpcID: "ralph.chat",
+        method: "notify",
+        input: { sessionID, id, event, clear, ...details },
+      });
+      if (clear) return native;
+      const results = await Promise.allSettled([
+        native,
+        phoneNotice(client, session, id, event, details),
+      ]);
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
+      if (results[0].value?.output?.status === "uncertain") return "uncertain";
+      return results[1].value;
+    },
+    async announce({ directory, sessionID }, notice, stillCurrent) {
+      const { client } = await bound({ directory, sessionID });
+      const id = queueMessageId(sessionID, notice.messageKey);
+      const text =
+        "Ralph-Status. Gib nur diese Meldung lesbar im Hauptchat wieder. Keine Werkzeuge, keine Aktion oder Freigabe. Daten: " +
+        JSON.stringify(notice.text);
+      const status = await inspect({ directory, sessionID });
+      if (status.state !== "idle" || !stillCurrent()) return false;
+      const result = await client.session.synthetic({
         sessionID,
+        id,
+        text,
+        description: "Ralph · Status",
+        metadata: { ralphInternal: true },
+        delivery: "queue",
+      });
+      requireValue(
+        result.id === id &&
+          result.sessionID === sessionID &&
+          result.payload.text === text,
+        "ralph_notice_mismatch",
       );
-
-      for (const r of reviewers) {
-        if (
-          !Number.isSafeInteger(r.number) ||
-          r.number <= 0 ||
-          !/^[a-f0-9]{40}$/.test(r.head) ||
-          !/^ses_[a-zA-Z0-9]+$/.test(r.sessionID)
-        ) {
-          return false;
-        }
-        let child;
-        try {
-          child = await service.api.getSession(r.sessionID);
-        } catch (error) {
-          if (error?._tag === "SessionNotFoundError") {
-            return false;
-          }
-          throw error;
-        }
-        if (
-          child.id !== r.sessionID ||
-          child.parentID !== parent.id ||
-          child.fork ||
-          child.projectID !== parent.projectID ||
-          child.agent !== "code_reviewer" ||
-          child.outcome !== "succeeded"
-        ) {
-          return false;
-        }
-        if (
-          (await service.client.session.active())[child.id] ||
-          (await service.client.session.inbox.list({ sessionID: child.id }))
-            .length
-        ) {
-          return false;
-        }
-        let last, cursor;
-        do {
-          const page = await service.api.listMessages(child.id, cursor);
-          for (const m of page.items) {
-            if (m.type === "user") {
-              last = undefined;
-            }
-            if (m.type === "assistant") {
-              last = m;
-            }
-          }
-          cursor = page.nextCursor;
-        } while (cursor);
-        if (
-          last?.agent !== "code_reviewer" ||
-          last.error ||
-          last.time?.completed == null
-        ) {
-          return false;
-        }
-        const lines = last.content
-          .filter((c) => c.type === "text")
-          .flatMap((c) => c.text.split(/\r?\n/));
-
-        if (
-          !lines.some(
-            (line) =>
-              line.trim() === "Ralph-Freigabe: #" + r.number + " " + r.head,
-          )
-        ) {
-          return false;
-        }
-      }
-
       return true;
     },
     async abort({
@@ -558,52 +464,39 @@ export function connectSessions({
       const service = await connect(startIfMissing === true);
       const before = await original(service, directory, sessionID);
       const { busy, idle } = before.time;
+      const inbox = await service.client.session.inbox.list({ sessionID });
       for (const attempt of new Set([key, ...keys].filter(Boolean))) {
-        await service.client.session.inbox.cancel({
-          sessionID,
-          inboxID: queueMessageId(sessionID, identifier(attempt)),
-        });
+        const inboxID = queueMessageId(sessionID, identifier(attempt));
+        if (inbox.some((row) => row.id === inboxID))
+          await service.client.session.inbox.cancel({ sessionID, inboxID });
       }
       const receipt = await service.client.session.interrupt({
         sessionID,
         resume: false,
       });
-
       for (const job of await jobs(service.client, sessionID)) {
         await service.client.experimental.job.cancel({ id: job.id });
       }
       let proof = null;
-      // The interrupt receipt precedes projection of the terminal session event.
       for (let i = 0; receipt.interrupted && !proof && i < 30; i++) {
-        if (i) {
-          await delay(100);
-        }
+        if (i) await delay(100);
         const session = await original(service, directory, sessionID);
-        if (session.time.busy !== busy || session.time.archived != null) {
-          break;
-        }
+        if (session.time.busy !== busy || session.time.archived != null) break;
         const snapshot = interruptProof(
           session,
           await service.api.getGoal(sessionID, directory),
         );
-
         if (snapshot && snapshot.idle > (idle ?? 0)) {
           const messageID = await lastInterruptMessage(
             service.client,
             sessionID,
           );
-
-          if (messageID) {
-            proof = { ...snapshot, messageID };
-          }
+          if (messageID) proof = { ...snapshot, messageID };
         }
       }
-
       return { interrupted: receipt.interrupted, proof };
     },
     async resume({ directory, sessionID, proof, key, text }) {
-      identifier(key);
-      checkedText(text, 32000);
       directory = realpathSync(directory);
       requireValue(proof?.sessionID === sessionID, "queue_suspended");
       const service = await connect(true);
@@ -612,11 +505,10 @@ export function connectSessions({
       requireValue(/^msg_[a-zA-Z0-9]+$/.test(messageID), "queue_suspended");
       const matches = (session, goal) =>
         isDeepStrictEqual(interruptProof(session, goal), snapshot);
-
       return service.api.enqueue(
         sessionID,
-        text,
-        key,
+        checkedText(text, 32000),
+        identifier(key),
         undefined,
         directory,
         async () => {

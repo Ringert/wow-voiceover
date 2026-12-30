@@ -20,11 +20,12 @@ generated:
   by: openai/gpt-6.3-astra-fast
   at: "2026-12-27T15:36:50Z"
 ---
+
 # Lokale Entwicklung
 
 ## Feste Containerbasis
 
-Für dieses Projekt gelten die [Python-Umgebung und ihre Startwege](../project/local-development.md). Aus der gemeinsamen Containerbasis nutzen wir Docker-in-Docker für Penpot. Die Angaben zum neutralen Basisimage, Signal, Projektpfad und den Produktdiensten beschreiben die Vorlage.
+Für dieses Projekt gelten die [Python-Umgebung und ihre Startwege](../project/local-development.md). Docker-in-Docker dient Penpot. MySQL bleibt auf dem Host. Der [Imagebau](../../.devcontainer/Dockerfile) installiert die gemeinsame Laufzeit aus [tools/runtime](../../tools/runtime/package.json) unter `/opt/codex-runtime`. Das OpenCode-Feature übernimmt die CLI-Version vom Client. Bei Änderungen Lockdatei aktualisieren und das Image mit erhaltenem Home-Volume neu bauen.
 
 Die Vorlage trennt Arbeitscontainer und Produktdienste. Für dieses bestehende Projekt bleibt der bereits vorhandene Python-Devcontainer die feste Basis. Sein tatsächlicher Aufbau ist in [Projektentwicklung](../project/local-development.md) und der [Containeranleitung](../../.devcontainer/README.md) beschrieben. Die Debian-/Docker-in-Docker-Basis der Vorlage wird nicht als vorhandene Infrastruktur behauptet oder darüberkopiert.
 

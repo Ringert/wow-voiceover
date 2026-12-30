@@ -50,6 +50,13 @@ async function run({ body = 'Closes #11\nRefs #7', branch = 'issue/WOWVO-11',
   return { failures, messages, requests, delays };
 }
 
+test('maintenance outside the Story flow needs no issue or GitHub query', async () => {
+  assert.match(workflow, /github\.base_ref == github\.event\.repository\.default_branch/);
+  const result = await run({ branch: 'chore/update-tools', body: 'Template #48 and #49' });
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(result.requests, []);
+});
+
 test('a complete Story PR needs no technical child issues or follow-up documentation PR', async () => {
   const result = await run({ body: 'Closes #11\nRefs #7\n\nCode, tests, architecture and user manual updated.' });
   assert.deepEqual(result.failures, []);
@@ -60,6 +67,13 @@ test('a complete Story PR needs no technical child issues or follow-up documenta
 });
 
 for (const [name, options, expected] of [
+  ['empty Story body', { body: '' }, /close exactly its Story/],
+  ['invalid issue branch', { branch: 'issue/draft', body: '' }, /Invalid Story branch/],
+  ['closure on a different branch', { branch: 'fix/bug', body: 'Closes #11' }, /Invalid Story branch/],
+  ['Epic reference on a different branch', { branch: 'chore/update', body: 'Refs #7' }, /Invalid Story branch/],
+  ['compact Epic reference', { branch: 'fix/bug', body: 'Refs:#7' }, /Invalid Story branch/],
+  ['compact closure', { branch: 'fix/bug', body: 'Closes:#11' }, /Invalid Story branch/],
+  ['qualified reference', { branch: 'fix/bug', body: 'Refs example/product#7' }, /Invalid Story branch/],
   ['wrong Story', { body: 'Closes #12\nRefs #7' }, /close exactly its Story/],
   ['two closed Stories', { body: 'Closes #11\nCloses #12\nRefs #7' }, /close exactly its Story/],
   ['additional cross-repository closure', { body: 'Closes #11\nFixes elsewhere/app#12\nRefs #7' }, /close exactly its Story/],

@@ -6,7 +6,7 @@ import { lock } from "./state.mjs";
 
 const defaultEntry = fileURLToPath(new URL("./cli.mjs", import.meta.url));
 const maxOutput = 262144;
-const signalPollMs = 5000;
+const chatPollMs = 5000;
 const idlePollMs = 30000;
 const heartbeatMs = 5 * 60_000;
 
@@ -18,27 +18,18 @@ function journalBusy(error) {
   );
 }
 
-function workerDeadline(run, signalOnly) {
-  if (signalOnly) {
-    return 60_000;
-  }
+function workerDeadline(run, chatOnly) {
+  if (chatOnly) return 90_000;
   // Delivery owns its per-command timeouts and detached process groups.
   // Killing the wrapper mid-build could orphan a still valid deployment.
-  if (["accept", "deploy"].includes(run.active?.phase) && !run.control) {
+  if (["accept", "deploy"].includes(run.active?.phase) && !run.control)
     return undefined;
-  }
-
   return 180_000;
 }
 
-function canPollSignal(run) {
+function canPollChat(run) {
   return (
-    run.signal &&
-    run.signalReady &&
-    run.signalConnection === "ready" &&
-    run.epicLifecycle &&
-    run.mode === "running" &&
-    !run.control
+    run.channel === "opencode" && run.chatReady && run.sessionID && !run.control
   );
 }
 
@@ -47,10 +38,9 @@ const phases = new Map([
   ["session", "bereitet OpenCode vor"],
   ["dispatch", "übergibt einen Arbeitsschritt an OpenCode"],
   ["working", "arbeitet mit OpenCode"],
-  ["independent-review", "wartet auf das unabhängige GitHub-Review"],
-  ["owner-review", "wartet auf dein Review"],
   ["owner-merge", "wartet auf deinen Merge in GitHub"],
-  ["merge", "prüft die Pflichtchecks für den Merge nach dev"],
+  ["closed-pr", "wartet auf den ohne Merge geschlossenen PR"],
+  ["merge", "wartet auf den Merge nach dev durch GitHub"],
   ["accept", "prüft den integrierten Stand"],
   ["deploy", "wartet auf den Testbuild oder die Testumgebung"],
   ["diagnosis", "Abnahme offen, prüft den fehlenden Nachweis im Projektchat"],
@@ -58,57 +48,46 @@ const phases = new Map([
 ]);
 
 function status(run, sessionState) {
-  if (run.mode === "paused") {
-    return "Pausiert.";
-  }
-  if (run.mode === "stopped") {
+  if (run.mode === "paused") return "Pausiert.";
+  if (run.mode === "stopped")
     return "Lauf gestoppt. Das Terminal bleibt offen.";
-  }
-  if (run.mode === "resuming") {
-    return "Lauf wird fortgesetzt.";
-  }
+  if (run.mode === "resuming") return "Lauf wird fortgesetzt.";
   if (run.epicLifecycle?.setupPending) {
     return "Projektstand oder Epic prüfen. Bitte npm run setup erneut öffnen.";
   }
-  if (!run.workspaceReady) {
+  if (!run.workspaceReady)
     return run.checkout && run.checkout === run.worktree
       ? "Prüft den gemeinsamen Projektordner."
       : "Bereitet den Projekt-Worktree vor.";
-  }
-  if (run.signal && run.signalConnection !== "ready") {
-    return "Wartet auf die Signal-Verbindung.";
-  }
+  if (!run.chatReady) return "Wartet auf den OpenCode-Hauptchat.";
+  if (
+    run.epicLifecycle?.holds?.delivery &&
+    run.active?.phase === "deploy" &&
+    (
+      run.epicLifecycle.pendingSettings?.policy.targets ??
+      run.epicLifecycle.policy.targets
+    ).length
+  )
+    return "Die externe Auslieferung ist gesperrt.";
   const beta = run.epicLifecycle?.beta;
-  if (beta?.phase === "triage") {
-    return "Wertet Testfeedback aus.";
-  }
-  if (beta?.clarification) {
-    return "Wartet auf eine Antwort zum Testfeedback.";
-  }
-  if (beta?.approvalId && !run.active) {
-    return "Speichert die Testfreigabe.";
-  }
-  if (run.active?.testResponse?.approvalId) {
+  if (beta?.phase === "triage") return "Wertet Testfeedback aus.";
+  if (beta?.clarification) return "Wartet auf eine Antwort zum Testfeedback.";
+  if (beta?.approvalId && !run.active) return "Speichert die Testfreigabe.";
+  if (run.active?.testResponse?.approvalId)
     return "Freigabe liegt vor. Wartet auf den geprüften Teststand.";
-  }
-  if (beta && !run.active) {
-    return "Wartet auf die Freigabe des Teststands.";
-  }
+  if (beta && !run.active) return "Wartet auf die Freigabe des Teststands.";
   if (run.active) {
     const active = run.active;
     const number = active.item?.number;
     const pr = active.pr?.number;
     const prefix =
       Number.isSafeInteger(number) && number > 0 ? "#" + number + " " : "";
-
     const suffix = Number.isSafeInteger(pr) && pr > 0 ? " · PR #" + pr : "";
     let action = phases.get(active.phase) ?? "bearbeitet den laufenden Auftrag";
     if (active.phase === "waiting") {
-      action = active.question?.requestId
-        ? "wartet auf Antwort zur Signal-Frage"
-        : suffix
-          ? "wartet auf Rückmeldung im Projektchat oder in GitHub"
-          : "wartet auf Rückmeldung im Projektchat";
+      action = active.question?.answer
+        ? "übernimmt deine Antwort"
+        : "wartet auf Rückmeldung im Projektchat";
     }
     if (active.phase === "working" && sessionState === "paused") {
       action = "wartet auf Fortsetzung der OpenCode-Sitzung";
@@ -117,22 +96,19 @@ function status(run, sessionState) {
     } else if (sessionState === "busy" && active.phase !== "working") {
       action += " · OpenCode beschäftigt";
     }
-
     return prefix + action + suffix + ".";
   }
-
   return "Wartet auf ein freigegebenes Ticket.";
 }
 
 function checkoutHint(value) {
   const reason = value.slice("Ralph-Arbeitsordner: ".length);
-  const branch = /feature\/epic-[1-9]\d*(?:-r[1-9]\d*)?/u.exec(reason)?.[0];
-  if (reason === "kein gültiger Epic-Branch.") {
-    return value;
-  }
-  if (reason.startsWith("lokale Änderungen zuerst sichern")) {
+  const branch = /feature\/(?:epic|bug)-[1-9]\d*(?:-r[1-9]\d*)?/u.exec(
+    reason,
+  )?.[0];
+  if (reason === "kein gültiger Epic-Branch.") return value;
+  if (reason.startsWith("lokale Änderungen zuerst sichern"))
     return "Bitte lokale Änderungen sichern. Ralph hat den Branch nicht gewechselt.";
-  }
   if (
     branch &&
     [
@@ -141,42 +117,28 @@ function checkoutHint(value) {
       branch +
         " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Aktualisiere den Epic-Branch zuerst.",
     ].includes(reason)
-  ) {
+  )
     return value;
-  }
-
   return "Bitte Branch und lokale Änderungen prüfen.";
 }
 
 function cause(value) {
-  if (typeof value !== "string") {
-    return "Unbekannter Fehler.";
-  }
-  if (value.startsWith("Ralph-Arbeitsordner: ")) {
-    return checkoutHint(value);
-  }
-  if (value === "Ralph-Zeitlimit") {
+  if (typeof value !== "string") return "Unbekannter Fehler.";
+  if (value.startsWith("Ralph-Arbeitsordner: ")) return checkoutHint(value);
+  if (value === "Ralph-Zeitlimit")
     return "Zeitlimit für den Prüfschritt erreicht.";
-  }
   if (/github|gh api/i.test(value)) {
     const status = /\bHTTP [45]\d\d\b/.exec(value)?.[0];
-
     return (
       "GitHub-Abfrage fehlgeschlagen" +
       (status ? " (" + status + ")" : "") +
       "."
     );
   }
-  if (/signal/i.test(value)) {
-    return "Signal-Verbindung oder Zustellung nicht bereit.";
-  }
-  if (/opencode|session/i.test(value)) {
+  if (/opencode|session/i.test(value))
     return "OpenCode hat den Schritt nicht verarbeitet.";
-  }
-  if (/test|build|deploy/i.test(value)) {
+  if (/test|build|deploy/i.test(value))
     return "Testbuild oder Deployment noch nicht verfügbar.";
-  }
-
   return "Arbeitsschritt fehlgeschlagen.";
 }
 
@@ -187,23 +149,18 @@ function retryHint(at, now) {
 }
 
 function heartbeat(run, sessionState, retryAt, lastWorkAt, now) {
-  const connection = !run.signal
-    ? "Signal deaktiviert"
-    : run.signalConnection === "ready"
-      ? "Signal verbunden"
-      : "Signal nicht bereit";
-
+  const connection = run.chatReady
+    ? "OpenCode verbunden"
+    : "OpenCode nicht bereit";
   const check =
     lastWorkAt == null
       ? "Erster Prüfschritt ausstehend."
       : "Letzter Prüfschritt vor " +
         Math.max(0, Math.round((now - lastWorkAt) / 1000)) +
         " s.";
-
   const error = run.error
     ? " " + cause(run.error) + retryHint(retryAt, now)
     : "";
-
   return (
     "Ralph aktiv · " +
     connection +
@@ -215,54 +172,15 @@ function heartbeat(run, sessionState, retryAt, lastWorkAt, now) {
   );
 }
 
-const signalLabels = {
-  received: "Signal empfangen",
-  outbox_sent: "Signal gesendet",
-  outbox_failed: "Signal-Versand fehlgeschlagen",
-  outbox_uncertain: "Signal-Zustellung unklar",
-};
-
-export function signalLogLine(event) {
-  const label =
-    Object.hasOwn(signalLabels, event.kind) && signalLabels[event.kind];
-
-  if (!label) {
-    return null;
-  }
-  const raw = typeof event.message === "string" ? event.message : "";
-  if (
-    /-----BEGIN |\b(?:gh[pousr]_|github_pat_)|\b(?:token|passwort|password|api[-_ ]?key|secret)\s*[:=]/iu.test(
-      raw,
-    )
-  ) {
-    return label + " (Text ausgeblendet).";
-  }
-  const clean = raw.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ").trim();
-  const chars = Array.from(clean);
-  const excerpt =
-    chars.slice(0, 280).join("") + (chars.length > 280 ? "…" : "");
-
-  return excerpt ? label + ": " + excerpt : label + ".";
-}
-
-async function defaultSignalActivity(run, cursor) {
-  const { readSignalActivity } = await import("./signal-activity.mjs");
-
-  return readSignalActivity(run, cursor);
-}
-
-// Record process state changes separately from the project-scoped Signal feed.
+// Only report operational changes. Conversations stay in the private chat.
 export function reportChanges(before, after, emit) {
-  if (before.workspaceReady !== true && after.workspaceReady === true) {
+  if (before.workspaceReady !== true && after.workspaceReady === true)
     emit(
       after.checkout && after.checkout === after.worktree
         ? "Projektordner bereit."
         : "Projekt-Worktree bereit.",
     );
-  }
-  if (!before.sessionID && after.sessionID) {
-    emit("OpenCode-Sitzung bereit.");
-  }
+  if (!before.sessionID && after.sessionID) emit("OpenCode-Sitzung bereit.");
   if (
     before.sessionID &&
     !after.sessionID &&
@@ -271,19 +189,36 @@ export function reportChanges(before, after, emit) {
     emit(
       "Die bisherige OpenCode-Sitzung fehlt. Ralph legt eine neue Sitzung für denselben Lauf an.",
     );
-  } else if (before.signalConnection !== after.signalConnection) {
-    if (after.signalConnection === "ready") {
-      emit("Signal verbunden.");
-    } else if (after.signal) {
-      emit("Signal nicht erreichbar.");
+  } else if (
+    before.chatReady !== after.chatReady ||
+    before.pushDevices !== after.pushDevices ||
+    before.mobile !== after.mobile
+  ) {
+    if (!after.chatReady) emit("OpenCode-Hauptchat nicht erreichbar.");
+    else {
+      const message = {
+        ready: "iPhone: im Hauptchat „Always Notify“ prüfen.",
+        callback: "iPhone: „Always Notify“ aktiv. Empfang am Gerät prüfen.",
+        native: "iOS-Gerät registriert. Empfang am Gerät prüfen.",
+        muted: "Mitteilungen pausiert oder im Chat stummgeschaltet.",
+        expired: "iPhone: abgelaufen. „Always Notify“ im Hauptchat erneuern.",
+        off: "iPhone: „Always Notify“ im Hauptchat einschalten.",
+        missing: "iPhone: Mobil-Erweiterung im Setup prüfen.",
+      }[after.mobile];
+      emit(
+        "OpenCode-Hauptchat bereit. " +
+          (after.pushDevices == null
+            ? ""
+            : `Native Push-Geräte: ${after.pushDevices}. `) +
+          (message ?? "iPhone-Status ungeklärt."),
+      );
     }
   }
   if (
-    after.active?.question?.pending?.id &&
-    after.active.question.pending.id !== before.active?.question?.pending?.id
-  ) {
+    after.active?.question?.answer?.id &&
+    after.active.question.answer.id !== before.active?.question?.answer?.id
+  )
     emit("Antwort auf eine offene Frage erfasst.");
-  }
   const active = after.active;
   const pr = active?.pr?.number;
   if (
@@ -295,29 +230,36 @@ export function reportChanges(before, after, emit) {
       active.observedReview &&
       active.observedReview !== before.active?.observedReview
     ) {
-      const reason =
-        after.signalConnection !== "ready" && after.signal
-          ? "Ralph wartet auf die Signal-Verbindung."
-          : active.question?.requestId
-            ? "Ralph wartet auf die Antwort zur Signal-Frage."
-            : "Ralph wartet, bis die OpenCode-Sitzung frei ist.";
-
+      const reason = !after.chatReady
+        ? "Ralph wartet auf den Hauptchat."
+        : active.question?.requestId
+          ? "Ralph wartet auf deine Antwort im Hauptchat."
+          : "Ralph wartet, bis die OpenCode-Sitzung frei ist.";
       emit("Neues GitHub-Review zu PR #" + pr + " eingegangen. " + reason);
     }
     if (
       active.handledReviewIds?.length >
       (before.active?.handledReviewIds?.length ?? 0)
-    ) {
+    )
       emit("GitHub-Review zu PR #" + pr + " für OpenCode vorgemerkt.");
-    }
   }
-  if ((after.pendingNotifications ?? 0) > (before.pendingNotifications ?? 0)) {
-    emit("Signal-Meldung zur Zustellung vorgemerkt.");
-  }
+  if ((after.pendingNotifications ?? 0) > (before.pendingNotifications ?? 0))
+    emit("Meldung für den Hauptchat vorgemerkt.");
   const notice = after.lastNotification;
-  if (notice?.error && notice.error !== before.lastNotification?.error) {
-    emit("Signal-Zustellung fehlgeschlagen; Ralph versucht sie erneut.");
-  }
+  if (notice?.error && notice.error !== before.lastNotification?.error)
+    emit("OpenCode-Meldung noch offen; Ralph versucht es erneut.");
+  if (
+    (notice?.state === "uncertain" &&
+      (before.lastNotification?.state !== "uncertain" ||
+        notice.messageKey !== before.lastNotification?.messageKey)) ||
+    (after.chatForm?.mobile === "uncertain" &&
+      before.chatForm?.mobile !== "uncertain") ||
+    (after.mergeReminder?.delivery === "uncertain" &&
+      before.mergeReminder?.delivery !== "uncertain")
+  )
+    emit(
+      "Push-Übergabe ungewiss. Bitte im Hauptchat nachsehen. Diese Meldung wird nicht erneut versandt.",
+    );
 }
 
 function runTick(executable, args, { cwd, env, signal, timeoutMs }) {
@@ -332,51 +274,38 @@ function runTick(executable, args, { cwd, env, signal, timeoutMs }) {
       detached: group,
       stdio: ["ignore", "pipe", "ignore"],
     });
-
     let stdout = "";
     let overflow = false;
     let timedOut = false;
     let killTimer;
     const killTick = (name) => {
-      if (!child.pid) {
-        return;
-      }
+      if (!child.pid) return;
       if (!group) {
         child.kill(name);
-
         return;
       }
       try {
         process.kill(-child.pid, name);
       } catch (error) {
-        if (error.code !== "ESRCH") {
-          child.kill(name);
-        }
+        if (error.code !== "ESRCH") child.kill(name);
       }
     };
-
     const stop = () => {
       killTick("SIGTERM");
       killTimer ??= setTimeout(() => killTick("SIGKILL"), 3000);
       killTimer.unref();
     };
-
     signal?.addEventListener("abort", stop, { once: true });
-    if (signal?.aborted) {
-      stop();
-    }
+    if (signal?.aborted) stop();
     const watchdog =
       timeoutMs &&
       setTimeout(() => {
         timedOut = true;
         stop();
       }, timeoutMs);
-
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
-      if (overflow) {
-        return;
-      }
+      if (overflow) return;
       stdout += chunk;
       if (stdout.length > maxOutput) {
         overflow = true;
@@ -388,22 +317,17 @@ function runTick(executable, args, { cwd, env, signal, timeoutMs }) {
       clearTimeout(watchdog);
       clearTimeout(killTimer);
       signal?.removeEventListener("abort", stop);
-      if (signal?.aborted || overflow || timedOut) {
-        killTick("SIGKILL");
-      }
-      if (signal?.aborted) {
-        reject(signal.reason);
-      } else if (timedOut) {
+      if (signal?.aborted || overflow || timedOut) killTick("SIGKILL");
+      if (signal?.aborted) reject(signal.reason);
+      else if (timedOut)
         reject(
           Object.assign(new Error("Ralph-Zeitlimit"), { code: "ETIMEDOUT" }),
         );
-      } else if (overflow || code !== 0) {
+      else if (overflow || code !== 0)
         reject(
           Object.assign(new Error("Ralph-Tick fehlgeschlagen."), { code }),
         );
-      } else {
-        resolve({ stdout });
-      }
+      else resolve({ stdout });
     });
   });
 }
@@ -421,16 +345,14 @@ export async function supervise(
     acquire = lock,
     emit = () => {},
     now = Date.now,
-    signalActivity = defaultSignalActivity,
     deadline = workerDeadline,
   } = {},
 ) {
   const unlock = acquire(info.directory, "supervisor");
-  if (!unlock) {
+  if (!unlock)
     throw new Error(
       "Ralph läuft bereits für dieses Projekt. Beende den laufenden Prozess im anderen Terminal mit Strg+C.",
     );
-  }
   let pulse;
   try {
     let failures = 0;
@@ -475,12 +397,15 @@ export async function supervise(
           fresh.checkout !== info.checkout ||
           fresh.worktree !== info.checkout ||
           fresh.repo !== info.repo ||
-          !fresh.signal ||
+          fresh.channel !== "opencode" ||
           flow.setupPending ||
           flow.started ||
           flow.beta ||
           flow.nextRecovered ||
-          !flow.setupReady
+          !flow.setupReady ||
+          flow.setupReady.profile !==
+            previous.epicLifecycle.setupReady.profile ||
+          flow.setupReady.sha !== previous.epicLifecycle.setupReady.sha
         ) {
           throw new Error("Ralph-Status vor dem ersten Start prüfen.");
         }
@@ -489,30 +414,6 @@ export async function supervise(
         return fresh;
       });
     }
-    let cursor = null;
-    let activityUnreadable = false;
-    const pollActivity = async (run) => {
-      if (!run.signal) {
-        return;
-      }
-      try {
-        const batch = await signalActivity(run, cursor);
-        cursor = batch.cursor;
-        for (const event of batch.events) {
-          const line = signalLogLine(event);
-          if (line) {
-            emit(line);
-          }
-        }
-        activityUnreadable = false;
-      } catch {
-        if (!activityUnreadable) {
-          emit("Signal-Verlauf für das Terminal gerade nicht lesbar.");
-        }
-        activityUnreadable = true;
-      }
-    };
-
     let lastStatus;
     let nextWorkAt = 0;
     let lastError;
@@ -523,52 +424,39 @@ export async function supervise(
     pulse = setInterval(() => {
       emit(heartbeat(previous, sessionState, retryAt, lastWorkAt, now()));
     }, heartbeatMs);
-    await pollActivity(previous);
     while (!signal?.aborted) {
       let retryDelay;
-      const signalOnly = canPollSignal(previous) && now() < nextWorkAt;
+      const chatOnly = canPollChat(previous) && now() < nextWorkAt;
       try {
         const { stdout } = await runWorker(
           process.execPath,
-          [filename, signalOnly ? "signal-tick" : "tick"],
+          [filename, chatOnly ? "chat-tick" : "tick"],
           {
             cwd: info.checkout,
             env: workerEnv,
             signal,
-            timeoutMs: deadline(previous, signalOnly),
+            timeoutMs: deadline(previous, chatOnly),
           },
         );
-
-        if (signal?.aborted) {
-          break;
-        }
+        if (signal?.aborted) break;
         const result = JSON.parse(stdout);
-        if (!result || typeof result.changed !== "boolean") {
+        if (!result || typeof result.changed !== "boolean")
           throw new Error("Fehlender Tick-Status.");
-        }
         failures = 0;
-        if (!signalOnly) {
-          if (!result.busy) {
-            lastWorkAt = now();
-          }
+        if (!chatOnly) {
+          if (!result.busy) lastWorkAt = now();
           sessionState = result.sessionState;
           retryAt = result.retryAt;
           nextWorkAt = now() + (result.changed ? 50 : idlePollMs);
-          if (Number.isSafeInteger(retryAt) && retryAt > now()) {
+          if (Number.isSafeInteger(retryAt) && retryAt > now())
             nextWorkAt = Math.min(nextWorkAt, retryAt);
-          }
-        } else if (result.advance) {
-          nextWorkAt = now();
-        }
+        } else if (result.advance) nextWorkAt = now();
       } catch (error) {
-        if (signal?.aborted) {
-          break;
-        }
+        if (signal?.aborted) break;
         failures++;
         const code = Number.isSafeInteger(error?.code)
           ? " (" + error.code + ")"
           : "";
-
         const timedOut = error?.code === "ETIMEDOUT";
         try {
           journal.edit((run) => {
@@ -577,18 +465,15 @@ export async function supervise(
               : "Ralph-Arbeitsschritt wird neu gestartet" + code + ".";
           });
         } catch (writeError) {
-          if (!journalBusy(writeError)) {
-            throw writeError;
-          }
+          if (!journalBusy(writeError)) throw writeError;
           emit(
             "Laufjournal belegt. Der nächste Prüfschritt liest den gespeicherten Stand erneut.",
           );
         }
-        if (!timedOut && failures === 1) {
+        if (!timedOut && failures === 1)
           emit(
             "Ralph-Arbeitsschritt beendet" + code + ". Neuer Versuch folgt.",
           );
-        }
         retryDelay = Math.min(60000, 1000 * 2 ** Math.min(failures - 1, 6));
         retryAt = now() + retryDelay;
       }
@@ -596,30 +481,24 @@ export async function supervise(
       try {
         current = journal.read();
       } catch (readError) {
-        if (!journalBusy(readError)) {
-          throw readError;
-        }
+        if (!journalBusy(readError)) throw readError;
         emit(
           "Laufjournal vorübergehend belegt. Erneute Prüfung in fünf Sekunden.",
         );
-        nextWorkAt = now() + signalPollMs;
-        retryDelay = signalPollMs;
+        nextWorkAt = now() + chatPollMs;
+        retryDelay = chatPollMs;
         current = previous;
       }
       reportChanges(
-        lastStatus ? previous : { ...previous, signalConnection: undefined },
+        lastStatus ? previous : { ...previous, chatReady: undefined },
         current,
         emit,
       );
-      await pollActivity(current);
       const label = status(current, sessionState);
       const error = current.error && cause(current.error);
-      if (error && error !== lastError) {
-        emit(error + retryHint(retryAt, now()));
-      }
-      if (!error && lastError) {
+      if (error && error !== lastError) emit(error + retryHint(retryAt, now()));
+      if (!error && lastError)
         emit("Ralph arbeitet wieder ohne gemeldeten Fehler.");
-      }
       lastError = error;
       if (label !== lastStatus) {
         emit(label);
@@ -633,15 +512,10 @@ export async function supervise(
         const untilWork = Math.max(0, nextWorkAt - now());
         const nextDelay =
           retryDelay ??
-          (canPollSignal(current)
-            ? Math.min(signalPollMs, untilWork)
-            : untilWork);
-
+          (canPollChat(current) ? Math.min(chatPollMs, untilWork) : untilWork);
         await delay(nextDelay, undefined, { signal });
       } catch (error) {
-        if (!signal?.aborted) {
-          throw error;
-        }
+        if (!signal?.aborted) throw error;
       }
     }
   } finally {
@@ -659,9 +533,7 @@ export async function runForeground(
   const controller = new AbortController();
   const terminate = () => controller.abort();
   const names = ["SIGINT", "SIGTERM", "SIGHUP"];
-  for (const name of names) {
-    signals.on(name, terminate);
-  }
+  for (const name of names) signals.on(name, terminate);
   try {
     await supervise(info, journal, {
       ...options,
@@ -669,8 +541,6 @@ export async function runForeground(
       emit: (line) => output("[" + new Date().toISOString() + "] " + line),
     });
   } finally {
-    for (const name of names) {
-      signals.off(name, terminate);
-    }
+    for (const name of names) signals.off(name, terminate);
   }
 }

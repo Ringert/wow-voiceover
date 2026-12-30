@@ -1,5 +1,7 @@
 # Themenübergreifendes Wissen
 
+[Projekt einrichten oder ändern](../project/project-initialization.md) · [Testwege und Infrastruktur](../project/setup-infrastructure.md) · [Ralph im privaten Ziel](../project/epic-loop.md) (hier deaktiviert)
+
 Diese Synthesen verbinden mehrere Detailseiten. Sie dienen dem Verständnis und der gezielten Auswahl; vollständige einschlägige Regeln und Rollenverträge bleiben maßgeblich. Zurück zum [Hauptindex](../index.md).
 
 ## Zusammenhänge

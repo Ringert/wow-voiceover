@@ -35,7 +35,6 @@
     }
   },
   "experimental": { "subagent_depth": 2 },
-  "plugins": ["./tools/quality/delegation"],
   "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }],
   "mcp": {
     "servers": {
@@ -45,16 +44,6 @@
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 15000, "execution": 900000 }
-      },
-      "signal": {
-        "type": "local",
-        "command": [
-          "/opt/codex-signal-bridge/node",
-          "/opt/codex-signal-bridge/src/cli.mjs",
-          "mcp"
-        ],
-        "codemode": false,
-        "timeout": { "startup": 30000, "execution": 65000 }
       }
     }
   }

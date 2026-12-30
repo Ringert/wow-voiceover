@@ -1,14 +1,16 @@
 import { createRequire } from "node:module";
+import { projectRoot } from "./root.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { importCode, requireSharp } from "./assets.mjs";
+import { chatTool } from "./chat.mjs";
 import { checkGroup, checkStaging, publish, snapshot } from "./gallery.mjs";
 import { prepareRound } from "./proposals.mjs";
 import { workspace } from "./workspace.mjs";
-import { maxScreenshots } from "../signal-bridge/src/screenshots.mjs";
+import { maxScreenshots } from "../runtime/screenshots.mjs";
 
 // Use the pinned MCP SDK shipped in the Dev Container. Listing tools needs
 // neither a running Docker daemon nor a Penpot account.
-const require = createRequire("/opt/penpot/package.json");
+const require = createRequire("/opt/codex-runtime/package.json");
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const {
   StdioServerTransport,
@@ -21,7 +23,38 @@ const {
 
 const string = { type: "string", minLength: 1 };
 const number = { type: "integer", minimum: 1 };
+const images = {
+  type: "array",
+  items: string,
+  minItems: 1,
+  maxItems: maxScreenshots,
+};
 const definitions = [
+  [
+    "image_preview",
+    "Nur Original-Hauptchat, ohne open: 1–4 geprüfte eigene Bilder aus .local/screenshots/ als PNGs im Chat zeigen. Dateinamen und SHA-256 in gleicher Reihenfolge. reviewed erst nach Sicht- und Datenschutzprüfung setzen. Für eine Frage blockerKey aus prepare_round oder bild:<thema>:<runde> angeben; danach image_question.",
+    {
+      screenshots: images,
+      sha256: images,
+      reviewed: { type: "boolean", const: true },
+      blockerKey: string,
+    },
+  ],
+  [
+    "image_question",
+    "Nur Original-Hauptchat: nach image_preview genau eine native Fragekarte mit eigener Antwort öffnen. captions beschreiben die Bilder in Reihenfolge. Danach image_status mit wait:true.",
+    { handle: string, title: string, question: string, captions: images },
+  ],
+  [
+    "image_status",
+    "Nur Original-Hauptchat: offene Bildrunde lesen, mit wait:true bis zu zehn Minuten auf die Antwort derselben Karte warten. Bei uncertain keine zweite Frage.",
+    { wait: { type: "boolean" } },
+  ],
+  [
+    "image_finish",
+    "Nur Original-Hauptchat: nach Sicherung der Antwort oder des Abbruchs die Karte abschließen. Nur eine ausdrückliche Wahl erlaubt die Übernahme eines Entwurfs.",
+    { handle: string },
+  ],
   [
     "open",
     "Startet das selbst gehostete Penpot für eine App im Dev Container. Das App-Kürzel bestimmt den Ordner unter mockups/. Nur ein Designer je Worktree.",
@@ -59,7 +92,7 @@ const definitions = [
   ],
   [
     "prepare_round",
-    "Grunddesign: 1–4 oberste Boards „vorschlag / Kurzname“ in der angegebenen Reihenfolge als PNGs in .local/screenshots/ ablegen. Liefert Auswahl, blockerKey und screenshots für den Hauptchat. Kein Versand, kein Galerieexport.",
+    "Grunddesign: 1–4 oberste Boards „vorschlag / Kurzname“ in der angegebenen Reihenfolge als PNGs in .local/screenshots/ ablegen. Liefert choices, blockerKey, screenshots und sha256 für den Hauptchat. Kein Versand, kein Galerieexport.",
     {
       round: number,
       boards: {
@@ -94,7 +127,7 @@ const tools = definitions.map(([name, description, properties]) => ({
     properties,
     additionalProperties: false,
     required: Object.keys(properties).filter(
-      (key) => !["member", "remove"].includes(key),
+      (key) => !["member", "remove", "blockerKey", "wait"].includes(key),
     ),
   },
 }));
@@ -275,7 +308,6 @@ async function exportState(signal, boards) {
     const layout = await execute(
       `await (${measureText})(penpot, ${JSON.stringify(boards)}); return true;`,
     );
-
     if (layout.isError) {
       throw new Error("Textpositionen vor dem Penpot-Export prüfen.");
     }
@@ -364,6 +396,17 @@ async function perform({ name, arguments: args = {}, _meta }, signal) {
   const owner = _meta?.["ai.opencode/sessionID"];
   if (typeof owner !== "string" || !owner) {
     throw new Error("Eine OpenCode-Sitzung wird benötigt.");
+  }
+  if (name.startsWith("image_") && tools.some((tool) => tool.name === name)) {
+    const { projectOpenCode } = await import("../runtime/opencode.mjs");
+    return chatTool(
+      projectRoot,
+      owner,
+      name,
+      args,
+      await projectOpenCode(),
+      signal,
+    );
   }
   if (name === "open") {
     return open(args.app, owner, signal);

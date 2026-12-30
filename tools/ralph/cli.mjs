@@ -1,27 +1,40 @@
 #!/usr/bin/env node
-import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { repositoryFromRemote } from "../story-link/github.mjs";
+import { savedRun } from "../setup/inventory.mjs";
+import { verifyBranches } from "../setup/branches.mjs";
 import { tick } from "./engine.mjs";
 import { epicProfile } from "./epic-state.mjs";
 import { checkPolicy, epicPolicy } from "./epic-policy.mjs";
-import { git, locate, readConfig } from "./project-profile.mjs";
+import {
+  commonDirectory,
+  git,
+  locate,
+  readConfig,
+} from "./project-profile.mjs";
 import { recordDiagnosis } from "./epic-diagnosis.mjs";
 import { createEpicGitHub, epicBranch } from "./epic-github.mjs";
-import { branchPolicy, recoverRemote } from "./remote-recovery.mjs";
+import { branchPolicy } from "./remote-recovery.mjs";
 import { Journal, control, receive, view } from "./state.mjs";
 import { runForeground, supervise } from "./foreground.mjs";
-import { findSignalRecovery, stageRalphRestart } from "./restart-recovery.mjs";
+import { stageRalphRestart } from "./restart-recovery.mjs";
+import {
+  activateSettings,
+  deliveryOverride,
+  effectiveConfig,
+  profileHash,
+  readSettings,
+} from "./settings.mjs";
 
 export { locate, readConfig, supervise };
 
 const filename = fileURLToPath(import.meta.url);
 const usage =
-  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --signal --setup | start <GitHub URL> [--goal <product goal>] [--signal] | epic-check | epic-feedback-input <number> --session <id> --operation <key> | claim | wait | progress | report";
+  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --setup | start <GitHub URL> [--goal <product goal>] | epic-feedback-input <number> --session <id> --operation <key> | claim | wait [--choice <Auswahl> ...] | progress | report";
 
 // Check the same baseline at handoff and again when the owner starts Ralph.
 // A pre-existing feature branch would resume different work in the checkout.
@@ -64,9 +77,7 @@ export function ensureWorkspace({
   if (origin !== repo) {
     throw new Error("The recorded checkout origin changed.");
   }
-  if (worktree === checkout) {
-    return;
-  }
+  if (worktree === checkout) return;
   if (!existsSync(worktree)) {
     if (workspaceReady) {
       throw new Error(
@@ -93,15 +104,10 @@ export function ensureWorkspace({
     );
   }
   const root = realpathSync(git(worktree, "rev-parse", "--show-toplevel"));
-  const common = (where) =>
-    realpathSync(
-      git(where, "rev-parse", "--path-format=absolute", "--git-common-dir"),
-    );
-
   if (
     root !== realpathSync(worktree) ||
     root === realpathSync(checkout) ||
-    common(root) !== common(checkout)
+    commonDirectory(root) !== commonDirectory(checkout)
   ) {
     throw new Error(
       "The private Ralph worktree is not attached to this checkout.",
@@ -116,7 +122,7 @@ export function prepareEpicCheckout(
   { prepared = false } = {},
 ) {
   const branch = epicBranch(run.active.item);
-  if (!/^feature\/epic-[1-9]\d*(?:-r[1-9]\d*)?$/.test(branch)) {
+  if (!/^feature\/(?:epic|bug)-[1-9]\d*(?:-r[1-9]\d*)?$/.test(branch)) {
     throw new Error("Ralph-Arbeitsordner: kein gültiger Epic-Branch.");
   }
   const cwd = run.checkout;
@@ -143,7 +149,6 @@ export function prepareEpicCheckout(
         ready.sha,
       );
     }
-
     return;
   }
   if (prepared) {
@@ -152,15 +157,11 @@ export function prepareEpicCheckout(
         "Ralph-Arbeitsordner: wechsle zurück auf " + branch + ".",
       );
     }
-
     return;
   }
   const recovering =
     run.active.recoveringCheckout || Boolean(run.active.recoveryReason);
-
-  if (current === branch && recovering) {
-    return;
-  }
+  if (current === branch && recovering) return;
   if (
     !recovering &&
     git(cwd, "status", "--porcelain", "--untracked-files=normal")
@@ -172,8 +173,7 @@ export function prepareEpicCheckout(
   const previous = run.lastDelivery?.item && epicBranch(run.lastDelivery.item);
   const failed =
     run.active.correction &&
-    epicBranch({ kind: "epic", number: run.active.correction.number });
-
+    epicBranch({ kind: "epic", ...run.active.correction });
   if (
     current !== integrationBranch &&
     current !== branch &&
@@ -188,20 +188,14 @@ export function prepareEpicCheckout(
         " auschecken.",
     );
   }
-  if (current === branch) {
-    return;
-  }
+  if (current === branch) return;
 
   const exists = (fullRef) => {
     try {
       git(cwd, "show-ref", "--verify", "--quiet", fullRef);
-
       return true;
     } catch (error) {
-      if (error.status !== 1) {
-        throw error;
-      }
-
+      if (error.status !== 1) throw error;
       return false;
     }
   };
@@ -219,9 +213,7 @@ export function prepareEpicCheckout(
         "refs/heads/" + branch,
       );
     } catch (error) {
-      if (error.status !== 2) {
-        throw error;
-      }
+      if (error.status !== 2) throw error;
       source = integrationBranch;
     }
     base = "refs/remotes/origin/" + source;
@@ -234,7 +226,7 @@ export function prepareEpicCheckout(
     );
   }
   // The next foreground tick loads this checkout's code again. Do not silently
-  // switch to an older controller, and never rebase or rewrite a user's branch.
+  // switch to an older Ralph version or rewrite a user's branch.
   try {
     git(
       cwd,
@@ -244,12 +236,13 @@ export function prepareEpicCheckout(
       base ?? "refs/heads/" + branch,
       "--",
       "tools/ralph",
+      "tools/runtime",
+      "tools/communication",
+      ".opencode/plugins/ralph",
       "tools/story-link",
     );
   } catch (error) {
-    if (error.status !== 1) {
-      throw error;
-    }
+    if (error.status !== 1) throw error;
     throw new Error(
       "Ralph-Arbeitsordner: " +
         branch +
@@ -267,17 +260,14 @@ export function prepareEpicCheckout(
   );
 }
 
-async function integrations(info, config, { githubOnly = false } = {}) {
+async function integrations(info, config, run) {
   const { createGitHub } = await import("./github.mjs");
   const epic = epicProfile(config.epicFlow);
+  const override = deliveryOverride(info, run);
   if (epic) {
-    epic.policy = epicPolicy(info.repo, config.epicPolicy);
-    if (!epic.policy) {
+    epic.policy = epicPolicy(info.repo, config.epicPolicy, config.deployment);
+    if (!epic.policy)
       throw new Error("Merge und Testweg zuerst mit npm run setup einrichten.");
-    }
-  }
-  if (epic && !githubOnly && config.signal !== true) {
-    throw new Error("Im Epic-Profil signal auf true setzen.");
   }
   const epicGitHub =
     epic &&
@@ -285,11 +275,8 @@ async function integrations(info, config, { githubOnly = false } = {}) {
       directory: info.checkout,
       repo: info.repo,
       config: epic,
+      deliveryTargets: override?.policy.targets,
     });
-
-  if (githubOnly) {
-    return { epic: epic && { config: epic, github: epicGitHub } };
-  }
   const github = createGitHub({
     directory: info.checkout,
     repo: info.repo,
@@ -303,7 +290,7 @@ async function integrations(info, config, { githubOnly = false } = {}) {
   const sessions = async () => {
     if (!api) {
       const { connectSessions } = await import("./session.mjs");
-      api = await connectSessions();
+      api = await connectSessions({ repo: info.repo });
     }
 
     return api;
@@ -314,9 +301,8 @@ async function integrations(info, config, { githubOnly = false } = {}) {
     projectRoot: info.worktree,
     handoffRoot: join(info.directory, "handoffs"),
     acceptance: config.acceptance,
-    deployment: config.deployment,
-    automaticAcceptance: epic?.policy?.feedback === "continue",
-    targets: epic?.policy?.targets,
+    deployment: override?.deployment ?? config.deployment,
+    targets: override?.policy.targets ?? epic?.policy?.targets,
     integrationBranch: epic?.branch,
   });
 
@@ -325,13 +311,27 @@ async function integrations(info, config, { githubOnly = false } = {}) {
       ensureWorkspace({ ...run, integrationBranch: epic?.branch ?? "main" }),
     epic: epic && {
       config: epic,
-      currentProfile: () => currentProfile(info),
+      deliveryOverride: override && {
+        profile: override.profile,
+        sha: override.sha,
+        targets: override.policy.targets,
+        valid: () =>
+          currentProfile(info, override.project) === override.profile,
+      },
+      currentProfile: () => currentProfile(info, config.settings),
+      verifyMergeRules: () =>
+        verifyBranches(info, {
+          github: {
+            ...config.settings.github,
+            protectMain: false,
+            staging: false,
+          },
+        }),
       github: epicGitHub,
       prepareCheckout(run, options) {
         const ready = run.epicLifecycle?.setupReady;
-        if (ready && ready.profile !== currentProfile(info)) {
+        if (ready && ready.profile !== currentProfile(info, config.settings))
           return false;
-        }
         const result = prepareEpicCheckout(run, epic.branch, options);
         if (result !== false && !options?.prepared) {
           branchPolicy(info.directory, run.active.item, epic.policy, true);
@@ -340,39 +340,26 @@ async function integrations(info, config, { githubOnly = false } = {}) {
         return result;
       },
       setupHead: (item) => setupHead(info, item),
-      setupSignal: (api) =>
-        api.checkSetupSignal({
-          directory: info.checkout,
-          remote: git(info.checkout, "remote", "get-url", "origin"),
-        }),
+      checkChat: (api) => api.checkChat({ directory: info.checkout }),
     },
     github,
     sessions,
     delivery,
-    signal: config.signal === true,
+    settings: config.settings,
     profile: profileHash(config),
   };
 }
 
-function profileHash(config) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify(
-        config.epicFlow ? config : [config.acceptance, config.deployment],
-      ),
-    )
-    .digest("hex");
+export function currentProfile(info, project) {
+  return profileHash(effectiveConfig(info, null, project));
 }
 
-export function currentProfile(info) {
-  return profileHash(readConfig(info.directory));
-}
-
-export function setupIntegrations(info) {
-  return integrations(
-    { ...info, worktree: info.checkout },
-    readConfig(info.directory),
-  );
+export async function setupIntegrations(info, project) {
+  const config = effectiveConfig(info, null, project);
+  return {
+    ...(await integrations({ ...info, worktree: info.checkout }, config)),
+    config,
+  };
 }
 
 // Run under the supervisor lock, before creating a session or releasing any
@@ -380,48 +367,26 @@ export function setupIntegrations(info) {
 async function checkFirstStart(info, journal, run, adapters) {
   const flow = run.epicLifecycle;
   const ready = flow.setupReady;
-  const config = readConfig(info.directory);
+  const config = effectiveConfig(info, run);
   const deps = await adapters({ ...info, worktree: info.checkout }, config);
   const changed =
     "Die Übergabe hat sich geändert. Bitte npm run setup erneut öffnen.";
 
-  if (
-    !deps.epic?.config?.policy ||
-    !deps.signal ||
-    deps.profile !== ready.profile
-  ) {
+  if (!deps.epic?.config?.policy || deps.profile !== ready.profile) {
     throw new Error(changed);
   }
-  checkPolicy(flow, deps.epic.config.policy, deps.profile);
-  if (!(await deps.epic.github.preflight({ access: true }))) {
+  checkPolicy(flow, deps.epic.config.policy);
+  if (!(await deps.epic.github.preflight({ access: true })))
     throw new Error(changed);
-  }
-  const item = await deps.github.select({
-    completed: journal.completed(),
-    epicOnly: true,
-    setup: true,
-  });
-
-  if (
-    !item ||
-    item.id !== ready.id ||
-    item.number !== ready.number ||
-    item.setupRevision !== ready.revision ||
-    !(await deps.github.verifyEpic(item)) ||
-    deps.epic.setupHead(item) !== ready.sha
-  ) {
-    throw new Error(changed);
-  }
+  verifyBranches(info, config.settings);
+  if (deps.epic.setupHead() !== ready.sha) throw new Error(changed);
   const api = await deps.sessions();
   const directory = info.checkout;
-  const { route } = await api.checkSetupSignal({
-    directory,
-    remote: git(directory, "remote", "get-url", "origin"),
-  });
+  const { projectID } = await api.checkChat({ directory });
 
   if (
-    route !== ready.signalRoute ||
-    !route ||
+    projectID !== ready.projectID ||
+    !projectID ||
     (run.sessionID &&
       (await api.inspect({ directory, sessionID: run.sessionID })).state !==
         "idle") ||
@@ -443,17 +408,15 @@ function feedbackRound(run, { session, operation }) {
   ) {
     throw new Error("Feedback-Runde oder Projektchat hat sich geändert.");
   }
-
   return beta;
 }
 
 function readFeedbackPoint(info, target, values) {
-  // Read only the assigned feedback while the controller owns the journal.
+  // Read only the assigned feedback while Ralph owns the journal.
   const db = new DatabaseSync(join(info.directory, "journal.sqlite"), {
     readOnly: true,
     timeout: 5000,
   });
-
   try {
     const row = db.prepare("SELECT data FROM run WHERE id=1").get();
     const run = row && JSON.parse(row.data);
@@ -479,7 +442,6 @@ function readFeedbackPoint(info, target, values) {
       throw new Error("Kein offener Feedbackpunkt mit dieser Nummer.");
     }
     const { id, text } = open[number - 1];
-
     return { id, text };
   } finally {
     db.close();
@@ -502,7 +464,7 @@ export async function main(
     options: {
       help: { type: "boolean", short: "h" },
       goal: { type: "string" },
-      signal: { type: "boolean" },
+      choice: { type: "string", multiple: true },
       setup: { type: "boolean" },
       review: { type: "string", multiple: true },
       operation: { type: "string" },
@@ -528,7 +490,6 @@ export async function main(
       ![
         "start",
         "arm",
-        "epic-check",
         "epic-feedback-input",
         "epic-feedback-report",
         "epic-diagnosis-report",
@@ -537,7 +498,7 @@ export async function main(
         "resume",
         "stop",
         "tick",
-        "signal-tick",
+        "chat-tick",
         "claim",
         "report",
         "progress",
@@ -553,61 +514,8 @@ export async function main(
     throw new Error("Supply a product goal with start.");
   }
   const info = locate(cwd, env);
-  if (command === "epic-check") {
-    const deps = await adapters(info, readConfig(info.directory), {
-      githubOnly: true,
-    });
-
-    if (!deps.epic) {
-      throw new Error("Epic-Modus ist nicht eingerichtet.");
-    }
-    output(JSON.stringify(await deps.epic.github.seed()));
-
-    return;
-  }
   const missingJournal = !existsSync(join(info.directory, "journal.sqlite"));
-  let recovery;
-  if (launch && missingJournal) {
-    const config = readConfig(info.directory);
-    if (
-      !config.epicFlow ||
-      info.directory !== join(info.checkout, ".local", "ralph", info.repo)
-    ) {
-      throw new Error(
-        "Ralphs Projektprofil fehlt. Führe zuerst npm run setup aus.",
-      );
-    }
-    const deps = await adapters({ ...info, worktree: info.checkout }, config);
-    if (!deps.epic || !deps.signal) {
-      throw new Error(
-        "Wiederanlauf braucht das eingerichtete Epic- und Signal-Profil.",
-      );
-    }
-    const active = await recoverRemote(
-      deps,
-      git(info.checkout, "branch", "--show-current"),
-      info.directory,
-    );
-
-    const checkoutMove = await findSignalRecovery(info, env);
-    if (active && !checkoutMove) {
-      throw new Error(
-        "Vorhandene Epic-Arbeit ohne frühere Signal-Bindung. Wiederanlauf in npm run setup prüfen.",
-      );
-    }
-    if (checkoutMove && checkoutMove.worktree !== info.checkout) {
-      throw new Error(
-        "Die Signal-Bindung gehört zu einem anderen Arbeitsordner. In npm run setup prüfen.",
-      );
-    }
-    recovery = {
-      active,
-      checkoutMove,
-      policy: deps.epic.config?.policy,
-      profile: deps.profile,
-    };
-  }
-  if (!recovery && !["start", "arm"].includes(command) && missingJournal) {
+  if (!["start", "arm"].includes(command) && missingJournal) {
     if (command === "status") {
       output(
         JSON.stringify({
@@ -623,26 +531,66 @@ export async function main(
       "Ralph ist für dieses Projekt noch nicht eingerichtet. Führe zuerst npm run setup aus.",
     );
   }
-  if (["start", "arm"].includes(command)) {
-    if (missingJournal && command === "arm" && findSignalRecovery(info, env)) {
+  if (command === "status") {
+    const saved = savedRun(info, { assignedWorktree: true });
+    if (saved.channel !== "opencode") {
+      output(
+        JSON.stringify({
+          repo: saved.repo,
+          mode: saved.mode,
+          channel: "migration",
+          active: saved.active && {
+            item: saved.active.item,
+            phase: saved.active.phase,
+            pr: saved.active.pr,
+          },
+        }),
+      );
+    } else output(JSON.stringify(view(saved)));
+    return;
+  }
+  if (!missingJournal) {
+    const saved = savedRun(info, {
+      assignedWorktree:
+        !launch && !["arm", "start", "tick", "chat-tick"].includes(command),
+    });
+    if (
+      saved.channel !== "opencode" ||
+      (command === "start" && saved.epicLifecycle) ||
+      (command === "arm" && !saved.epicLifecycle?.setupPending)
+    ) {
       throw new Error(
-        "Frühere Ralph-Bindung ohne Journal. Erst Profil und Wiederanlauf prüfen; kein neues arm.",
+        "Bestehenden Ralph-Lauf im Setup abgleichen. Kein automatischer Kanal- oder Moduswechsel.",
       );
     }
-    const deps = await adapters(info, readConfig(info.directory));
+    if (launch || command === "resume")
+      effectiveConfig({ ...info, checkout: saved.checkout }, saved);
+  }
+  if (["start", "arm"].includes(command)) {
+    const deps = await adapters(info, effectiveConfig(info));
     if (command === "arm") {
-      if (!deps.epic || !values.signal) {
-        throw new Error("Arm benötigt Epic-Profil und --signal.");
-      }
+      if (!deps.epic)
+        throw new Error("Arm benötigt die eingerichtete Projekt-App.");
       if (
         info.repo === "ringert/codex-projektvorlage" ||
         info.directory !== join(info.checkout, ".local", "ralph", info.repo)
-      ) {
+      )
         throw new Error(
           "Setup nur im Zielprojekt mit dem privaten Projektprofil ausführen.",
         );
-      }
       await deps.epic.github.preflight();
+      if (missingJournal) {
+        const api = await deps.sessions();
+        await api.checkChat({ directory: info.checkout, requireUnbound: true });
+        const history = await deps.epic.github.recoveryEvidence(
+          git(info.checkout, "branch", "--show-current"),
+        );
+        if (history.active.length || history.merged) {
+          throw new Error(
+            "Vorhandene Ralph-Arbeit ohne Journal. Wiederanlauf im Setup abgleichen; kein neues arm.",
+          );
+        }
+      }
     } else if (deps.epic) {
       throw new Error(
         "Epic-Modus mit npm run setup vorbereiten und mit npm run ralph starten.",
@@ -656,7 +604,6 @@ export async function main(
   }
   if (command === "epic-feedback-input") {
     output(JSON.stringify(readFeedbackPoint(info, target, values)));
-
     return;
   }
   const journal = new Journal(info.directory);
@@ -667,11 +614,9 @@ export async function main(
         worktree: command === "arm" ? info.checkout : info.worktree,
         target,
         goal: values.goal?.trim(),
-        signal: values.signal,
         armedAt: command === "arm" ? Date.now() : null,
       });
 
-      const configured = readConfig(info.directory).signal === true;
       journal.edit((fresh) => {
         if (values.setup) {
           const flow = fresh.epicLifecycle;
@@ -707,47 +652,44 @@ export async function main(
           fresh.goal = values.goal.trim();
           fresh.initial = true;
         }
-        fresh.signalRequested = Boolean(fresh.signalRequested || values.signal);
-        fresh.signal = fresh.signalRequested || configured;
+        if (
+          fresh.channel !== "opencode" ||
+          fresh.repo !== info.repo ||
+          fresh.checkout !== info.checkout
+        )
+          throw new Error("Bestehenden Ralph-Lauf im Setup abgleichen.");
       });
     } else if (launch) {
-      if (recovery) {
-        journal.initialize({
-          ...info,
-          worktree: info.checkout,
-          signal: true,
-          target: "https://github.com/" + info.repo,
-          armedAt: Date.now(),
-          policy: recovery.active ? recovery.policy : undefined,
-          recovery,
-        });
-        output(
-          recovery.active
-            ? "Wiederanlauf: #" +
-                recovery.active.item.number +
-                " im Projektordner übernommen."
-            : "Wiederanlauf: Keine laufende Arbeit gefunden. Übergabe im Setup prüfen.",
+      const run = journal.read();
+      if (
+        run.repo !== info.repo ||
+        run.checkout !== info.checkout ||
+        run.channel !== "opencode"
+      ) {
+        throw new Error(
+          "Vorhandenen Lauf und Chat-Zuordnung im Setup übernehmen. Kein automatischer Kanalwechsel.",
         );
       }
-
       return await foreground(info, journal, {
         filename,
         output,
         env,
         beforeStart: (run) => checkFirstStart(info, journal, run, adapters),
       });
-    } else if (command === "tick" || command === "signal-tick") {
+    } else if (command === "tick" || command === "chat-tick") {
       const run = journal.read();
-      const config = readConfig(info.directory);
-      const enabled = Boolean(run.signalRequested || config.signal === true);
-      if (enabled !== run.signal) {
-        journal.edit((fresh) => {
-          fresh.signal = enabled;
-        });
+      if (
+        run.repo !== info.repo ||
+        run.checkout !== info.checkout ||
+        run.channel !== "opencode"
+      ) {
+        throw new Error("Lauf und Projektchat zuerst im Setup abgleichen.");
       }
+      const config = effectiveConfig(info, run);
       const deps = await adapters(
         { ...info, checkout: run.checkout, worktree: run.worktree },
         config,
+        run,
       );
 
       if (Boolean(run.epicLifecycle) !== Boolean(deps.epic)) {
@@ -759,10 +701,22 @@ export async function main(
         JSON.stringify(
           await tick(journal, {
             ...deps,
-            signal: enabled,
-            signalOnly: command === "signal-tick",
+            chatOnly: command === "chat-tick",
+            activate: (last) => {
+              const next = last.epicLifecycle.pendingSettings;
+              const candidate = effectiveConfig(
+                info,
+                null,
+                readSettings(info.checkout, next.sha),
+              );
+              return journal.edit(
+                (fresh) =>
+                  fresh.epicLifecycle?.pendingSettings?.profile ===
+                    next.profile && activateSettings(fresh, candidate),
+              );
+            },
             foregroundId: env.RALPH_FOREGROUND_ID,
-            restartSession: (run) => stageRalphRestart(info, journal, env, run),
+            restartSession: (run) => stageRalphRestart(info, journal, run),
           }),
         ),
       );
@@ -770,7 +724,7 @@ export async function main(
       return;
     } else if (["pause", "stop", "resume"].includes(command)) {
       control(journal, command);
-    } else if (command !== "status") {
+    } else {
       const run = journal.read();
       if (realpathSync(run.worktree) !== info.checkout) {
         throw new Error("Report from the assigned Ralph worktree.");

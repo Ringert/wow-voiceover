@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   lstatSync,
   mkdirSync,
@@ -6,16 +7,16 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   designRound,
   maxImageBytes,
   maxScreenshots,
   screenshotSelection,
-} from "../signal-bridge/src/screenshots.mjs";
+} from "../runtime/screenshots.mjs";
 import { maxPixels, requireSharp } from "./assets.mjs";
+import { projectRoot as root } from "./root.mjs";
 
-const root = resolve(import.meta.dirname, "../..");
 const boardId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/;
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 
@@ -78,7 +79,6 @@ async function preview(bytes) {
     limitInputPixels: maxPixels,
     failOn: "warning",
   });
-
   const { format, pages } = await image.metadata();
   if (format !== "png" || (pages ?? 1) !== 1) {
     throw new Error("Für jeden Vorschlag ein einzelnes PNG exportieren.");
@@ -132,7 +132,7 @@ export async function prepareRound(
     remaining -= image.length;
     if (remaining < 0) {
       throw new Error(
-        "Für Signal kleinere Vorschauen erstellen. Zusammen sind bis 12 MiB möglich.",
+        "Für OpenCode kleinere Vorschauen erstellen. Zusammen sind bis 12 MiB möglich.",
       );
     }
     images.push(image);
@@ -145,5 +145,8 @@ export async function prepareRound(
     blockerKey: selection.blockerKey,
     choices,
     screenshots: selection.screenshots,
+    sha256: images.map((image) =>
+      createHash("sha256").update(image).digest("hex"),
+    ),
   };
 }

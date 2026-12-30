@@ -110,17 +110,25 @@ export class GitHub {
   }
 
   projectKey() {
+    return GitHub.parseProjectKey(
+      this.run("gh", GitHub.projectKeyArgs(this.repo)),
+    );
+  }
+
+  static projectKeyArgs(repo) {
     // Listing distinguishes absence from denied access; a 404 is never guessed to mean unset.
-    const raw = this.run("gh", [
+    return [
       "api",
       "--hostname",
       "github.com",
-      `repos/${this.repo}/actions/variables?per_page=100`,
+      `repos/${repo}/actions/variables?per_page=100`,
       "--paginate",
       "--jq",
       "tojson",
-    ]);
+    ];
+  }
 
+  static parseProjectKey(raw) {
     const pages = raw
       .trim()
       .split("\n")
@@ -133,7 +141,8 @@ export class GitHub {
     const variables = [];
     for (const page of pages) {
       requireValue(
-        Number.isSafeInteger(page.total_count) && Array.isArray(page.variables),
+        Number.isSafeInteger(page?.total_count) &&
+          Array.isArray(page.variables),
         "Incomplete repository variables response.",
       );
       requireValue(

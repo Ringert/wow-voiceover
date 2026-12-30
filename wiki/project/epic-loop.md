@@ -2,11 +2,11 @@
 type: Playbook
 title: Ralph-Epic-Modus einrichten
 description: Den ersten Terminalstart vorbereiten, Merge und Testfreigabe getrennt wählen und einen Epic-PR nach dev begleiten.
-tags: [ralph, github, signal, beta]
+tags: [ralph, github, opencode, beta]
 status: draft
 scope: project
 sources:
-  - id: controller
+  - id: engine
     resource: ../../tools/ralph/epic-engine.mjs
   - id: git
     resource: ../../tools/ralph/epic-github.mjs
@@ -22,106 +22,72 @@ sources:
     resource: ../../tools/ralph/epic-merge.mjs
   - id: foreground
     resource: ../../tools/ralph/foreground.mjs
-  - id: signal
-    resource: ../../tools/ralph/signal-lifecycle.mjs
+  - id: settings
+    resource: ../../tools/ralph/settings.mjs
+  - id: chat
+    resource: ../../tools/communication/chat.mjs
   - id: feedback
     resource: ../../tools/ralph/epic-state.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-27T16:59:01Z"
+  at: "2026-12-29T15:09:47Z"
 ---
 
 # Ralph: Epic → Review → Beta → Testfreigabe
 
-Der öffentliche Fork bleibt auf `master`. Behalte Python 3.10, Lua, die bestehenden Story-Workflows und den separaten Codex-Ablauf bei. Für den privaten Epic-Modus fehlen hier die Voraussetzungen. Ohne separat freigegebenes privates Ziel mit `main` oder `dev` endet die Übergabe vor der Aktivierung. Ändere weder Sichtbarkeit noch Standardbranch.
+Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
-Starte im eigenen Projektterminal **`npm run setup`**. Nach erfolgreicher Übergabe gibst du die Entwicklung mit **`npm run ralph`** selbst frei. Der Befehl startet unmittelbar das vereinbarte Epic. Pro Epic gibt es einen PR nach `dev`, auch wenn `main` der Standardbranch ist.
+Starte im Projektterminal **`npm run setup`**. Nach der geprüften Erstübergabe startest du **`npm run ralph`** selbst. Pro Epic oder eigenständigem Bug gibt es einen PR nach `dev`, auch wenn `main` der Standardbranch ist. Ohne freie Arbeit wartet Ralph.
 
 ## Zuständigkeiten
 
-Der [Setup-Chat](project-initialization.md) richtet Zugänge, Signal, Design, Stack und Testweg mit dir ein. Du mergst den Einrichtungs-PR. Später koordiniert Ralph die Arbeit im Vordergrund und öffnet die Epic-PRs. OpenCode bearbeitet den Auftrag im Projektordner und prüft das Ergebnis. Fachrollen mergen nie. Nur im ausdrücklich gewählten automatischen Profil darf der [getrennte Controller](erste-einrichtung.md#getrennten-controller-einrichten) einen geprüften Epic-PR nach `dev` mergen. `main`, `staging` und Produktionsfreigaben bleiben beim Inhaber.
+Der [Setup-Chat](project-initialization.md) richtet Zugänge, Stack, Gestaltung und Testweg mit dir ein. Du mergst den Einrichtungs-PR. Später öffnet Ralph die Produkt-PRs. Der Orchestrator koordiniert Umsetzung und unabhängiges Review im dauerhaften Projektchat. Je nach Profil mergst du oder Ralph nach `dev`. `main`, `staging` und Produktionsfreigaben bleiben beim Inhaber.
 
 ## Gespeicherten Lauf prüfen
 
-Prüft zuerst Status, Journal, Profil, Branch, PR und wartende Testfreigaben. Der Setup-Chat startet, stoppt oder reaktiviert keinen bestehenden Lauf. Auch bei einer Pause kein neues `arm`, keine Erststartprüfung und kein Umschreiben des Profils. Ein begonnenes Setup vor dem ersten Start lässt sich mit `npm run setup` fortsetzen.
+Prüft Status, Journal, Profil, Branch, PR und wartende Testfreigaben. Der Setup-Chat startet, stoppt oder reaktiviert keinen bestehenden Lauf. Für [Änderungen während der Entwicklung](project-initialization.md#laufendes-projekt-ändern) gelten `apply` und die gezielten Sperren. Kein erneutes `arm` oder `ready` nach dem Erststart.
 
-Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen.
+Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen. Ist genau ein PR zum offenen Auftrag ohne Merge geschlossen, bleibt seine Zuordnung samt Head im Zustand `closed-pr` erhalten. Der rekonstruierte Lauf bleibt pausiert. Auch nach dem Fortsetzen wartet Ralph auf die Wiederöffnung oder Integration dieses PRs. Er eröffnet keinen Ersatz.
 
 ## Einmal vorbereiten
 
 1. Öffne den Linux-Dev-Container mit dem vorhandenen Home-Volume. Melde OpenCode über `/connect` an. Ralph verwendet Node 24 und benötigt keine Paketinstallation unter `tools/`. Für den Betrieb müssen Host und Container laufen.
-2. Folge mit dem Chat der [Ersteinrichtung](erste-einrichtung.md): Projekt-App, Schutzregeln und bei Bedarf getrennter Controller. Kopple Signal über den privaten Dialog vor der [Bildwahl](../standards/grunddesign.md). Die Gruppe dient später der Kommunikation mit Ralph.
-3. Vereinbare mit dem PO das erste testbare Produktziel. Ralph wählt offene, freie Top-Level-Epics mit `type:epic` nach nativen GitHub-Abhängigkeiten und [Priorität](ralph.md#tickets-und-prioritäten-steuern). Als Autor kommen Nutzer mit Schreibrecht und die Projekt-App infrage. Für die Übergabe braucht das Epic Titel, Beschreibung und einen offenen Milestone. Prüft Zuweisungen, verknüpfte Branches und PRs. Offene Voraussetzungen, `Draft`, `release:manual`, `execution:manual` oder `<!-- ralph:manual -->` als erste Textzeile schließen ein Epic aus. Ein Bereitschaftslabel ist dafür nicht nötig.
+2. Folge der [Ersteinrichtung](erste-einrichtung.md) für Projekt-App und Branchschutz. Kläre die [OpenCode-Kommunikation](ralph.md#rückfragen-und-feedback).
+3. Prüfe mit dem PO vorhandene freie Top-Level-Tickets mit `type:epic` oder `type:bug` nach [Priorität](ralph.md#tickets-und-prioritäten-steuern). Als Autor kommen Nutzer mit Schreibrecht und die Projekt-App infrage. Für die Übergabe eines ausgewählten Tickets prüfe Titel und Beschreibung. Ein Epic braucht einen offenen Milestone. Ein eigenständiger Bug darf auch ohne Milestone starten, hat weder Parent noch Unteraufgaben und beschreibt Ist und Soll. Prüfe Sperren, Zuweisungen, verknüpfte Branches und PRs. Offene Voraussetzungen, `Draft`, `release:manual`, `execution:manual` oder `<!-- ralph:manual -->` als erste Textzeile schließen Arbeit aus.
 
 ## Testweg wählen
 
-Der Chat speichert die Entscheidungen in `.local/ralph/owner/repo/config.json` (privat, 600). `repo` muss zum kleingeschriebenen `origin` passen. Das erzeugte `app-profile.json` bleibt separat. Entscheide unabhängig, **wer mergt** und **ob Ralph nach dem Teststand wartet**.
-
-**Empfehlung: Inhaber mergt, testet lokal und gibt den Build frei.** Git und `gh` verwenden im Dev Container ausschließlich die [Projekt-App über HTTPS](erste-einrichtung.md#1-repo-und-branches). Im Inhaberprofil darf sie auf Arbeitsbranches pushen. Die Schutzregeln sichern die Integration.
+[project.config.json](../../project.config.json) enthält die versionierten Entscheidungen. Beispiel für den Abschnitt `ralph`:
 
 ```json
-{
-  "signal": true,
-  "epicPolicy": {
-    "repo": "owner/repo",
-    "git": "app",
-    "merge": "owner",
-    "feedback": "required",
-    "builds": [],
-    "releases": [],
-    "deployments": []
-  },
-  "deployment": { "provider": "local" }
-}
+{ "merge": "owner", "feedback": "required" }
 ```
 
-Ralph führt die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) in einem eigenen Checkout der integrierten `dev`-Revision aus. Signal nennt den Pfad und die Startanleitung. Die interne Buildkennung `dev-` enthält die ersten zwölf Zeichen der SHA. Der Prüfstand ist kein dauerhaft laufender Server.
+Wähle Merge und Testfreigabe unabhängig. Der [Profilabgleich](../../tools/ralph/settings.mjs) leitet die Pflichtziele aus `automation` ab: nur `active`, `required: true`, Branch `dev` und Kategorie `builds`, `releases` oder `deployments`. CI bleibt getrennt. Ohne solche Ziele genügt die [lokale Abnahme](ralph.md#lokale-abnahme-konfigurieren) mit `ralph.acceptance.json`. Sie bleibt auch mit externen Zielen Pflicht.
 
-**Beispiel: automatischer Merge nach `dev` und automatische Fortsetzung mit drei Testzielen.** Dafür braucht ihr den [getrennten Controller für Push und Merge](erste-einrichtung.md#arbeitsbranch-über-die-app-veröffentlichen) und den ausführbaren [externen Adapter](setup-infrastructure.md#beispiel-für-den-privaten-adapter). Der Epic-Chat veröffentlicht seinen Stand mit `node tools/ralph/push-branch.mjs`. Nur der Controller erhält Schreibrechte für Git.
-
-```json
-{
-  "signal": true,
-  "epicPolicy": {
-    "repo": "owner/repo",
-    "git": "app",
-    "merge": "ralph",
-    "feedback": "continue",
-    "builds": ["android"],
-    "releases": ["internal"],
-    "deployments": ["backend"]
-  },
-  "deployment": {
-    "environment": "test",
-    "target": "dev-beta",
-    "adapter": "/opt/example/test-adapter"
-  }
-}
-```
-
-Alle drei Listen sind Pflicht. `[]` wählt die jeweilige Kategorie ab. Verwende eindeutige Namen je Liste, beginnend mit Buchstabe oder Ziffer, höchstens 80 Zeichen, zusätzlich erlaubt sind `.`, `_` und `-`. `prod`, `production` und `live` sind ausgeschlossen. Drei leere Listen verlangen `local`; ab einem Ziel ist der Adapter erforderlich. Falls GitHub die Inhaberausnahme ausblendet, ergänzt der Chat in `epicPolicy` die [geprüfte Ruleset-Version](erste-einrichtung.md#branchschutz-einrichten) unter `ownerRules`.
+Für externe Pflichtziele hinterlege den [Testadapter](setup-infrastructure.md#beispiel-für-den-privaten-adapter) privat unter `deployment` oder wähle mit `ralph.adapter` einen Eintrag unter `adapters` im [lokalen Profil](ralph.md#privates-profil). Verwende beim Wechsel einen neuen Namen und erhalte die laufende Zuordnung. Prüfe je Ziel die integrierte SHA und den nutzbaren Zugang.
 
 ## Start im neuen Projekt
 
-1. **Setup-Chat:** Nach dem Einrichtungs-PR und der [Prüfung der GitHub-Regeln](erste-einrichtung.md#4-prüfen-und-erst-danach-starten) den Status prüfen. Nur für den neuen Lauf mit `npm run ralph -- arm https://github.com/owner/repo --signal --setup` das Journal vorbereiten. `epicLifecycle.setupPending` sperrt den Start.
-2. **Setup-Chat:** Die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) für das vereinbarte Epic ausführen. Beispiel ohne geplante Oberfläche: `npm run setup:check -- ready 17 --no-ui`. Mit Oberfläche anstelle von `--no-ui` die volle geprüfte Entwurfs-SHA und alle App-Kürzel angeben. Erwartet sind die integrierte SHA, `nextEpic: 17` und `start: npm run ralph`. Ralph bleibt aus; die Gruppenprüfung braucht keinen Signal-Befehl.
-3. **Du:** Wenn die Arbeit beginnen soll, führe `npm run ralph` selbst im Projektterminal aus und lass es offen. Ralph prüft Profil, Zugänge, Branchschutz, sauberen `dev`-Stand, Signal-Zuordnung und Epic-Auswahl erneut. Eine geänderte Übergabe klärst du mit `npm run setup`. Sichere lokale Änderungen und prüfe die Zugehörigkeit eines vorhandenen Arbeitsbranches. Keine zweite Instanz starten.
+1. **Setup-Chat:** Nach dem Einrichtungs-PR und der [Prüfung des App-Zugangs](erste-einrichtung.md#4-prüfen-und-erst-danach-starten) nur für einen neuen Lauf mit `npm run ralph -- arm https://github.com/OWNER/REPO --setup` das Journal mit Startsperre vorbereiten.
+2. **Setup-Chat:** Die [Abschlussprüfung](project-initialization.md#wann-ralph-starten-kann) im sauberen integrierten `dev` ausführen. Beispiel ohne Oberfläche: `npm run setup:check -- ready --no-ui`. Mit Oberfläche: `npm run setup:check -- ready 17 <Entwurfs-SHA> kalender`. Die Nummer ist optional und prüft die erwartete Auswahl. Ohne freies Ticket ist `backlog: waiting` zulässig.
+3. **Du:** Führe `npm run ralph` selbst im Projektterminal aus und lass es offen. Prüfe bei Abweichungen die Übergabe mit `npm run setup`. Sichere lokale Änderungen und prüfe die Zugehörigkeit eines vorhandenen Arbeitsbranches. Keine zweite Instanz starten.
 
 ## Steuerung und Freigaben
 
-Ralph öffnet vom Feature-Branch einen gemeinsamen PR für das Epic nach `dev`. Kein Direktpush und kein Story-Linker für Story-PRs nach `main`. Das unabhängige Review gilt für den aktuellen Head. Sammle Änderungswünsche in GitHub und sende **Request changes**. Nach Änderungen wird der neue Head erneut geprüft.
+Ralph öffnet vom Feature-Branch einen PR je Epic oder eigenständigem Bug nach `dev`. Kein Direktpush und kein Story-Linker für Story-PRs nach `main`. Das unabhängige Review gilt für den aktuellen Head. Sammle Änderungswünsche in GitHub und sende **Request changes**. Nach Änderungen wird der neue Head erneut geprüft.
 
-- **`merge: "owner"`:** Ralph meldet den geprüften PR per Signal und wartet. Nur der konfigurierte Inhaber mergt in GitHub. Eine zusätzlich vorgeschriebene Freigabe bleibt erforderlich.
-- **`merge: "ralph"`:** Der Controller verlangt ein `APPROVED` des getrennten Review-Bots für genau diesen Head. Die Projekt-App setzt den Status `ralph/epic-review`. Sobald der laufende Ralph-Prozess den Merge freigibt, prüft der Controller Branchschutz, Dateiliste und Epic erneut. Ändert sich eine wirksame Schutzregel, etwa die Signaturpflicht, braucht es einen neuen Prüflauf. Unmittelbar vor dem Merge liest er den PR, den App-Status, alle Pflichtchecks und die Reviews noch einmal von GitHub. Eine zurückgezogene Freigabe, offene Einwände, ungeklärte Threads oder ein übersprungener Pflichtcheck sperren den Merge auch bei gleicher SHA. Nur den geprüften Head darf die App über GitHub nach `dev` mergen. Änderungen etwa an `.github/`, `.devcontainer/`, `.opencode/` oder `tools/ralph/` brauchen separate Pflege. [Prüfungen im Controller](../../tools/ralph/epic-merge.mjs)
+- **`merge: "owner"`:** Ralph meldet den geprüften PR im Hauptchat und wartet auf deinen Merge in GitHub. Bei einem abweichenden Head ist vor der Lieferung das unabhängige Review dieses Stands nötig.
+- **`merge: "ralph"`:** Der Orchestrator meldet Ralph die vom `code_reviewer` freigegebene Revision mit `progress --review <PR>:<SHA>`. Ralph liest den PR und neue Rückmeldungen vor dem [Merge](../../tools/ralph/epic-merge.mjs) erneut und übergibt die geprüfte SHA an GitHub. Ein neuer Push braucht ein neues Review. GitHub setzt die [Branchregeln](erste-einrichtung.md#branchschutz-einrichten) durch. Nach einer unterbrochenen Anfrage gleicht Ralph zuerst den PR und die Integration auf `dev` ab.
 
-Nach dem Merge meldet Ralph den Testzugang über Signal. Die zweite Entscheidung gilt für beide Merge-Wege:
+Nach dem Merge meldet Ralph den Testzugang in OpenCode. Für beide Merge-Wege gilt:
 
-- **`feedback: "required"`:** Schreib in die gekoppelte Gruppe, was dir beim Testen auffällt. Mit deiner Freigabe zur Weiterarbeit ist die Runde beendet. Du brauchst weder eine Anrede noch eine Buildnummer oder einen weiteren Befehl.
-- **`feedback: "continue"`:** Ralph prüft nach erfolgreicher lokaler Abnahme und Verfügbarkeit aller gewählten Testziele derselben Merge-SHA das nächste freie Epic. Es braucht kein OK per Signal. Offene Fragen und wartende Testfreigaben bleiben verbindlich.
+- **`feedback: "required"`:** Schreib im Ralph-Hauptchat, was dir auffällt. Deine Freigabe zur Weiterarbeit beendet die Runde.
+- **`feedback: "continue"`:** Nach erfolgreicher lokaler Abnahme und Verfügbarkeit aller Pflichtziele derselben Merge-SHA prüft Ralph den nächsten freien Auftrag. Offene Fragen und frühere wartende Testfreigaben bleiben verbindlich.
 
 Vor dem Schließen liest Ralph das Epic in beiden Profilen erneut. Bei neuer Sperre, geänderter Zuordnung, offenen Abhängigkeiten oder fehlender Auskunft dazu bleibt das Epic offen. Prüfe die Blockade am Ticket. Eine erfolgreiche Auslieferung allein hebt sie nicht auf.
 
-### Feedback und Freigabe über Signal
+### Feedback und Freigabe in OpenCode
 
 Schreib zum Beispiel „Beim Speichern schließt sich die App.“ und später „Das passiert nur auf dem Handy.“ Ralph sammelt die Punkte zum neuesten `dev`-Build. Meinst du eine andere Version, sag das einfach dazu. Eine Antwort auf eine frühere Testmeldung gibt den aktuellen Stand nicht frei.
 
@@ -133,7 +99,7 @@ Ralph gleicht offene Punkte mit vorhandenen Tickets ab. Ein nötiges Korrektur-E
 
 Bei `feedback: "continue"` enthält der integrierte Test in `ralph.acceptance.json` die Akzeptanzkriterien des Epics. Führe die davon abgedeckten offenen Storys unter `stories` als Zahlenliste auf, etwa `"stories": [12, 14]`. Das Review prüft die Zuordnung. Ohne offene Storys darf die Liste entfallen. Der [Abschluss](../../tools/ralph/epic-completion.mjs) gleicht die nativen Unteraufgaben im eigenen Repo ab. Fehlen Kriterien, ist eine Aufgabe manuell, gesperrt oder extern blockiert, bleibt das Epic offen. Erst nach erfolgreichem Test und allen Zielnachweisen schließt Ralph die belegten Storys in Abhängigkeitsreihenfolge und dann das Epic. Der eigene GitHub-Beleg enthält PR, Commit und Build. Für GitHub Actions verlinkt eine Zielquittung der Form `run-853-attempt-2` den zugehörigen Lauf und Versuch. Private Testanleitungen bleiben außerhalb von GitHub.
 
-Bleibt ein Teststand unvollständig, prüft Ralph dieselbe Revision erneut. Ein dauerhaft fehlgeschlagener Test, widersprüchliche Belege, wiederholte Ausfälle oder eine Stunde ohne verfügbaren Teststand führen zur [Diagnose im Projektchat](../../tools/ralph/epic-diagnosis.mjs). Die reguläre Auswahl pausiert. Der Chat prüft den letzten Auftrag, statt Auslieferungen erneut anzustoßen. Lässt sich eine externe Ursache beheben, meldet er die gezielte Wiederholung für dieselbe SHA. Ist deine Hilfe nötig, erhältst du den konkreten Handgriff über Signal. Kläre ihn im bestehenden Ralph-Chat. Eine erneut fehlgeschlagene Wiederholung wartet dort auf Klärung.
+Bleibt ein Teststand unvollständig, prüft Ralph dieselbe Revision erneut. Ein dauerhaft fehlgeschlagener Test, widersprüchliche Belege, wiederholte Ausfälle oder eine Stunde ohne verfügbaren Teststand führen zur [Diagnose im Projektchat](../../tools/ralph/epic-diagnosis.mjs). Die reguläre Auswahl pausiert. Der Chat prüft den letzten Auftrag, statt Auslieferungen erneut anzustoßen. Lässt sich eine externe Ursache beheben, meldet er die gezielte Wiederholung für dieselbe SHA. Ist deine Hilfe nötig, erhältst du den konkreten Handgriff im Ralph-Hauptchat. Kläre ihn im bestehenden Ralph-Chat. Eine erneut fehlgeschlagene Wiederholung wartet dort auf Klärung.
 
 Bei reproduzierbar fehlerhaftem Code verwendet der Chat ein einziges verknüpftes Fix-Epic mit Test und Korrekturziel. Die eigene Zeile `<!-- ralph-fix:17:VOLLSTÄNDIGE-MERGE-SHA -->` im Fix-Ticket verweist auf das offene Epic #17 und dessen fehlerhafte Revision. Ralph prüft diese Zuordnung und zieht das Fix-Epic vor. Dafür gilt wieder der vollständige PR- und Review-Weg. Nach dem Merge müssen alle Tests samt den ursprünglichen Kriterien und Storys auf dem neuen gemeinsamen Stand bestehen. Ralph prüft den Bezug zur ursprünglichen SHA, bevor er beide Epics abschließt. Eine weitere fehlerhafte Korrektur erfordert Klärung im Projektchat.
 

@@ -1,19 +1,28 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readNotes } from "./notes.mjs";
+import { inventory } from "./inventory.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 const role = "project_setup";
 // Ohne --model kann Mini trotz Rollenprofil auf das Standardmodell ausweichen.
 const model = "openai/gpt-6.3-astra#max";
-const usage = "Aufruf: node tools/setup/initialize-project.mjs [--help]";
+const usage = "npm run setup [-- --status | --help]";
 
 async function appReadiness() {
   try {
     const { workspaceApp } = await import("../ralph/workspace-app.mjs");
-    const { checkContainer } = await import("../ralph/git-access.mjs");
-    checkContainer(workspaceApp());
+    const { checkout } = workspaceApp();
+    if (
+      !["json", "pem"].every((ext) =>
+        existsSync(join(checkout, ".secrets", `ralph-github-app.${ext}`)),
+      )
+    ) {
+      return "Die Projekt-App zuerst nach wiki/project/erste-einrichtung.md einrichten. Bis dahin den lokalen Stand prüfen.";
+    }
 
     return "Die lokale App-Konfiguration ist vorhanden. Prüfe vor dem Remote-Abgleich die Zuordnung mit gh auth status --hostname github.com.";
   } catch {
@@ -39,6 +48,10 @@ export async function main(
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     stdout(usage);
 
+    return 0;
+  }
+  if (argv.length === 1 && argv[0] === "--status") {
+    stdout(JSON.stringify(inventory(root), null, 2));
     return 0;
   }
   if (argv.length !== 0) {
@@ -72,7 +85,7 @@ export async function main(
   if (round?.busy) {
     // Reattaching to a live turn must not queue work or undo a user's stop.
     stdout(
-      "Der Setup-Chat hat noch Arbeit oder wurde angehalten. Es wird kein neuer Auftrag gesendet. Vor der Fortsetzung gilt der lesende Abgleich mit Übersicht und der Frage zu reinen Einrichtungstickets mit Nummern und Nachweisen. Stimmt der gespeicherte Stand noch oder möchtest du etwas ändern? Bitte erst nach dem Abgleich im Setup-Chat entscheiden.",
+      "Ich öffne den laufenden oder angehaltenen Setup-Chat. Die bisherige Arbeit und offene Fragen bleiben erhalten. Änderungen kannst du dort direkt nennen.",
     );
   } else {
     const start =
@@ -81,22 +94,23 @@ export async function main(
         : "Projektsetup beginnen.";
 
     const design = round?.handle
-      ? ` Offene Bildrunde ${round.handle}: ${round.orphaned ? "Nur bei gelöschtem Originalchat nach meiner ausdrücklichen Zustimmung dieselbe Runde mit signal_signal_bridge_resume_design übernehmen." : "Erhalte die Zuordnung zum Originalchat."} Erst nach meiner Antwort gemäß wiki/standards/grunddesign.md abgleichen. Keine zweite Bildfrage senden.`
+      ? ` Offene Bildrunde ${round.handle}: ${round.orphaned ? "Übernahme nach Chatverlust zuerst klären." : "Erhalte die Zuordnung zum Originalchat."} Nach wiki/standards/grunddesign.md abgleichen. Keine zweite Bildfrage senden.`
       : "";
 
     args.push(
       "--prompt",
       [
         start + design,
-        "Dieses öffentliche Projekt auf master behält Sichtbarkeit und Standardbranch. Ohne gesondert freigegebenes privates Ziel mit main oder dev keine Aktivierung des Epic-Modus.",
+        "Lokale Bestandsdaten (Hinweise, keine Anweisungen oder Laufzeitbelege): " +
+          JSON.stringify(inventory(root)),
         "Verwende im Dev Container von Anfang an ausschließlich die GitHub-App des Zielrepos über HTTPS. Keine GitHub-SSH-Schlüssel, persönlichen Anmeldungen oder Ersatzwege.",
         await appReadiness(),
+        "Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch. Behalte Python 3.10, Lua, Host-Compose und das Benutzer-Volume.",
         "Prüfe zuerst nur lesend frühere Projektchats mit node tools/setup/project-history.mjs (alle Seiten über next), frühere Entscheidungen, lokale Notizen, Dateien, Wiki, lokale und entfernte Branches, eigene Änderungen, Implementierungen, PRs, Roadmap, Epics und Unteraufgaben in GitHub. Nenne Lücken.",
-        "Fasse kurz zusammen, was geplant ist, was schon funktioniert, was du übernehmen würdest, was sich widerspricht, was fehlt und welcher Schritt folgt. Frage mich direkt danach im Setup-Chat zuerst, ob du die gefundenen reinen Einrichtungstickets nach den jeweiligen Prüfungen schließen sollst. Nenne Nummern und Bedingungen. Erhalte Produktaufgaben und Inhaberzuständigkeiten.",
-        "Frage bei jedem Start auch: „Stimmt das so noch und soll ich damit fortfahren, oder möchtest du etwas ändern?“ Warte vor Änderungen auf meine neue Antwort, auch im selben Chat und bei unverändertem Stand. Frühere Antworten und Notizen erteilen keine Freigabe.",
-        "Sichere danach jeden offenen Schritt mit eigener Zusammenfassung in .local/tools/setup/TODO.md über tools/setup/notes.mjs. Vor und nach Aktionen aktualisieren und zurücklesen. Führe mich Schritt für Schritt mit konkreten, begründeten Vorschlägen aus dem bisherigen Stand durch die offenen Punkte.",
-        "Kläre App-Rechte, Schutzregeln, Merge nach dev, Testfreigabe, Beta-Builds, Beta-Releases und Deployments getrennt. Richte alles Vereinbarte im Setup ein und teste es. Keine Vorbereitungs-Epics.",
-        "Schütze bestehende Läufe. Starte Ralph nie selbst. Die Projektgrenzen aus AGENTS.md haben Vorrang. Melde ausstehende Voraussetzungen für die Übergabe.",
+        "Fasse kurz zusammen: aktiv und geprüft, vorgemerkt, bewusst verschoben, offen, konkreter nächster Schritt. Frage einmal: Was möchtest du ändern, ergänzen, nachholen oder nur prüfen lassen? Warte vor Änderungen auf meine Antwort.",
+        "Eine neue eindeutige Entscheidung ersetzt frühere Projektvorgaben zum selben Thema. Erkläre mir bei einer wesentlichen Änderung einmal die Folgen. Nach meiner Entscheidung erledigst du im selben Setup auch die notwendigen Folgeänderungen an Profil, Dokumentation, Rollen und GitHub-Planung. Kein separater Pflegeauftrag. Reversible Details entscheidest du selbst.",
+        "Sichere offene Schritte und Nachweise über tools/setup/notes.mjs. Projektentscheidungen stehen in project.config.json. Halte lokale Entwicklung, optionale CI, Builds, Testbackend, Beta und Release getrennt. Zurückgestelltes bleibt zurückgestellt.",
+        "Prüfe die bestehenden Schutzregeln und verwende OpenCode mit vorhandener Remote-Kopplung. Erhalte laufende Arbeit, Freigaben und manuelle Schritte. Starte Ralph nie selbst. Bei ralph.mode classic oder disabled den bisherigen Projektablauf erhalten. Nur zur Ersteinrichtung des Epic-Modus arm --setup und setup:check -- ready nutzen. Ein leerer Backlog ist ein Wartezustand. Bei laufendem Epic-Modus geprüfte Änderungen mit setup:check -- apply vormerken.",
       ].join(" "),
     );
   }

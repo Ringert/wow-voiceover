@@ -12,29 +12,8 @@ async function main(args) {
         args[2] === "--hostname" &&
         args[3] === "github.com"));
 
-  if (
-    (!status &&
-      ![
-        "api",
-        "pr",
-        "issue",
-        "label",
-        "run",
-        "workflow",
-        "release",
-        "repo",
-        "search",
-        "status",
-        "ruleset",
-        "variable",
-      ].includes(args[0])) ||
-    args.some(
-      (arg, index) =>
-        /^(?:-H|--header=)?\s*(?:proxy-)?authorization\s*:/i.test(arg) ||
-        (arg === "--hostname" && args[index + 1] !== "github.com") ||
-        (arg.startsWith("--hostname=") && arg !== "--hostname=github.com"),
-    )
-  ) {
+  // Never expose the installation secret through gh auth token/status.
+  if (args[0] === "auth" && !status) {
     throw new Error();
   }
   const app = workspaceApp();

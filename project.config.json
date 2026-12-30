@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "phase": "development",
+  "design": "existing",
+  "github": {
+    "requirePullRequest": true,
+    "personalApprovals": 0,
+    "protectMain": true,
+    "staging": false
+  },
+  "ralph": {
+    "mode": "disabled"
+  },
+  "communication": {
+    "channel": "opencode",
+    "reminderMinutes": 10,
+    "notifications": [
+      "start",
+      "decision",
+      "merge",
+      "test",
+      "complete",
+      "blocked",
+      "idle"
+    ]
+  },
+  "automation": []
+}
