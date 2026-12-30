@@ -19,9 +19,10 @@ sources:
   - id: official-config
     resource: "https://learn.chatgpt.com/docs/config-file/config-reference"
 generated:
-  by: codex/gpt-6-astra
-  at: 2026-12-27T20:20:00Z
+  by: openai/gpt-6.3-astra-fast
+  at: "2026-12-30T16:54:34Z"
 ---
+
 # GitHub-Workflow
 
 ## Rollen und Arbeitsumfang
@@ -32,16 +33,16 @@ Codex lädt projektlokale Rollen aus `.codex/agents/*.toml` und Einstellungen au
 
 ## GitHub-Struktur
 
-| Element | Festlegung |
-| --- | --- |
-| Repository | `Ringert/wow-voiceover` |
-| Integrationsbranch | Tatsächlicher Default-Branch, derzeit `master`; keine Umbenennung auf `main` nötig |
-| Projektkürzel | `WOWVO` als Workflow-Fallback; optional bewusste Repository-Variable `PROJECT_KEY` |
-| Storybranch | `issue/WOWVO-<issue-number>` bei Standardkürzel |
-| Hierarchie | Release-Milestone; top-level Epic; Story als direktes natives Sub-Issue im selben Milestone |
-| Labels | `type:roadmap`, `type:epic`, `type:story`, `implementation-ready` |
-| Story-PR | Genau ein PR gegen den Default-Branch; `Closes #<story>` und `Refs #<parent-epic>` |
-| Abschluss | Code, passende Tests und Dokumentation im selben PR, unabhängiges Review des aktuellen Heads, anschließend belegte Integration |
+| Element            | Festlegung                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Repository         | `Ringert/wow-voiceover`                                                                                                        |
+| Integrationsbranch | Standardbranch, derzeit `master`                                                                                               |
+| Projektkürzel      | `WOWVO` als Workflow-Fallback; optional bewusste Repository-Variable `PROJECT_KEY`                                             |
+| Storybranch        | `issue/WOWVO-<issue-number>` bei Standardkürzel                                                                                |
+| Hierarchie         | Release-Milestone; top-level Epic; Story als direktes natives Sub-Issue im selben Milestone                                    |
+| Labels             | `type:roadmap`, `type:epic`, `type:story`, `implementation-ready`                                                              |
+| Story-PR           | Genau ein PR gegen den Default-Branch; `Closes #<story>` und `Refs #<parent-epic>`                                             |
+| Abschluss          | Code, passende Tests und Dokumentation im selben PR, unabhängiges Review des aktuellen Heads, anschließend belegte Integration |
 
 Die vollständigen Rollen- und Nachweisregeln stehen im [Entwicklungsprozess](../standards/development-process.md). Ein Issue als Text im PR ist noch kein Nachweis der nativen Development-Verknüpfung.
 
@@ -61,7 +62,7 @@ Die [PR-Vorlage](../../.github/pull_request_template.md) enthält Ergebnis, rele
 4. Nach fachlicher und technischer Ausarbeitung `implementation-ready` setzen. Workflow-Ergebnis und Development-Verknüpfung prüfen, dann den erzeugten Branch verwenden.
 5. Den Story-PR samt Dokumentation mit den beiden Referenzzeilen gegen `master` öffnen. Aktuelle Prüfung und unabhängiges Review abwarten; Branchschutz bleibt maßgeblich.
 
-Die lokale Vorlagenübernahme ist keine Bestätigung bereits angelegter Labels, Repository-Variablen, Branchschutzregeln oder erfolgreich ausgeführter Actions. Sie benennt auch keine vorhandenen Issues als freigegeben. Ein direkt beauftragter Pflege-PR außerhalb des Storyschemas benötigt eine bewusste Einordnung: Der strenge Zuordnungsworkflow lehnt beliebige Branches im selben Repository ab. Keine Dummy-Story oder falsche Schließreferenz eintragen, um eine Prüfung zu umgehen.
+Die lokalen Prüfungen treffen keine Aussage über eingerichtete Labels, Repository-Variablen, Branchschutz oder abgeschlossene Actions-Läufe. Für Pflege-PRs außerhalb von `issue/` ohne Story-Verweise entfällt die Zuordnungsprüfung. Dafür keine Story erfinden und keinen Schließverweis ergänzen.
 
 ## Prüfen und Vorlagenupdates übernehmen
 
@@ -69,6 +70,6 @@ Die lokale Vorlagenübernahme ist keine Bestätigung bereits angelegter Labels, 
 node --test tools/github-workflows/test/*.test.mjs
 ```
 
-Die Tests verwenden synthetische API-Antworten. Sie prüfen auch `master`, andere Default-Branchnamen, fehlende Default-Branches und bestehende Zuordnungen; sie erzeugen keine echten Issues, Branches oder PRs.
+Die Fork-Prüfungen verwenden synthetische Antworten für die Branch-Zuordnung und für PRs. Sie decken `master`, andere oder fehlende Standardbranches, eigene Projektkürzel und die Grenzen der Vorlagenpflege ab. Sie erzeugen keine Issues, Branches oder PRs. Die allgemeinen PR-Fälle der früheren Vorlage sind entfernt.
 
 Für ein Vorlagenupdate die [festgehaltene Revision](../sources/repository-baseline.md) mit der gewünschten neuen Fassung vergleichen. Projektwiki, `master`-/`WOWVO`-Anpassung, bestehende Devcontainer-Basis und bewusste Nichtintegration von Signal erhalten. Geänderte Regeln samt Herkunft pflegen und Workflowtests erneut ausführen; kein blindes Überschreiben des Projektkontexts.
