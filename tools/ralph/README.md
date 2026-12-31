@@ -29,12 +29,16 @@ Bei `feedback: required` wartet Ralph zusätzlich auf deine Testfreigabe. Bei `c
 
 Ein ohne Merge geschlossener PR beendet den Versuch. Der Branch bleibt erhalten. Ralph öffnet den PR nie wieder und setzt die Arbeit auf diesem Branch nicht fort. Willst du am selben PR Änderungen, lass ihn offen und nutze **Request changes**.
 
-Im Epic-Modus zeigt `npm run ralph -- status` bei `active.phase: "closed-pr"` das Ticket, den PR und die verfügbaren Befehle. Der Hauptchat prüft deine Vorgaben, das Ticket, den Schließgrund und spätere Korrekturen. Bleibt die Absicht unklar, fragt Ralph einmal nach. Auch bei offener Frage prüft der Hauptchat neue Hinweise des Inhabers in Ticket, PR und Reviews. Die Karte bleibt bis zur Entscheidung dieselbe. Beispiel für Ticket #17 und PR #42:
+Im Epic-Modus zeigt `npm run ralph -- status` bei `active.phase: "closed-pr"` das Ticket, den PR und die verfügbaren Befehle. Der Hauptchat prüft deine Vorgaben, das Ticket, den Schließgrund und spätere Korrekturen. Bleibt die Absicht unklar, fragt Ralph einmal nach. Auch bei offener Frage prüft der Hauptchat neue Hinweise des Inhabers in Ticket, PR und Reviews. Er bleibt bei derselben Frage. Beispiel für Ticket #17 und PR #42:
 
 - **„Setz #17 neu um.“** `active.retry` lautet `npm run ralph -- retry 17:42`. #17 bleibt reserviert. Wenn der Hauptchat frei ist, beginnt Ralph auf `feature/epic-17-retry-42` vom aktuellen `origin/dev`. Ein neuer PR und ein unabhängiges Review folgen. Auch bei einem weiteren Versuch stammt die Endnummer vom zuletzt geschlossenen PR. Bei Bugs bleibt der GitHub-Zyklus getrennt, etwa `feature/bug-17-r2-retry-42`.
 - **„Verwirf das ganze Epic #17.“** `active.cancel` lautet `npm run ralph -- cancel 17:42`. Ralph nimmt diese Ticketrunde dauerhaft aus der Auswahl im Journal und prüft das nächste freie Ticket. Ein auf GitHub als **Not planned** geschlossenes Ticket erkennt er selbst. Wenn eine ausstehende Lieferung die Korrektur braucht, kläre die Bindung im Hauptchat. Ralph gibt die Lieferung durch einen Verzicht nicht frei.
 
-Bei einer Rückfrage oder erneuten Auswertung enthalten die Befehle im Status zusätzlich `--request <Stand>`. Verwende jeweils den vollständigen Befehl. Eine neue Antwort macht den früheren Befehl ungültig. Bei einer frei formulierten Kartenantwort zeigt der Status die neuen Befehle ab der Vorbereitung der Übergabe. Ralph nimmt die Entscheidung erst an, wenn der zugehörige Auftrag mit dem Wortlaut der Antwort den Hauptchat erreicht hat. Fehlt die Quittung, prüft Ralph den Eingang direkt in OpenCode.
+Bei einer Rückfrage oder erneuten Auswertung enthalten die Befehle im Status zusätzlich `--request <Stand>`. Verwende jeweils den vollständigen Befehl. Eine neue Antwort macht den früheren Befehl ungültig. Ralph gleicht die Inhaberhinweise auf GitHub auch nach einer Kartenauswahl und direkt vor der Entscheidung ab. Haben sie sich geändert, prüft der Hauptchat die zeitliche Reihenfolge und die jüngste eindeutige Vorgabe. Das gilt auch, wenn der Neuanfang an einer offenen Voraussetzung hängt.
+
+Findet Ralph beim ersten Befehl noch ungelesene Inhaberhinweise, wartet er auf die Auswertung im Hauptchat. Bei einer erneuten Auswertung oder frei formulierten Kartenantwort zeigt der Status die neuen Befehle ab der Vorbereitung der Übergabe. Ralph nimmt die Entscheidung erst an, wenn der zugehörige Auftrag samt vorliegender Antwort den Hauptchat erreicht hat. Fehlt die Quittung, prüft Ralph den Eingang direkt in OpenCode.
+
+Unterbrechen Pause oder Stopp eine laufende Auswertung, erhält der Hauptchat sie beim Fortsetzen mit einer neuen Kennung. Das gilt auch für eine frei formulierte Kartenantwort. Die frühere Antwort dient nur als Kontext. Ohne eine eigene eindeutige Vorgabe bleibt dieselbe Frage offen.
 
 Ralph prüft vor der Entscheidung erneut PR, Branch, Profil und gespeicherten PR-Head. `epicLifecycle.closedPulls` zeigt die bisherigen Entscheidungen. Beide Befehle erhalten die GitHub-Tickets, Abhängigkeiten, letzte Lieferung sowie Pause und Stopp. `resume` allein entscheidet nichts. Bei lokalen Änderungen, einem bereits belegten neuen Branch oder abweichendem Werkzeugstand hält Ralph vor dem Wechsel an. Sichere lokale Arbeit und prüfe das integrierte `dev`. Übernimm keine Commits des verworfenen Branches.
 
@@ -72,7 +76,9 @@ Für wiederhergestellte externe Testziele führt Ralph
 nur `lookup` aus. Fehlt der Auftrag, zuerst [beim Anbieter abgleichen](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter).
 Für einen Branch vor dem ersten PR liegt der Profilbeleg als
 `branch-<Ticket>-<Runde>.json` beim privaten Journal. Bei einem Neuanfang
-erhält er den Zusatz `-retry-<PR>` vor `.json`. Bei fehlendem Beleg
+erhält er den Zusatz `-retry-<PR>` vor `.json`. Beim Wiederanlauf prüft Ralph
+auch vorhandene Belege aller früheren Versuche derselben Runde. Bei einem
+Widerspruch oder fehlendem Beleg für einen Branch ohne PR
 zuerst die vorhandene Arbeit und das ursprüngliche Profil abgleichen.
 Eine neue Konfiguration ersetzt keine ausstehende Testentscheidung.
 Ohne Beleg für ein laufendes oder integriertes Epic bleibt der Start gesperrt.

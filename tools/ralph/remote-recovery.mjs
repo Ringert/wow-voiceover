@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { policyId } from "./epic-policy.mjs";
-import { epicBranch } from "./epic-github.mjs";
+import { branchItem, epicBranch, sameTicket } from "./epic-branch.mjs";
 
 const pullRecord = (pr) => ({
   number: pr.number,
@@ -10,9 +10,7 @@ const pullRecord = (pr) => ({
   head: pr.head.sha,
 });
 
-// A branch can exist before its PR and profile marker are available.
-// Keep a private receipt alongside the journal for that interval.
-export function branchPolicy(directory, item, policy, create = false) {
+function branchFile(directory, item) {
   const key = `${item.number}-${item.cycle ?? 0}${item.retryOf ? `-retry-${item.retryOf}` : ""}`;
   if (
     !directory ||
@@ -21,7 +19,13 @@ export function branchPolicy(directory, item, policy, create = false) {
   ) {
     throw new Error("Epic-Zuordnung für den Wiederanlauf fehlt.");
   }
-  const path = join(directory, `branch-${key}.json`);
+  return join(directory, `branch-${key}.json`);
+}
+
+// A branch can exist before its PR and profile marker are available.
+// Keep a private receipt alongside the journal for that interval.
+export function branchPolicy(directory, item, policy, create = false) {
+  const path = branchFile(directory, item);
   const stat = lstatSync(path, { throwIfNoEntry: false });
   const proof = JSON.stringify([
     item.id,
@@ -44,6 +48,25 @@ export function branchPolicy(directory, item, policy, create = false) {
   ) {
     throw new Error("Ursprüngliches Profil des Epic-Branches im Setup prüfen.");
   }
+}
+
+// A PR marker is editable. Check every surviving local receipt, including
+// those of superseded attempts, without creating any during recovery.
+function checkReceipts(directory, item, policy, required = false) {
+  if (!directory && !required) return;
+  for (const branch of item.previousBranches ?? []) {
+    const previous = branchItem(branch);
+    if (!sameTicket(previous, item))
+      throw new Error("Vorgänger und Auftrag stimmen nicht überein.");
+    const attempt = { ...item, retryOf: previous.retryOf };
+    if (lstatSync(branchFile(directory, attempt), { throwIfNoEntry: false }))
+      branchPolicy(directory, attempt, policy);
+  }
+  if (
+    required ||
+    lstatSync(branchFile(directory, item), { throwIfNoEntry: false })
+  )
+    branchPolicy(directory, item, policy);
 }
 
 export async function recoverRemote(deps, branch, directory) {
@@ -77,9 +100,7 @@ export async function recoverRemote(deps, branch, directory) {
       throw new Error("Branch und Auftrag stimmen nicht überein.");
     }
     const pr = candidate.pull;
-    if (!pr) {
-      branchPolicy(directory, candidate.item, policy);
-    }
+    checkReceipts(directory, candidate.item, policy, !pr);
 
     const assignment = {
       item: candidate.item,
@@ -103,6 +124,7 @@ export async function recoverRemote(deps, branch, directory) {
         : "Der Feature-Branch hat noch keinen PR. Prüfe seine Commits und lokale Änderungen und vervollständige nur offene Arbeit.",
     };
   }
+  checkReceipts(directory, merged.item, policy);
   if (policy.feedback === "continue" && !merged.correction) {
     const sha = merged.pull.merge_commit_sha;
     const fix = await deps.epic.github.findFix(merged.item.number, sha);

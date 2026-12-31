@@ -4,7 +4,7 @@ import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isOid } from "../story-link/contracts.mjs";
-import { closedCommands } from "./closed-pr.mjs";
+import { closedCommands, decisionKey } from "./closed-pr.mjs";
 import { epicBranch } from "./epic-branch.mjs";
 import { recordEpicDispatch } from "./epic-state.mjs";
 
@@ -198,7 +198,22 @@ export function applyControl(run, command) {
     // An OpenCode form can outlive a worker or pause. A later resume must
     // not turn a delayed reply into an approval for the new running period.
     // Keep decisions that have already been applied.
-    if (mode !== "running") run.decisionBarrier = run.epoch;
+    if (mode !== "running") {
+      // Reissue an interrupted first prompt or an interpretation of this
+      // exact reply. A waiting card alone needs no new interpretation.
+      // Keep the old inbox ID for abort and rotate the key afterwards.
+      const a = run.active;
+      if (
+        a?.phase === "closed-pr" &&
+        a.queuedDecision &&
+        !a.recheck &&
+        (!a.question ||
+          (a.question.answer &&
+            a.queuedDecision === decisionKey(a, run.decisionBarrier)))
+      )
+        a.recheck = 1;
+      run.decisionBarrier = run.epoch;
+    }
     run.error = null;
     run.failures = 0;
     run.retryAt = 0;
