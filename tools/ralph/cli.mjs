@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
+import { intakeChat } from "../communication/chat.mjs";
 import { repositoryFromRemote } from "../story-link/github.mjs";
 import { savedRun } from "../setup/inventory.mjs";
 import { verifyBranches } from "../setup/branches.mjs";
@@ -118,7 +119,7 @@ export function ensureWorkspace({
 }
 
 // Never adopt a leftover local or remote ref as a clean start. Only a
-// switch recorded for this exact dispatch can survive a lost queue reply.
+// switch recorded for this attempt can survive a lost queue reply.
 function freshRevision(run, integrationBranch, current, branch, exists) {
   const cwd = run.checkout;
   const a = run.active;
@@ -247,9 +248,10 @@ export function prepareEpicCheckout(
   };
 
   let base;
+  const head = restart && git(cwd, "rev-parse", "HEAD");
   if (restart) {
     base = freshRevision(run, integrationBranch, current, branch, exists);
-    if (run.active.checkoutPrepared) return base;
+    if (run.active.checkoutPrepared && !reserve) return base;
   } else if (!exists("refs/heads/" + branch)) {
     let source = branch;
     try {
@@ -314,12 +316,14 @@ export function prepareEpicCheckout(
     return reserve(base, () => {
       if (
         git(cwd, "branch", "--show-current") !== current ||
+        git(cwd, "rev-parse", "HEAD") !== head ||
+        git(cwd, "rev-parse", "refs/remotes/origin/dev") !== base ||
         git(cwd, "status", "--porcelain", "--untracked-files=normal")
       )
         throw new Error(
-          "Ralph-Arbeitsordner: lokale Änderungen zuerst sichern; es wurde nichts umgeschaltet.",
+          "Ralph-Arbeitsordner: Branch und dev prüfen, lokale Änderungen zuerst sichern; es wurde nichts umgeschaltet.",
         );
-      switchBranch();
+      if (!run.active.checkoutPrepared) switchBranch();
     });
   }
   switchBranch();
@@ -398,12 +402,17 @@ async function integrations(info, config, run) {
         const ready = run.epicLifecycle?.setupReady;
         if (ready && ready.profile !== currentProfile(info, config.settings))
           return false;
+        const record = (result) => {
+          if (result !== false && !options?.prepared)
+            branchPolicy(info.directory, run.active.item, epic.policy, true);
+          return result;
+        };
         const result = prepareEpicCheckout(run, epic.branch, options);
-        if (result !== false && !options?.prepared) {
-          branchPolicy(info.directory, run.active.item, epic.policy, true);
-        }
-
-        return result;
+        // Only a retry awaits a final remote check. The initial setup
+        // handoff stays synchronous inside its existing transaction.
+        return options?.reserve
+          ? Promise.resolve(result).then(record)
+          : record(result);
       },
       setupHead: (item) => setupHead(info, item),
       checkChat: (api) => api.checkChat({ directory: info.checkout }),
@@ -821,7 +830,7 @@ export async function main(
       await changeAssignment(
         journal,
         run,
-        deps,
+        { ...deps, intakeChat },
         command,
         target,
         values.request,
@@ -859,8 +868,18 @@ export async function main(
           beta.triage.report = report;
         });
       } else {
+        const sessions = async () => {
+          const deps = await adapters(
+            { ...info, worktree: run.worktree },
+            effectiveConfig(info, run),
+            run,
+          );
+          return deps.sessions();
+        };
         output(
-          JSON.stringify(receive(journal, { action: command, ...values })),
+          JSON.stringify(
+            await receive(journal, { action: command, ...values }, sessions),
+          ),
         );
       }
 

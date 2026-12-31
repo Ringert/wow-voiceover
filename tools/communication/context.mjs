@@ -127,6 +127,27 @@ function allows(directory, run, request) {
   }
 }
 
+// Bind corrections even before a card is needed, and keep that binding
+// through a pending retry. The input route never opens a form.
+export function inputQuestion(run) {
+  const a = run.active;
+  if (a?.question || (!a?.freshStart && a?.phase !== "closed-pr"))
+    return a?.question;
+  if (a.freshStart?.question) return a.freshStart.question;
+  // The pending operation can be withdrawn before the plugin's message is
+  // read. The decision always belongs to the operation of the closed PR.
+  const attempt = a.freshStart ? run.epicLifecycle.closedPulls?.at(-1) : a;
+  if (!attempt?.operation || !attempt.pr) return;
+  return {
+    kind: "closed-pr",
+    reference: attempt.operation,
+    since: a.freshStart
+      ? attempt.at
+      : (run.chatSince ?? run.epicLifecycle.armedAt ?? 0),
+    message: `Soll #${a.item.number} nach PR #${attempt.pr.number} neu umgesetzt werden oder das ganze Ticket entfallen?`,
+  };
+}
+
 export function routeFor(run) {
   const active = run.active;
   const flow = run.epicLifecycle;
@@ -152,7 +173,7 @@ export function routeFor(run) {
     sessionID: run.sessionID,
     repo: run.repo,
     target,
-    question: active?.question?.reference,
+    question: inputQuestion(run)?.reference,
     mode: run.mode,
     epoch: run.epoch,
     notifyDecision: (

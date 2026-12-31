@@ -328,8 +328,16 @@ export async function tick(journal, deps) {
       ) {
         const fresh = journal.read();
         if (
+          run.active?.freshStart &&
+          fresh.active?.operation === run.active.operation &&
+          (fresh.active.freshStart?.chatChanged || fresh.mode !== "running")
+        )
+          return { changed: true };
+        if (
           fresh.active?.phase === "closed-pr" &&
-          fresh.active.operation === run.active?.operation
+          (fresh.active.operation === run.active?.operation ||
+            (run.active?.freshStart &&
+              fresh.active.pr.number === run.active.item.retryOf))
         )
           return { changed: true };
       }

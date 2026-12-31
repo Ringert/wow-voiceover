@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { isOid } from "../story-link/contracts.mjs";
 import { closedCommands, decisionKey } from "./closed-pr.mjs";
 import { epicBranch } from "./epic-branch.mjs";
@@ -211,7 +212,7 @@ export function applyControl(run, command) {
           (a.question.answer &&
             a.queuedDecision === decisionKey(a, run.decisionBarrier)))
       )
-        a.recheck = 1;
+        a.recheck = randomUUID();
       run.decisionBarrier = run.epoch;
     }
     run.error = null;
@@ -355,7 +356,69 @@ export function recordClassicDispatch(active, now) {
   active.nextNudge = now + 60000;
 }
 
-export function receive(journal, input) {
+// A worker can lose its acknowledgement while the orchestrator is already
+// reporting. A reservation and the operation shown by status prove no delivery.
+async function receiveRetry(journal, input, run, sessions) {
+  const api = await sessions();
+  const accepted = await api.promptAccepted({
+    directory: run.worktree,
+    sessionID: run.sessionID,
+    key: run.active.dispatch.key,
+    text: run.active.dispatch.text,
+  });
+  if (!accepted)
+    throw new Error("OpenCode hat den Neuanfang noch nicht angenommen.");
+  return recordReceipt(journal, input, run);
+}
+
+export function receive(journal, input, sessions) {
+  const run = journal.read();
+  const a = run.active;
+  if (
+    a?.freshStart &&
+    a.operation === input.operation &&
+    a.sessionID === input.session
+  ) {
+    if (
+      !sessions ||
+      run.mode !== "running" ||
+      run.control ||
+      run.sessionID !== a.sessionID ||
+      a.phase !== "dispatch" ||
+      !a.checkoutPrepared ||
+      !a.dispatch
+    )
+      throw new Error("Zustellung des Neuanfangs an OpenCode abwarten.");
+    return receiveRetry(journal, input, run, sessions);
+  }
+  return recordReceipt(journal, input);
+}
+
+function sameHandoff(run, admitted) {
+  if (
+    !admitted ||
+    run.epoch !== admitted.epoch ||
+    run.mode !== admitted.mode ||
+    run.control ||
+    run.sessionID !== admitted.sessionID ||
+    run.sessionKey !== admitted.sessionKey ||
+    run.checkout !== admitted.checkout ||
+    run.worktree !== admitted.worktree
+  )
+    return false;
+  const a = run.active;
+  if (a.freshStart) return isDeepStrictEqual(a, admitted.active);
+  // The foreground worker may have recorded the very same delivery while
+  // the orchestrator was checking it. Its receipt remains valid.
+  return (
+    a.phase === "working" &&
+    a.checkoutPrepared &&
+    isDeepStrictEqual(a.item, admitted.active.item) &&
+    isDeepStrictEqual(a.dispatch, admitted.active.dispatch)
+  );
+}
+
+function recordReceipt(journal, input, admitted) {
   const { action, operation, session, receipt, message, request } = input;
   if (
     !operation ||
@@ -430,8 +493,9 @@ export function receive(journal, input) {
     if (a.phase !== "waiting" && request && action !== "wait") {
       throw new Error("Diese Rückfrage ist nicht mehr offen.");
     }
-    // A report from this session and operation can precede the queue receipt
-    // or outlive a lost one. Record the handoff before applying progress or wait.
+    // Verify the exact assignment under the write lock after the OpenCode read.
+    if ((admitted || a.freshStart) && !sameHandoff(run, admitted))
+      throw new Error("Übergabe des Neuanfangs erneut prüfen.");
     if (
       a.phase === "dispatch" &&
       (run.epicLifecycle?.setupReady || a.freshStart)

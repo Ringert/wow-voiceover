@@ -51,9 +51,11 @@ export function branchPolicy(directory, item, policy, create = false) {
 }
 
 // A PR marker is editable. Check every surviving local receipt, including
-// those of superseded attempts, without creating any during recovery.
-function checkReceipts(directory, item, policy, required = false) {
+// those of superseded attempts, without creating any during validation.
+export function checkReceipts(directory, item, policy, required = false) {
   if (!directory && !required) return;
+  if (item.retryOf && !item.previousBranches?.length)
+    throw new Error("Vorgänger des neuen Versuchs im Setup prüfen.");
   for (const branch of item.previousBranches ?? []) {
     const previous = branchItem(branch);
     if (!sameTicket(previous, item))

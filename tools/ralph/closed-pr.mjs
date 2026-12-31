@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { isOid } from "../story-link/contracts.mjs";
-import { epicBranch } from "./epic-branch.mjs";
+import { epicBranch, sameTicket } from "./epic-branch.mjs";
 import { checkPolicy } from "./epic-policy.mjs";
+import { checkReceipts } from "./remote-recovery.mjs";
 
 const retry = "Auf neuem Branch neu anfangen";
 const cancel = "Ganzes Ticket verwerfen";
@@ -140,6 +141,15 @@ function assignment(run, command, target, request, notPlanned) {
   return a;
 }
 
+function requireRecheck(active, revision, ownerChanged = true) {
+  active.ownerRevision = revision;
+  // A restored decision need not retain the earlier turn count. Never
+  // reissue an old command or reuse an inbox key for this interpretation.
+  active.recheck = randomUUID();
+  if (ownerChanged && active.question?.answer)
+    active.question.answer.ownerChanged = true;
+}
+
 // A change can arrive while a choice is blocked or the chat is still reading
 // the PR. Invalidate the command and retain the answer for the same question.
 async function refreshOwnerNotes(journal, run, gh) {
@@ -155,10 +165,7 @@ async function refreshOwnerNotes(journal, run, gh) {
       !isDeepStrictEqual(fresh.active, a)
     )
       return;
-    const active = fresh.active;
-    active.ownerRevision = revision;
-    active.recheck = (a.recheck ?? 0) + 1;
-    if (active.question?.answer) active.question.answer.ownerChanged = true;
+    requireRecheck(fresh.active, revision);
   });
   return true;
 }
@@ -204,9 +211,10 @@ export async function changeAssignment(
     retryHead: pr.head,
     previousBranches: [...(item.previousBranches ?? []), epicBranch(item)],
   };
-  if (command === "retry" && (await gh.snapshot(next, { create: false })))
+  const options = { create: false, closedPulls: run.epicLifecycle.closedPulls };
+  if (command === "retry" && (await gh.snapshot(next, options)))
     throw new Error("Für den neuen Branch gibt es bereits einen PR.");
-  const pull = await gh.snapshot(item, { create: false, prNumber: pr.number });
+  const pull = await gh.snapshot(item, { ...options, prNumber: pr.number });
   if (
     pull?.number !== pr.number ||
     pull.state !== "closed" ||
@@ -222,13 +230,22 @@ export async function changeAssignment(
   if (command === "retry" && !(await deps.github.verifyEpic(next)))
     throw new Error("Ticket ist nicht mehr frei oder ausführbar.");
 
-  // This is the last remote read before applying the decision. A GitHub
-  // cancellation is authoritative only while this very cycle is not planned.
+  // A GitHub cancellation is authoritative only for this exact cycle.
   if (notPlanned) {
     if (!(await deps.github.notPlanned(item))) return false;
   } else if (await refreshOwnerNotes(journal, run, gh)) {
     throw new Error(
       "Geänderte Inhaberhinweise. Die neue Auswertung im Hauptchat abwarten.",
+    );
+  } else if (run.sessionID) {
+    // A command can arrive between two foreground polls. Read any intervening
+    // correction before committing the choice, including an explicit cancel.
+    await deps.intakeChat(
+      journal,
+      run,
+      await deps.sessions(),
+      { deciding: true },
+      deps.now ?? Date.now,
     );
   }
 
@@ -254,6 +271,11 @@ export async function changeAssignment(
     }
     const flow = fresh.epicLifecycle;
     checkPolicy(flow, deps.epic.config.policy);
+    checkReceipts(
+      journal.directory,
+      command === "retry" ? next : item,
+      flow.policy,
+    );
     const { id, number, kind, cycle = 0 } = item;
     const branch = epicBranch(item);
     (flow.closedPulls ??= []).push({
@@ -265,7 +287,8 @@ export async function changeAssignment(
       action: command,
       at: (deps.now ?? Date.now)(),
     });
-    flow.retiredBranch = branch;
+    flow.retiredBranch =
+      command === "cancel" && entry.reservedBase ? epicBranch(next) : branch;
     if (flow.workflows?.pr?.pull === pr.number) delete flow.workflows.pr;
     if (flow.observations) {
       flow.observations = flow.observations.filter(
@@ -279,7 +302,12 @@ export async function changeAssignment(
             operation: randomUUID(),
             phase: "dispatch",
             sessionID: fresh.sessionID,
-            freshStart: {},
+            freshStart: {
+              ownerRevision: entry.ownerRevision ?? "",
+              question: entry.question,
+              base: entry.reservedBase,
+            },
+            ...(entry.reservedBase && { checkoutPrepared: true }),
             ...(entry.priorQuestion && { priorQuestion: entry.priorQuestion }),
             handledReviewIds: [],
             ...(entry.correction && { correction: entry.correction }),
@@ -293,6 +321,79 @@ export async function changeAssignment(
     fresh.failures = 0;
     return true;
   });
+}
+
+// Only called from OpenCode's admission callback: a message already in the
+// inbox or history has passed that boundary, even if its receipt was lost.
+export async function reconsiderRetry(journal, run, deps) {
+  const a = run.active;
+  const { ownerRevision, question, base } = a.freshStart;
+  const previous = run.epicLifecycle.closedPulls?.at(-1);
+  if (
+    previous?.action !== "retry" ||
+    !previous.operation ||
+    !sameTicket(previous.item, a.item) ||
+    previous.item.id !== a.item.id ||
+    !positive(a.item.retryOf) ||
+    !isOid(a.item.retryHead) ||
+    previous.pr?.number !== a.item.retryOf ||
+    previous.pr.head !== a.item.retryHead ||
+    a.item.previousBranches?.at(-1) !== previous.branch ||
+    (a.checkoutPrepared ? !isOid(base) : base !== undefined)
+  )
+    throw new Error("Zuordnung des Neuanfangs zum beendeten PR prüfen.");
+
+  const gh = deps.epic.github;
+  const cancelled = await deps.github.notPlanned(a.item);
+  const revision = cancelled
+    ? ownerRevision
+    : await gh.ownerNotesRevision(a.item, previous.pr.number);
+  // An absent revision gives no evidence that the owner's intent still
+  // matches the pending request. Re-evaluate it in the original chat.
+  const ownerChanged = cancelled || revision !== ownerRevision;
+  if (!ownerChanged && !a.freshStart.chatChanged) return false;
+
+  // Withdraw only this unsubmitted retry. Resolve the same PR again, with
+  // the normal delivery gates and a new command key. Never delete a ref.
+  const { item, pr } = await gh.previousAttempt(
+    a.item,
+    run.epicLifecycle.closedPulls,
+  );
+  journal.edit((fresh) => {
+    if (
+      fresh.epoch !== run.epoch ||
+      fresh.sessionID !== run.sessionID ||
+      fresh.mode !== "running" ||
+      fresh.control ||
+      !isDeepStrictEqual(fresh.active, a) ||
+      !isDeepStrictEqual(
+        fresh.epicLifecycle.closedPulls,
+        run.epicLifecycle.closedPulls,
+      )
+    )
+      return;
+    checkReceipts(journal.directory, a.item, fresh.epicLifecycle.policy);
+    fresh.epicLifecycle.closedPulls.pop();
+    fresh.active = {
+      phase: "closed-pr",
+      operation: previous.operation,
+      sessionID: fresh.sessionID,
+      item,
+      pr,
+      question,
+      reservedBase: base,
+      priorQuestion: a.priorQuestion,
+      correction: a.correction,
+      nextRecovered: a.nextRecovered,
+      handledReviewIds: [],
+    };
+    requireRecheck(fresh.active, revision, ownerChanged);
+    fresh.epoch++;
+    fresh.error = null;
+    fresh.retryAt = 0;
+    fresh.failures = 0;
+  });
+  return true;
 }
 
 // Ask the bound orchestrator once, including for an existing closed-pr

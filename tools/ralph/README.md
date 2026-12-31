@@ -38,7 +38,11 @@ Bei einer Rückfrage oder erneuten Auswertung enthalten die Befehle im Status zu
 
 Findet Ralph beim ersten Befehl noch ungelesene Inhaberhinweise, wartet er auf die Auswertung im Hauptchat. Bei einer erneuten Auswertung oder frei formulierten Kartenantwort zeigt der Status die neuen Befehle ab der Vorbereitung der Übergabe. Ralph nimmt die Entscheidung erst an, wenn der zugehörige Auftrag samt vorliegender Antwort den Hauptchat erreicht hat. Fehlt die Quittung, prüft Ralph den Eingang direkt in OpenCode.
 
-Unterbrechen Pause oder Stopp eine laufende Auswertung, erhält der Hauptchat sie beim Fortsetzen mit einer neuen Kennung. Das gilt auch für eine frei formulierte Kartenantwort. Die frühere Antwort dient nur als Kontext. Ohne eine eigene eindeutige Vorgabe bleibt dieselbe Frage offen.
+Unterbrechen Pause oder Stopp eine laufende Auswertung, erhält der Hauptchat sie beim Fortsetzen mit einer neuen Kennung. Das gilt auch für eine frei formulierte Kartenantwort. Die frühere Antwort dient nur als Kontext. Eine noch ungelesene Korrektur bleibt erhalten, auch wenn sie zusammen mit einer Statusfrage oder unmittelbar vor einer Pause eingeht. Ohne eine eigene eindeutige Vorgabe bleibt dieselbe Frage offen.
+
+Bis OpenCode den Arbeitsauftrag annimmt, prüft Ralph auch einen bereits gewählten Neuanfang erneut. Blockieren zum Beispiel lokale Änderungen den Branchwechsel und du änderst danach deine Vorgabe im Hauptchat oder am PR, geht dieselbe Entscheidung zurück an den Hauptchat. Ein inzwischen als **Not planned** geschlossenes Ticket prüft Ralph erneut vor dem Verwerfen. Bei einer frühen Fortschrittsmeldung oder verlorenen Quittung prüft Ralph den Auftrag anhand von Sitzung, Kennung und Text in der Warteschlange oder im Chat. Der vorbereitete Branch allein belegt keine Zustellung. Ralph legt keinen zweiten Auftrag an.
+
+Auch verspätet eingelesene Antworten bleiben dem geschlossenen Versuch zugeordnet. Fehlt bei einem vorgemerkten Neuanfang der frühere Stand der Inhaberhinweise, gleicht Ralph die PR-Folge mit dem Journal ab. Der Hauptchat prüft die Entscheidung mit einer neuen Kennung. Ein schon in OpenCode eingegangener Arbeitsauftrag bleibt bestehen.
 
 Ralph prüft vor der Entscheidung erneut PR, Branch, Profil und gespeicherten PR-Head. `epicLifecycle.closedPulls` zeigt die bisherigen Entscheidungen. Beide Befehle erhalten die GitHub-Tickets, Abhängigkeiten, letzte Lieferung sowie Pause und Stopp. `resume` allein entscheidet nichts. Bei lokalen Änderungen, einem bereits belegten neuen Branch oder abweichendem Werkzeugstand hält Ralph vor dem Wechsel an. Sichere lokale Arbeit und prüfe das integrierte `dev`. Übernimm keine Commits des verworfenen Branches.
 
@@ -76,8 +80,9 @@ Für wiederhergestellte externe Testziele führt Ralph
 nur `lookup` aus. Fehlt der Auftrag, zuerst [beim Anbieter abgleichen](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter).
 Für einen Branch vor dem ersten PR liegt der Profilbeleg als
 `branch-<Ticket>-<Runde>.json` beim privaten Journal. Bei einem Neuanfang
-erhält er den Zusatz `-retry-<PR>` vor `.json`. Beim Wiederanlauf prüft Ralph
-auch vorhandene Belege aller früheren Versuche derselben Runde. Bei einem
+erhält er den Zusatz `-retry-<PR>` vor `.json`. Ralph prüft vorhandene
+Belege aller früheren Versuche derselben Runde beim Neuanfang, im laufenden
+Auftrag und beim Wiederaufbau eines verlorenen Journals. Bei einem
 Widerspruch oder fehlendem Beleg für einen Branch ohne PR
 zuerst die vorhandene Arbeit und das ursprüngliche Profil abgleichen.
 Eine neue Konfiguration ersetzt keine ausstehende Testentscheidung.

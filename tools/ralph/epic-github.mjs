@@ -232,12 +232,13 @@ export function createEpicGitHub({
 
   // Follow the immutable branch names back through closed PRs. The ticket,
   // native bug cycle, project, target and policy must agree at every link.
-  async function predecessors(item) {
+  async function predecessors(item, closedPulls = []) {
     const history = [];
     let number = item.retryOf;
     while (number !== undefined) {
       const pr = await lookup(number);
       const previous = branchItem(pr.head?.ref);
+      const local = closedPulls.find((row) => row.pr.number === number);
       if (
         !previous ||
         !sameTicket(previous, item) ||
@@ -245,6 +246,12 @@ export function createEpicGitHub({
         pr.state !== "closed" ||
         pr.merged !== false ||
         pr.merged_at != null ||
+        (local &&
+          (local.action !== "retry" ||
+            local.item.id !== item.id ||
+            !sameTicket(local.item, item) ||
+            local.branch !== pr.head.ref ||
+            local.pr.head !== pr.head.sha)) ||
         (number === item.retryOf &&
           item.retryHead &&
           item.retryHead !== pr.head.sha)
@@ -256,7 +263,29 @@ export function createEpicGitHub({
       history.push(pr);
       number = previous.retryOf;
     }
+    // Rebuilding from GitHub discovers this list. A live assignment must
+    // still name exactly those branches when it checks their private receipts.
+    if (
+      (item.retryHead || item.previousBranches) &&
+      (item.previousBranches?.length !== history.length ||
+        history.some(
+          (pr, i) => pr.head.ref !== item.previousBranches.at(-1 - i),
+        ))
+    )
+      throw new Error("Vorgänger stimmen nicht mit dem Journal überein.");
     return history;
+  }
+
+  function bindHistory(item, history) {
+    if (history.length) {
+      item.retryOf = history[0].number;
+      item.retryHead = history[0].head.sha;
+      item.previousBranches = history.map((pr) => pr.head.ref).reverse();
+    } else {
+      delete item.retryOf;
+      delete item.retryHead;
+      delete item.previousBranches;
+    }
   }
 
   function marker(receipt) {
@@ -324,6 +353,18 @@ export function createEpicGitHub({
       } catch (error) {
         throw appFailure(error);
       }
+    },
+    // Reconstruct the closed attempt from the checked PR chain. A run
+    // recovered from GitHub may have no local entry for the earlier PR.
+    async previousAttempt(item, closedPulls) {
+      if (!validateRepo) await this.preflight();
+      const [pull, ...earlier] = await predecessors(item, closedPulls);
+      const prior = { ...item };
+      bindHistory(prior, earlier);
+      return {
+        item: prior,
+        pr: { number: pull.number, url: pull.html_url, head: pull.head.sha },
+      };
     },
     async recoveryEvidence(localBranch) {
       if (!validateRepo) await this.preflight();
@@ -427,13 +468,8 @@ export function createEpicGitHub({
           if (cycle === false) return false;
         }
 
-        if (entry.item.retryOf) {
-          const history = await predecessors(entry.item);
-          entry.item.retryHead = history[0].head.sha;
-          entry.item.previousBranches = history
-            .map((pr) => pr.head.ref)
-            .reverse();
-        }
+        if (entry.item.retryOf)
+          bindHistory(entry.item, await predecessors(entry.item));
         const correction = correctionSource(issue);
         if (correction) {
           const original = merged.find(
@@ -554,10 +590,13 @@ export function createEpicGitHub({
       validateRepo = true;
       return true;
     },
-    async snapshot(item, { create = false, prNumber = null } = {}) {
+    async snapshot(
+      item,
+      { create = false, prNumber = null, closedPulls } = {},
+    ) {
       if (!validateRepo) await this.preflight();
       const marker = ticketMarker(item);
-      if (item.retryOf) await predecessors(item);
+      if (item.retryOf) await predecessors(item, closedPulls);
       const flags = [
         "-X",
         "GET",
