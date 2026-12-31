@@ -270,7 +270,7 @@ async function verifyAssignment(deps, run) {
       !a.completion &&
         a.phase !== "deploy" &&
         (!pr || closed || (pr.state === "open" && pr.merged === false)) &&
-        (await deps.github.verifyEpic(a.item)),
+        (await deps.github.verifyEpic(a.item, !!pr)),
       "Offenes Epic oder PR-Zuordnung prüfen.",
     );
     if (closed) {
@@ -491,7 +491,10 @@ export async function recoverProject(
 
       return { stage, sha, mode: data.mode, backup: name };
     }
-    const active = await recoverRemote(deps, branch, directory);
+    const active = await recoverRemote(deps, branch, directory, {
+      directory: checkout,
+      sessionID: chat.sessionID,
+    });
     check(active, "Keine eindeutig belegte Arbeit zur Wiederherstellung.");
     await verify();
     publish(info, active, chat, settings, target);

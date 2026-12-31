@@ -456,11 +456,15 @@ export async function intakeChat(journal, run, api, deps, now) {
         // The user message is already in this chat. Only the orchestrator
         // can interpret it; a classification never authorizes a new attempt.
         const retry = fresh.active.freshStart;
-        // A card can arrive during classification. Compare the reply now
-        // stored on this question with the time of the incoming correction.
-        const reply = inputQuestion(fresh).answer;
-        if (!reply || message.timestamp >= reply.time) {
-          if (reply) reply.superseded = true;
+        // A card can arrive during classification. Its receipt time is
+        // only an upper bound on when the user made the choice.
+        const q = inputQuestion(fresh);
+        const reply = q.answer;
+        if (!reply || message.timestamp >= q.since) {
+          if (reply) {
+            if (message.timestamp > reply.time) reply.superseded = true;
+            else reply.orderUnknown = true;
+          }
           // A retry can already be in OpenCode despite a lost receipt. Let
           // the worker resolve admission before changing the assignment.
           if (retry) retry.chatChanged = true;
@@ -509,6 +513,20 @@ export async function intakeChat(journal, run, api, deps, now) {
       )
         fresh.chatCursor = latest;
     });
+  // A command may arrive before the next form poll, including when the
+  // plugin missed the event. Read only the card for this decision.
+  if (deps.deciding && run.chatForm && !run.active.question?.answer) {
+    const form = pendingForm(run);
+    if (form?.id === run.chatForm.id) {
+      const detail = await api.form(session, form, false);
+      if (detail?.state?.status === "answered") {
+        storeAnswer(journal, run.sessionID, form.id, detail, now());
+        throw new Error(
+          "Neue Kartenantwort. Entscheidungsstand erneut prüfen.",
+        );
+      }
+    }
+  }
   return changed;
 }
 
@@ -610,6 +628,22 @@ export async function reconcileQuestions(
   const detail = await api.form(session, form, true);
   if (detail.state.status !== "pending")
     return storeAnswer(journal, run.sessionID, form.id, detail, now());
+  if (
+    record.kind === "closed-pr" &&
+    run.chatForm.pendingRevision !== run.active.recheck
+  ) {
+    // A card still pending after the correction can be answered later.
+    // Never attribute this read to a newer revision or another card.
+    journal.edit((fresh) => {
+      if (
+        fresh.chatForm?.id === form.id &&
+        pendingForm(fresh)?.id === form.id &&
+        !fresh.active.question.answer &&
+        fresh.active.recheck === run.active.recheck
+      )
+        fresh.chatForm.pendingRevision = run.active.recheck;
+    });
+  }
   const settings = (run.epicLifecycle ?? run).communication;
   const minutes = settings?.reminderMinutes ?? 10;
   const event = run.active ? "decision" : "test";

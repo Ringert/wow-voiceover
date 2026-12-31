@@ -15,7 +15,7 @@ import {
 } from "./epic-state.mjs";
 import { epicBranch } from "./epic-github.mjs";
 import { checkPolicy, policyId } from "./epic-policy.mjs";
-import { checkReceipts } from "./remote-recovery.mjs";
+import { checkReceipts, saveRetry } from "./remote-recovery.mjs";
 import { diagnosisPrompt, holdDelivery } from "./epic-diagnosis.mjs";
 import {
   inspectWorkflows,
@@ -1116,6 +1116,7 @@ async function submitRetry(journal, run, deps, api, session) {
             return false;
           checkReceipts(journal.directory, a.item, latest.epicLifecycle.policy);
           switchBranch();
+          saveRetry(journal.directory, latest, revision);
           latest.active.checkoutPrepared = true;
           latest.active.freshStart.base = revision;
           return revision;
@@ -1295,7 +1296,7 @@ async function workOnEpic(journal, run, deps, connected) {
         return reselect(journal, run);
       }
     } else {
-      if (!(await deps.github.verifyEpic(a.item))) {
+      if (!(await deps.github.verifyEpic(a.item, !!pull))) {
         throw new Error(
           "Das gewählte Epic ist in GitHub nicht mehr frei oder ausführbar.",
         );
@@ -1582,7 +1583,7 @@ async function pollEpicPull(
     const current = async () => {
       deps.epic.verifyMergeRules?.();
       if (
-        !(await deps.github.verifyEpic(a.item)) ||
+        !(await deps.github.verifyEpic(a.item, true)) ||
         requiredOpen(
           await inspectWorkflows(run, deps, record.head, record.number),
         ) ||

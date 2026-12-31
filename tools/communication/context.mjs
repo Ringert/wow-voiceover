@@ -275,6 +275,12 @@ export function storeAnswer(
       id: formID,
       text,
       time: now,
+      // OpenCode's form detail has no selection time. A missed event can
+      // surface after a newer correction was already read from the chat.
+      ...(record.kind === "closed-pr" &&
+        fresh.active.recheck !== fresh.chatForm.pendingRevision && {
+          orderUnknown: true,
+        }),
       target: routeFor(fresh).target,
       epoch: fresh.epoch,
       mode: fresh.mode,

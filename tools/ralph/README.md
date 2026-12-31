@@ -44,6 +44,8 @@ Bis OpenCode den Arbeitsauftrag annimmt, prüft Ralph auch einen bereits gewähl
 
 Auch verspätet eingelesene Antworten bleiben dem geschlossenen Versuch zugeordnet. Fehlt bei einem vorgemerkten Neuanfang der frühere Stand der Inhaberhinweise, gleicht Ralph die PR-Folge mit dem Journal ab. Der Hauptchat prüft die Entscheidung mit einer neuen Kennung. Ein schon in OpenCode eingegangener Arbeitsauftrag bleibt bestehen.
 
+OpenCode liefert keinen Zeitpunkt der Kartenauswahl. Überschneiden sich eine Kartenantwort und eine Korrektur im Chat, prüft der Hauptchat beide zusammen. Die Reihenfolge des Einlesens entscheidet dabei nichts.
+
 Ralph prüft vor der Entscheidung erneut PR, Branch, Profil und gespeicherten PR-Head. `epicLifecycle.closedPulls` zeigt die bisherigen Entscheidungen. Beide Befehle erhalten die GitHub-Tickets, Abhängigkeiten, letzte Lieferung sowie Pause und Stopp. `resume` allein entscheidet nichts. Bei lokalen Änderungen, einem bereits belegten neuen Branch oder abweichendem Werkzeugstand hält Ralph vor dem Wechsel an. Sichere lokale Arbeit und prüfe das integrierte `dev`. Übernimm keine Commits des verworfenen Branches.
 
 ## Neustart und Wiederanlauf
@@ -85,6 +87,10 @@ Belege aller früheren Versuche derselben Runde beim Neuanfang, im laufenden
 Auftrag und beim Wiederaufbau eines verlorenen Journals. Bei einem
 Widerspruch oder fehlendem Beleg für einen Branch ohne PR
 zuerst die vorhandene Arbeit und das ursprüngliche Profil abgleichen.
+Beim Branchwechsel speichert Ralph den Auftrag samt Sitzung und Ausgangsrevision
+privat neben dem Profilbeleg mit der Endung `.json.request`. Beim Wiederaufbau
+ohne neuen PR prüft Ralph den Eingang im ursprünglichen Chat. Ohne Zustellung
+geht die Entscheidung über den geschlossenen PR zurück an den Hauptchat.
 Eine neue Konfiguration ersetzt keine ausstehende Testentscheidung.
 Ohne Beleg für ein laufendes oder integriertes Epic bleibt der Start gesperrt.
 Prüfe mit `npm run setup` den Stand und die Übergabe erneut. Das gilt auch

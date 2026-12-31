@@ -13,7 +13,7 @@ import {
   validateReferences,
 } from "../story-link/contracts.mjs";
 import { GitHub, repositoryFromRemote } from "../story-link/github.mjs";
-import { branchItem } from "./epic-branch.mjs";
+import { branchItem, epicBranch } from "./epic-branch.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 
 const exec = promisify(execFile);
@@ -524,7 +524,7 @@ export function createGitHub({
     );
   }
 
-  async function available(issue, item, viewer, cache) {
+  async function available(issue, item, viewer, cache, ownBranch) {
     if (issue.closedByPullRequestsReferences?.totalCount !== 0) {
       return false;
     }
@@ -535,7 +535,8 @@ export function createGitHub({
           link.ref?.repository?.id === issue.repository.id &&
           (priorBugBranch(link.ref.name, issue.number, item.cycle) ||
             (epicMode &&
-              (priorFeatureBranch(link.ref.name, issue.number, item.cycle) ||
+              ((ownBranch && link.ref.name === epicBranch(item)) ||
+                priorFeatureBranch(link.ref.name, issue.number, item.cycle) ||
                 (item.retryOf &&
                   item.previousBranches?.includes(link.ref.name))))),
       )
@@ -882,7 +883,7 @@ export function createGitHub({
         bugCycle(issue) === (item.cycle ?? 0)
       );
     },
-    async verifyEpic(item) {
+    async verifyEpic(item, ownBranch = false) {
       requireValue(
         epicMode && ["epic", "bug"].includes(item.kind),
         "Epic-Modus erwartet.",
@@ -899,7 +900,7 @@ export function createGitHub({
           (item.setupRevision !== null &&
             setupRevision(issue) === item.setupRevision)) &&
         (await epicAuthor(issue, cache)) &&
-        (await available(issue, item, viewer?.login, cache)) &&
+        (await available(issue, item, viewer?.login, cache, ownBranch)) &&
         (item.epicFollowup ||
           priorityOf(issue, await boardItems(), project) !== null)
       );

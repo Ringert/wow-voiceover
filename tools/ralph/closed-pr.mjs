@@ -106,7 +106,7 @@ export function closedPullStatus(run) {
 }
 
 function selection(answer) {
-  if (!answer?.superseded && !answer?.ownerChanged) {
+  if (!answer?.superseded && !answer?.ownerChanged && !answer?.orderUnknown) {
     if (answer?.text === retry) return "retry";
     if (answer?.text === cancel) return "cancel";
   }
@@ -513,6 +513,8 @@ function decisionText(run) {
       "Prüfe die neuen Hinweise zur bestehenden Frage. Stelle keine zweite Frage.",
     answer?.ownerChanged &&
       `Die Inhaberhinweise auf GitHub haben sich geändert. Prüfe die zeitliche Reihenfolge einschließlich Bearbeitungen. Karteneingang bei Ralph: ${new Date(answer.time).toISOString()}. Bei unklarer Reihenfolge keine Entscheidung ableiten.`,
+    answer?.orderUnknown &&
+      "OpenCode liefert keinen Zeitpunkt der Kartenauswahl. Prüfe Kartenantwort, Chat und Inhaberhinweise gemeinsam. Die Reihenfolge des Einlesens belegt keine Reihenfolge der Entscheidungen. Bei widersprüchlichen Vorgaben ohne klare Reihenfolge die Entscheidung offen lassen.",
     "Prüfe vor der Entscheidung den aktuellen Status. Verwende nur den unveränderten Befehl aus diesem Auftrag, wenn er noch im Status steht. Bei einer Abweichung gib den Turn für die neue Auswertung frei.",
     `Ist ein Neuanfang vereinbart, verwende ${commands.retry}. Der nächste Arbeitsauftrag beginnt auf einem neuen Branch vom aktuellen dev.`,
     commands.cancel
