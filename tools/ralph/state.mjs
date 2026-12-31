@@ -3,7 +3,10 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { isOid } from "../story-link/contracts.mjs";
+import { closedCommands, decisionKey } from "./closed-pr.mjs";
+import { epicBranch } from "./epic-branch.mjs";
 import { recordEpicDispatch } from "./epic-state.mjs";
 
 // The parent keeps the same open file description as flock(1). Linux releases
@@ -196,7 +199,22 @@ export function applyControl(run, command) {
     // An OpenCode form can outlive a worker or pause. A later resume must
     // not turn a delayed reply into an approval for the new running period.
     // Keep decisions that have already been applied.
-    if (mode !== "running") run.decisionBarrier = run.epoch;
+    if (mode !== "running") {
+      // Reissue an interrupted first prompt or an interpretation of this
+      // exact reply. A waiting card alone needs no new interpretation.
+      // Keep the old inbox ID for abort and rotate the key afterwards.
+      const a = run.active;
+      if (
+        a?.phase === "closed-pr" &&
+        a.queuedDecision &&
+        !a.recheck &&
+        (!a.question ||
+          (a.question.answer &&
+            a.queuedDecision === decisionKey(a, run.decisionBarrier)))
+      )
+        a.recheck = randomUUID();
+      run.decisionBarrier = run.epoch;
+    }
     run.error = null;
     run.failures = 0;
     run.retryAt = 0;
@@ -234,6 +252,19 @@ export function view(run) {
       ? {
           epicLifecycle: {
             started: epicLifecycle.started,
+            ...(epicLifecycle.closedPulls?.length && {
+              closedPulls: epicLifecycle.closedPulls.map(
+                ({ item, pr, branch, at, action }) => ({
+                  number: item.number,
+                  kind: item.kind,
+                  cycle: item.cycle,
+                  pr,
+                  branch,
+                  at,
+                  action,
+                }),
+              ),
+            }),
             ...(epicLifecycle.policy
               ? {
                   merge: epicLifecycle.policy.merge,
@@ -270,6 +301,8 @@ export function view(run) {
       ? {
           item: active.item,
           phase: active.phase,
+          ...(epicLifecycle && { branch: epicBranch(active.item) }),
+          ...(active.phase === "closed-pr" && closedCommands(run)),
           ...(active.pr ? { pr: active.pr } : {}),
           nativePause: active.nativePause,
           repair: active.repair,
@@ -323,7 +356,69 @@ export function recordClassicDispatch(active, now) {
   active.nextNudge = now + 60000;
 }
 
-export function receive(journal, input) {
+// A worker can lose its acknowledgement while the orchestrator is already
+// reporting. A reservation and the operation shown by status prove no delivery.
+async function receiveRetry(journal, input, run, sessions) {
+  const api = await sessions();
+  const accepted = await api.promptAccepted({
+    directory: run.worktree,
+    sessionID: run.sessionID,
+    key: run.active.dispatch.key,
+    text: run.active.dispatch.text,
+  });
+  if (!accepted)
+    throw new Error("OpenCode hat den Neuanfang noch nicht angenommen.");
+  return recordReceipt(journal, input, run);
+}
+
+export function receive(journal, input, sessions) {
+  const run = journal.read();
+  const a = run.active;
+  if (
+    a?.freshStart &&
+    a.operation === input.operation &&
+    a.sessionID === input.session
+  ) {
+    if (
+      !sessions ||
+      run.mode !== "running" ||
+      run.control ||
+      run.sessionID !== a.sessionID ||
+      a.phase !== "dispatch" ||
+      !a.checkoutPrepared ||
+      !a.dispatch
+    )
+      throw new Error("Zustellung des Neuanfangs an OpenCode abwarten.");
+    return receiveRetry(journal, input, run, sessions);
+  }
+  return recordReceipt(journal, input);
+}
+
+function sameHandoff(run, admitted) {
+  if (
+    !admitted ||
+    run.epoch !== admitted.epoch ||
+    run.mode !== admitted.mode ||
+    run.control ||
+    run.sessionID !== admitted.sessionID ||
+    run.sessionKey !== admitted.sessionKey ||
+    run.checkout !== admitted.checkout ||
+    run.worktree !== admitted.worktree
+  )
+    return false;
+  const a = run.active;
+  if (a.freshStart) return isDeepStrictEqual(a, admitted.active);
+  // The foreground worker may have recorded the very same delivery while
+  // the orchestrator was checking it. Its receipt remains valid.
+  return (
+    a.phase === "working" &&
+    a.checkoutPrepared &&
+    isDeepStrictEqual(a.item, admitted.active.item) &&
+    isDeepStrictEqual(a.dispatch, admitted.active.dispatch)
+  );
+}
+
+function recordReceipt(journal, input, admitted) {
   const { action, operation, session, receipt, message, request } = input;
   if (
     !operation ||
@@ -398,9 +493,13 @@ export function receive(journal, input) {
     if (a.phase !== "waiting" && request && action !== "wait") {
       throw new Error("Diese Rückfrage ist nicht mehr offen.");
     }
-    // A report from this session and operation can precede the queue receipt
-    // or outlive a lost one. Record the handoff before applying progress or wait.
-    if (a.phase === "dispatch" && run.epicLifecycle?.setupReady) {
+    // Verify the exact assignment under the write lock after the OpenCode read.
+    if ((admitted || a.freshStart) && !sameHandoff(run, admitted))
+      throw new Error("Übergabe des Neuanfangs erneut prüfen.");
+    if (
+      a.phase === "dispatch" &&
+      (run.epicLifecycle?.setupReady || a.freshStart)
+    ) {
       recordEpicDispatch(run, Date.now());
       run.error = null;
       run.failures = 0;

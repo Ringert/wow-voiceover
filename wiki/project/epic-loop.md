@@ -8,6 +8,10 @@ scope: project
 sources:
   - id: engine
     resource: ../../tools/ralph/epic-engine.mjs
+  - id: closed-pr
+    resource: ../../tools/ralph/closed-pr.mjs
+  - id: branches
+    resource: ../../tools/ralph/epic-branch.mjs
   - id: git
     resource: ../../tools/ralph/epic-github.mjs
   - id: queue
@@ -30,14 +34,14 @@ sources:
     resource: ../../tools/ralph/epic-state.mjs
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-29T15:09:47Z"
+  at: "2026-12-31T02:13:44Z"
 ---
 
 # Ralph: Epic → Review → Beta → Testfreigabe
 
 Der öffentliche Fork bleibt auf `master` mit den bestehenden Story- und Release-Workflows. `ralph.mode` bleibt `disabled`. Kein `dev` erforderlich. Ändere weder Sichtbarkeit noch Standardbranch oder Lieferziele. Die folgenden Epic-Anweisungen gelten ausschließlich für ein separat freigegebenes privates Ziel mit `main` oder `dev` als Standardbranch.
 
-Starte im Projektterminal **`npm run setup`**. Nach der geprüften Erstübergabe startest du **`npm run ralph`** selbst. Pro Epic oder eigenständigem Bug gibt es einen PR nach `dev`, auch wenn `main` der Standardbranch ist. Ohne freie Arbeit wartet Ralph.
+Starte im Projektterminal **`npm run setup`**. Nach der geprüften Erstübergabe startest du **`npm run ralph`** selbst. Für jeden Versuch, ein Epic oder einen eigenständigen Bug umzusetzen, öffnet Ralph einen PR nach `dev`, auch wenn `main` der Standardbranch ist. Ein [Neuanfang](#gespeicherten-lauf-prüfen) bekommt einen eigenen Branch und PR. Ohne freie Arbeit wartet Ralph.
 
 ## Zuständigkeiten
 
@@ -47,7 +51,9 @@ Der [Setup-Chat](project-initialization.md) richtet Zugänge, Stack, Gestaltung 
 
 Prüft Status, Journal, Profil, Branch, PR und wartende Testfreigaben. Der Setup-Chat startet, stoppt oder reaktiviert keinen bestehenden Lauf. Für [Änderungen während der Entwicklung](project-initialization.md#laufendes-projekt-ändern) gelten `apply` und die gezielten Sperren. Kein erneutes `arm` oder `ready` nach dem Erststart.
 
-Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen. Ist genau ein PR zum offenen Auftrag ohne Merge geschlossen, bleibt seine Zuordnung samt Head im Zustand `closed-pr` erhalten. Der rekonstruierte Lauf bleibt pausiert. Auch nach dem Fortsetzen wartet Ralph auf die Wiederöffnung oder Integration dieses PRs. Er eröffnet keinen Ersatz.
+Bei fehlendem Journal zuerst den [Wiederanlauf](../../tools/ralph/README.md#neustart-und-wiederanlauf) prüfen. Ralph ordnet eine eindeutige Folge von Versuchen über den jeweiligen Vorgänger-PR zu. Ist der letzte PR zum offenen Auftrag ohne Merge geschlossen, bleibt seine Zuordnung samt Head im Zustand `closed-pr` erhalten. Der rekonstruierte Lauf bleibt pausiert. Ein früherer lokaler Verzicht lässt sich aus GitHub allein nicht ableiten.
+
+Bei `closed-pr` ist der bisherige Versuch beendet. Der Hauptchat klärt [Neuanfang oder Verzicht](../../tools/ralph/README.md#pr-ohne-merge-geschlossen) anhand der jüngsten Vorgaben. Eine Neuimplementierung behält den Auftrag und beginnt auf einem frischen Branch vom aktuellen `origin/dev`. Ein Verzicht auf das ganze Ticket sperrt diese Ticketrunde in der Auswahl. Beides zählt weder als Lieferung noch als Freigabe für abhängige Tickets.
 
 ## Einmal vorbereiten
 
@@ -75,7 +81,7 @@ Für externe Pflichtziele hinterlege den [Testadapter](setup-infrastructure.md#b
 
 ## Steuerung und Freigaben
 
-Ralph öffnet vom Feature-Branch einen PR je Epic oder eigenständigem Bug nach `dev`. Kein Direktpush und kein Story-Linker für Story-PRs nach `main`. Das unabhängige Review gilt für den aktuellen Head. Sammle Änderungswünsche in GitHub und sende **Request changes**. Nach Änderungen wird der neue Head erneut geprüft.
+Ralph öffnet vom Feature-Branch einen PR je Umsetzungsversuch eines Epics oder eigenständigen Bugs nach `dev`. Kein Direktpush und kein Story-Linker für Story-PRs nach `main`. Das unabhängige Review gilt für den aktuellen Head. Sammle Änderungswünsche in GitHub und sende **Request changes**. Nach Änderungen wird der neue Head erneut geprüft.
 
 - **`merge: "owner"`:** Ralph meldet den geprüften PR im Hauptchat und wartet auf deinen Merge in GitHub. Bei einem abweichenden Head ist vor der Lieferung das unabhängige Review dieses Stands nötig.
 - **`merge: "ralph"`:** Der Orchestrator meldet Ralph die vom `code_reviewer` freigegebene Revision mit `progress --review <PR>:<SHA>`. Ralph liest den PR und neue Rückmeldungen vor dem [Merge](../../tools/ralph/epic-merge.mjs) erneut und übergibt die geprüfte SHA an GitHub. Ein neuer Push braucht ein neues Review. GitHub setzt die [Branchregeln](erste-einrichtung.md#branchschutz-einrichten) durch. Nach einer unterbrochenen Anfrage gleicht Ralph zuerst den PR und die Integration auf `dev` ab.

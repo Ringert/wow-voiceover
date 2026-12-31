@@ -1,4 +1,5 @@
 import { isOid } from "../story-link/contracts.mjs";
+import { closedPullStatus } from "./closed-pr.mjs";
 
 export function excludedFromEpicQueue(issue) {
   const labels = issue.labels?.nodes ?? issue.labels;
@@ -18,6 +19,20 @@ export const continuationDelay = (attempts = 0) =>
 
 export function recordEpicDispatch(run, now) {
   const { active, epicLifecycle } = run;
+  if (active.freshStart) {
+    if (
+      !active.dispatch ||
+      !active.checkoutPrepared ||
+      !isOid(active.freshStart.base)
+    )
+      throw new Error(
+        "Der neue Branch ist noch nicht für die Übergabe bereit.",
+      );
+    delete active.freshStart;
+    delete active.priorQuestion;
+    delete active.recoveryReason;
+  }
+  delete epicLifecycle.retiredBranch;
   if (epicLifecycle.setupReady) {
     active.checkoutPrepared = true;
     delete active.item.setupRevision;
@@ -87,6 +102,9 @@ export function epicStatus(run) {
       (beta.localTest ?? beta.testUrl)
     );
   }
+  if (run.active?.phase === "closed-pr") {
+    return closedPullStatus(run) + errorNotice(run.error);
+  }
   if (run.active) {
     return (
       "#" +
@@ -105,8 +123,6 @@ export function epicStatus(run) {
           ? "Abnahme pausiert. Bitte den gemeldeten Schritt im Projektchat klären"
           : "prüft die Ursache der fehlenden Abnahme",
         merge: "wartet auf den Merge nach dev durch GitHub",
-        "closed-pr":
-          "PR ohne Merge geschlossen; wartet auf Wiederöffnung oder Integration",
         "owner-merge": run.error
           ? "Merge-Status offen; Ralph prüft erneut"
           : "wartet auf deinen Merge in GitHub",

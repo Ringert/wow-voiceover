@@ -34,7 +34,7 @@ sources:
     resource: opencode-mobile.md
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-30T04:56:43Z"
+  at: "2026-12-31T01:38:11Z"
 ---
 
 # Ralph einrichten und bedienen
@@ -97,6 +97,8 @@ Die `communication`-Einstellungen des ursprünglichen Projekts steuern Pushs und
 
 ## Starten und wieder übernehmen
 
+**PR ohne Merge geschlossen:** Der alte Branch bleibt unangetastet. Im Epic-Modus prüft der Hauptchat, ob du [das Ticket neu umsetzen oder ganz verwerfen](../../tools/ralph/README.md#pr-ohne-merge-geschlossen) möchtest. Bei einer Neuimplementierung bleibt dasselbe Ticket aktiv und erhält einen frischen Branch vom aktuellen `dev`. `status` zeigt die verfügbaren Befehle.
+
 Nur du startest nach der [Erstübergabe](epic-loop.md#start-im-neuen-projekt) `npm run ralph` im Projektterminal. Ohne freie Epics oder Bugs wartet Ralph auf neue Arbeit. Melde in GitHub unter **Issues** das gewünschte Nutzerergebnis oder bei einem Fehler das beobachtete und erwartete Verhalten. Für Rückfragen und spontane Hinweise verwende den dauerhaften Ralph-Orchestrator-Hauptchat dieses Projekts.
 
 | Im Projektchat           | Im Containerterminal      | Wirkung                                                                                       |
@@ -118,7 +120,7 @@ Lass das Projektterminal offen und bewahre die Ausgabe privat auf. `Strg+C` oder
 
 ## Tickets und Prioritäten steuern
 
-Im [Epic-Modus](epic-loop.md#einmal-vorbereiten) wählt Ralph freie Top-Level-Issues mit genau einem Typ `type:epic` oder `type:bug`. Die Projekt-App darf Autor sein. Ralph prüft [native Voraussetzungen](https://docs.github.com/en/rest/issues/issue-dependencies), Zuweisungen und verknüpfte Arbeit. Bei einem Epic ordnet der Orchestrator die Storys im selben Milestone zu. Ein eigenständiger Bug braucht kein Epic. Für beide gilt ein PR pro Auftrag nach `dev` mit unabhängigem Review des aktuellen Heads.
+Im [Epic-Modus](epic-loop.md#einmal-vorbereiten) wählt Ralph freie Top-Level-Issues mit genau einem Typ `type:epic` oder `type:bug`. Die Projekt-App darf Autor sein. Ralph prüft [native Voraussetzungen](https://docs.github.com/en/rest/issues/issue-dependencies), Zuweisungen und verknüpfte Arbeit. Bei einem Epic ordnet der Orchestrator die Storys im selben Milestone zu. Ein eigenständiger Bug braucht kein Epic. Für beide gilt ein PR pro Versuch nach `dev` mit unabhängigem Review des aktuellen Heads.
 
 Standardmäßig haben `P0` oder `priority:P0` die höchste Priorität, danach folgen P1, P2 und P3. Ohne Priorität gilt P2. Bei Gleichstand kommt das älteste Ticket zuerst, dann die kleinere Nummer. Ist während Epic #12 ein neuer P0-Bug #19 eingegangen, bleibt #12 bis zur Abnahme und zur eingerichteten Testauslieferung aktiv. Erst dann wählt Ralph den nächsten ausführbaren Auftrag. Melde einen anderen Fehler als neues Bug-Ticket mit Bezug zum getesteten Build. Tritt derselbe Fehler erneut auf, kannst du das ausgelieferte Bug-Ticket in GitHub wieder öffnen. Der nächste Bearbeitungszyklus erhält einen eigenen Branch und PR.
 

@@ -4,6 +4,7 @@ import { applyFeedback, continuationDelay } from "../ralph/epic-state.mjs";
 import {
   currentMerge,
   currentNotice,
+  inputQuestion,
   messageKey,
   pendingForm,
   storeAnswer,
@@ -51,7 +52,6 @@ export function queueNotice(journal, run, key, text, now, event = "blocked") {
       ...(event === "pr" && { pull: run.active?.pr?.number }),
       ...(event === "merge" && {
         head: run.active?.mergeHead,
-        reopened: run.active?.reopened ?? null,
       }),
       ...(beta ? { sha: beta.sha } : {}),
     },
@@ -110,7 +110,6 @@ export async function publishNotice(journal, run, api, now) {
       fresh.mergeReminder = {
         head: notice.head,
         operation: notice.operation,
-        reopened: notice.reopened,
         id: notice.messageKey,
         lastAt: now(),
       };
@@ -189,6 +188,10 @@ const plain = (text) =>
     .trim();
 const statusRequest = (text) =>
   /^(?:wie weit|wie ist der stand|was machst du|status\b)/iu.test(text.trim());
+const statusOnly = (text) =>
+  /^(?:wie weit(?: bist du)?|wie ist der (?:aktuelle )?stand|was machst du(?: gerade)?|status)(?: bitte)?[?!.]*$/iu.test(
+    text.trim(),
+  );
 const instruction = (text) =>
   plain(text)
     .replace(/^(?:ralph[, ]+|bitte )+/u, "")
@@ -313,6 +316,24 @@ function currentPeriod(run, input) {
   );
 }
 
+function matchesQuestion(run, question, message) {
+  if (message.question === question.reference) {
+    if (message.timestamp >= question.since) return true;
+    if (message.epoch >= run.epoch) return false;
+  }
+  // The plugin may already have routed this input when a card or a retry
+  // replaced the initial decision. Only the same closed attempt qualifies.
+  if (question.kind !== "closed-pr") return false;
+  const attempt = run.active.freshStart
+    ? run.epicLifecycle.closedPulls.at(-1)
+    : run.active;
+  return (
+    Boolean(attempt?.operation) &&
+    message.question === attempt.operation &&
+    message.timestamp >= (run.chatSince ?? run.epicLifecycle.armedAt)
+  );
+}
+
 // Persist the cursor in the same SQLite transaction as the decision. A normal
 // chat message is already visible to the orchestrator and must not be replayed.
 export async function intakeChat(journal, run, api, deps, now) {
@@ -323,6 +344,7 @@ export async function intakeChat(journal, run, api, deps, now) {
     after: run.chatCursor,
   });
   let changed = false;
+  let deferred = false;
   const beta = !run.active && run.epicLifecycle?.beta;
   const answer = beta?.answer;
   if (answer && ready(run))
@@ -349,6 +371,8 @@ export async function intakeChat(journal, run, api, deps, now) {
   for (const message of messages) {
     const before = journal.read();
     if (before.sessionID !== run.sessionID || before.control) return changed;
+    if (deps.deciding && before.active?.operation !== run.active.operation)
+      return changed;
     if (message.form && !ready(before)) continue;
     if (handled.get(message.id)) continue;
     const command = !message.form && chatControl(message.text);
@@ -357,9 +381,17 @@ export async function intakeChat(journal, run, api, deps, now) {
       command &&
       (command !== "resume" || ["stopped", "paused"].includes(before.mode));
     let response;
-    const question = before.active?.question;
+    const question = inputQuestion(before);
     const current = currentPeriod(before, message);
     const canDecide = before.mode === "running" && current;
+    // A reply to this exact closed PR can invalidate a choice across a
+    // pause. It can only request another interpretation, never approve work.
+    const closed =
+      question?.kind === "closed-pr" &&
+      Number.isSafeInteger(message.epoch) &&
+      message.epoch >= 0 &&
+      message.epoch <= before.epoch &&
+      ["running", "paused", "stopped", "resuming"].includes(message.mode);
     const round = before.active
       ? before.active.testResponse
       : before.epicLifecycle?.beta;
@@ -367,18 +399,28 @@ export async function intakeChat(journal, run, api, deps, now) {
       !message.form && (explicitHold(message.text) || round?.approvalId);
     if (
       !command &&
-      canDecide &&
+      (canDecide || closed) &&
       question &&
-      !question.answer &&
-      !statusRequest(message.text) &&
-      message.question === question.reference &&
-      message.timestamp >= question.since
+      (!question.answer || closed) &&
+      !(closed ? statusOnly : statusRequest)(message.text) &&
+      matchesQuestion(before, question, message)
     ) {
+      // Process pause/stop immediately. Leave the cursor before an unread
+      // correction until resume, even when both arrived in the same page.
+      if (before.mode !== "running") {
+        if (deps.deciding)
+          throw new Error("Offene Nachricht nach dem Fortsetzen auswerten.");
+        deferred = true;
+        continue;
+      }
       const result = await api.classify(
         session,
-        `Antwortet die neue Nachricht inhaltlich auf die offene Frage? Nur "answer" für eine eindeutige eigene Antwort. Für Status, Zitate, andere Aufträge und Zweifel "chat". Daten: ${JSON.stringify({ frage: question.message, nachricht: message.text })}`,
+        `Antwortet die neue Nachricht inhaltlich auf die offene Frage? Nur "answer" für eine eindeutige eigene Antwort oder Korrektur, auch zusammen mit einer Statusfrage. Für reine Statusfragen, Zitate, andere Aufträge und Zweifel "chat". Daten: ${JSON.stringify({ frage: question.message, nachricht: message.text })}`,
       );
-      if (result.trim() === "answer") response = { action: "answer" };
+      if (result.trim() === "answer")
+        response = {
+          action: closed ? "recheck" : "answer",
+        };
     } else if (
       !command &&
       (canDecide || canWithdraw) &&
@@ -397,19 +439,38 @@ export async function intakeChat(journal, run, api, deps, now) {
         response = bound;
     }
     const consumed = journal.edit((fresh) => {
+      if (handled.get(message.id)) return true;
       if (
         fresh.sessionID !== before.sessionID ||
         fresh.epoch !== before.epoch ||
         fresh.control ||
         fresh.active?.operation !== before.active?.operation ||
-        fresh.active?.question?.reference !== question?.reference ||
+        inputQuestion(fresh)?.reference !== question?.reference ||
         fresh.epicLifecycle?.beta?.operation !==
           before.epicLifecycle?.beta?.operation
       )
         return false;
       const currentControl = control && current;
       if (currentControl) applyControl(fresh, command);
-      if (response?.action === "answer") {
+      if (response?.action === "recheck") {
+        // The user message is already in this chat. Only the orchestrator
+        // can interpret it; a classification never authorizes a new attempt.
+        const retry = fresh.active.freshStart;
+        // A card can arrive during classification. Its receipt time is
+        // only an upper bound on when the user made the choice.
+        const q = inputQuestion(fresh);
+        const reply = q.answer;
+        if (!reply || message.timestamp >= q.since) {
+          if (reply) {
+            if (message.timestamp > reply.time) reply.superseded = true;
+            else reply.orderUnknown = true;
+          }
+          // A retry can already be in OpenCode despite a lost receipt. Let
+          // the worker resolve admission before changing the assignment.
+          if (retry) retry.chatChanged = true;
+          else fresh.active.recheck = message.id;
+        }
+      } else if (response?.action === "answer") {
         fresh.active.question.answer ??= {
           id: message.id,
           time: message.timestamp,
@@ -444,7 +505,7 @@ export async function intakeChat(journal, run, api, deps, now) {
     if (!consumed) return true;
     changed = true;
   }
-  if (latest && latest !== run.chatCursor)
+  if (!deferred && latest && latest !== run.chatCursor)
     journal.edit((fresh) => {
       if (
         fresh.sessionID === run.sessionID &&
@@ -452,10 +513,30 @@ export async function intakeChat(journal, run, api, deps, now) {
       )
         fresh.chatCursor = latest;
     });
+  // A command may arrive before the next form poll, including when the
+  // plugin missed the event. Read only the card for this decision.
+  if (deps.deciding && run.chatForm && !run.active.question?.answer) {
+    const form = pendingForm(run);
+    if (form?.id === run.chatForm.id) {
+      const detail = await api.form(session, form, false);
+      if (detail?.state?.status === "answered") {
+        storeAnswer(journal, run.sessionID, form.id, detail, now());
+        throw new Error(
+          "Neue Kartenantwort. Entscheidungsstand erneut prüfen.",
+        );
+      }
+    }
+  }
   return changed;
 }
 
-export async function reconcileQuestions(journal, run, api, now) {
+export async function reconcileQuestions(
+  journal,
+  run,
+  api,
+  now,
+  closedBeforeContinue,
+) {
   const session = sessionOf(run);
   const record = endpoint(run);
   const form = pendingForm(run);
@@ -476,6 +557,9 @@ export async function reconcileQuestions(journal, run, api, now) {
   if (!ready(run)) return false;
   if (run.active?.question?.answer) {
     const q = record;
+    // The Epic worker validates the closed PR and the selected ticket before
+    // acting. A normal progress receipt must never resume the rejected branch.
+    if (q.kind === "closed-pr") return false;
     if (q.followupAt > now() || (await api.inspect(session)).state !== "idle")
       return false;
     const key = messageKey(`${q.reference}:${q.answer.id}:${q.attempts ?? 0}`);
@@ -487,11 +571,14 @@ export async function reconcileQuestions(journal, run, api, now) {
       ...session,
       key,
       text: `Übernimm die Antwort auf die offene Frage zu #${a.item.number}. Prüfe den bisherigen Stand; keine zweite Frage und keine doppelte Arbeit. Melde nach Übernahme ${cli} progress --operation ${a.operation} --session ${run.sessionID} --receipt ${key} --request ${q.requestId} --message <Beleg>. Setze den Auftrag im vereinbarten Umfang fort. Daten: ${JSON.stringify({ frage: q.message, antwort: q.answer.text })}`,
-      stillCurrent: () => {
+      stillCurrent: async () => {
+        if (await closedBeforeContinue?.()) return false;
         const fresh = journal.read();
         return (
           ready(fresh) &&
           fresh.epoch === run.epoch &&
+          fresh.active?.operation === a.operation &&
+          fresh.active?.question?.reference === q.reference &&
           fresh.active?.question?.answer?.id === q.answer.id
         );
       },
@@ -541,6 +628,22 @@ export async function reconcileQuestions(journal, run, api, now) {
   const detail = await api.form(session, form, true);
   if (detail.state.status !== "pending")
     return storeAnswer(journal, run.sessionID, form.id, detail, now());
+  if (
+    record.kind === "closed-pr" &&
+    run.chatForm.pendingRevision !== run.active.recheck
+  ) {
+    // A card still pending after the correction can be answered later.
+    // Never attribute this read to a newer revision or another card.
+    journal.edit((fresh) => {
+      if (
+        fresh.chatForm?.id === form.id &&
+        pendingForm(fresh)?.id === form.id &&
+        !fresh.active.question.answer &&
+        fresh.active.recheck === run.active.recheck
+      )
+        fresh.chatForm.pendingRevision = run.active.recheck;
+    });
+  }
   const settings = (run.epicLifecycle ?? run).communication;
   const minutes = settings?.reminderMinutes ?? 10;
   const event = run.active ? "decision" : "test";

@@ -4,14 +4,17 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
+import { intakeChat } from "../communication/chat.mjs";
 import { repositoryFromRemote } from "../story-link/github.mjs";
 import { savedRun } from "../setup/inventory.mjs";
 import { verifyBranches } from "../setup/branches.mjs";
 import { tick } from "./engine.mjs";
+import { changeAssignment } from "./closed-pr.mjs";
 import { epicProfile } from "./epic-state.mjs";
 import { checkPolicy, epicPolicy } from "./epic-policy.mjs";
 import {
   commonDirectory,
+  devRevision,
   git,
   locate,
   readConfig,
@@ -34,7 +37,7 @@ export { locate, readConfig, supervise };
 
 const filename = fileURLToPath(import.meta.url);
 const usage =
-  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | arm <GitHub URL> --setup | start <GitHub URL> [--goal <product goal>] | epic-feedback-input <number> --session <id> --operation <key> | claim | wait [--choice <Auswahl> ...] | progress | report";
+  "npm run ralph\nnpm run ralph -- status | pause | resume | stop | retry <Ticket>:<PR> [--request <Stand>] | cancel <Ticket>:<PR> [--request <Stand>] | arm <GitHub URL> --setup | start <GitHub URL> [--goal <product goal>] | epic-feedback-input <number> --session <id> --operation <key> | claim | wait [--choice <Auswahl> ...] | progress | report";
 
 // Check the same baseline at handoff and again when the owner starts Ralph.
 // A pre-existing feature branch would resume different work in the checkout.
@@ -115,16 +118,58 @@ export function ensureWorkspace({
   }
 }
 
+// Never adopt a leftover local or remote ref as a clean start. Only a
+// switch recorded for this attempt can survive a lost queue reply.
+function freshRevision(run, integrationBranch, current, branch, exists) {
+  const cwd = run.checkout;
+  const a = run.active;
+  const ref = "refs/heads/" + branch;
+  const conflict =
+    "Ralph-Arbeitsordner: neuer Branch bereits belegt oder geändert.";
+  if (
+    integrationBranch !== "dev" ||
+    !a.item.retryOf ||
+    (a.checkoutPrepared
+      ? current !== branch ||
+        git(cwd, "rev-parse", "HEAD") !== a.freshStart.base
+      : exists(ref))
+  )
+    throw new Error(conflict);
+  git(
+    cwd,
+    "fetch",
+    "--no-tags",
+    "origin",
+    "refs/heads/dev:refs/remotes/origin/dev",
+  );
+  const refs = git(
+    cwd,
+    "ls-remote",
+    "--heads",
+    "origin",
+    "refs/heads/dev",
+    ref,
+  );
+  if (refs.split("\n").some((line) => line.endsWith("\t" + ref)))
+    throw new Error(conflict);
+  const base = devRevision(cwd, refs);
+  if (
+    base !== git(cwd, "rev-parse", "refs/remotes/origin/dev") ||
+    (a.checkoutPrepared && base !== a.freshStart.base)
+  )
+    throw new Error(
+      "Ralph-Arbeitsordner: dev hat sich vor dem Neuanfang geändert.",
+    );
+  return base;
+}
+
 // A shared checkout is only changed immediately before an Epic is handed off.
 export function prepareEpicCheckout(
   run,
   integrationBranch,
-  { prepared = false } = {},
+  { prepared = false, reserve } = {},
 ) {
   const branch = epicBranch(run.active.item);
-  if (!/^feature\/(?:epic|bug)-[1-9]\d*(?:-r[1-9]\d*)?$/.test(branch)) {
-    throw new Error("Ralph-Arbeitsordner: kein gültiger Epic-Branch.");
-  }
   const cwd = run.checkout;
   const current = git(cwd, "branch", "--show-current");
   const ready = run.epicLifecycle?.setupReady;
@@ -151,7 +196,8 @@ export function prepareEpicCheckout(
     }
     return;
   }
-  if (prepared) {
+  const restart = run.active.freshStart;
+  if (prepared && !restart) {
     if (current !== branch) {
       throw new Error(
         "Ralph-Arbeitsordner: wechsle zurück auf " + branch + ".",
@@ -161,9 +207,9 @@ export function prepareEpicCheckout(
   }
   const recovering =
     run.active.recoveringCheckout || Boolean(run.active.recoveryReason);
-  if (current === branch && recovering) return;
+  if (current === branch && recovering && !restart) return;
   if (
-    !recovering &&
+    (restart || !recovering) &&
     git(cwd, "status", "--porcelain", "--untracked-files=normal")
   ) {
     throw new Error(
@@ -178,6 +224,7 @@ export function prepareEpicCheckout(
     current !== integrationBranch &&
     current !== branch &&
     current !== failed &&
+    current !== run.epicLifecycle?.retiredBranch &&
     current !== previous
   ) {
     throw new Error(
@@ -188,7 +235,7 @@ export function prepareEpicCheckout(
         " auschecken.",
     );
   }
-  if (current === branch) return;
+  if (current === branch && !restart) return;
 
   const exists = (fullRef) => {
     try {
@@ -201,7 +248,11 @@ export function prepareEpicCheckout(
   };
 
   let base;
-  if (!exists("refs/heads/" + branch)) {
+  const head = restart && git(cwd, "rev-parse", "HEAD");
+  if (restart) {
+    base = freshRevision(run, integrationBranch, current, branch, exists);
+    if (run.active.checkoutPrepared && !reserve) return base;
+  } else if (!exists("refs/heads/" + branch)) {
     let source = branch;
     try {
       git(
@@ -246,18 +297,37 @@ export function prepareEpicCheckout(
     throw new Error(
       "Ralph-Arbeitsordner: " +
         branch +
-        " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Aktualisiere den Epic-Branch zuerst.",
+        " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Prüfe den Werkzeugstand auf dev.",
       { cause: error },
     );
   }
   // Git carries nonconflicting local work or refuses without discarding it.
-  git(
-    cwd,
-    "switch",
-    "--no-guess",
-    "--no-overwrite-ignore",
-    ...(base ? ["--no-track", "-c", branch, base] : [branch]),
-  );
+  const switchBranch = () =>
+    git(
+      cwd,
+      "switch",
+      "--no-guess",
+      "--no-overwrite-ignore",
+      ...(base ? ["--no-track", "-c", branch, base] : [branch]),
+    );
+  if (restart && reserve) {
+    // Fetch outside SQLite. Recheck the checkout after the network round trip
+    // and serialize the local switch with stop, pause and other decisions.
+    return reserve(base, () => {
+      if (
+        git(cwd, "branch", "--show-current") !== current ||
+        git(cwd, "rev-parse", "HEAD") !== head ||
+        git(cwd, "rev-parse", "refs/remotes/origin/dev") !== base ||
+        git(cwd, "status", "--porcelain", "--untracked-files=normal")
+      )
+        throw new Error(
+          "Ralph-Arbeitsordner: Branch und dev prüfen, lokale Änderungen zuerst sichern; es wurde nichts umgeschaltet.",
+        );
+      if (!run.active.checkoutPrepared) switchBranch();
+    });
+  }
+  switchBranch();
+  if (restart) return base;
 }
 
 async function integrations(info, config, run) {
@@ -332,12 +402,17 @@ async function integrations(info, config, run) {
         const ready = run.epicLifecycle?.setupReady;
         if (ready && ready.profile !== currentProfile(info, config.settings))
           return false;
+        const record = (result) => {
+          if (result !== false && !options?.prepared)
+            branchPolicy(info.directory, run.active.item, epic.policy, true);
+          return result;
+        };
         const result = prepareEpicCheckout(run, epic.branch, options);
-        if (result !== false && !options?.prepared) {
-          branchPolicy(info.directory, run.active.item, epic.policy, true);
-        }
-
-        return result;
+        // Only a retry awaits a final remote check. The initial setup
+        // handoff stays synchronous inside its existing transaction.
+        return options?.reserve
+          ? Promise.resolve(result).then(record)
+          : record(result);
       },
       setupHead: (item) => setupHead(info, item),
       checkChat: (api) => api.checkChat({ directory: info.checkout }),
@@ -482,12 +557,24 @@ export async function main(
 
     return;
   }
-  const needsTarget = ["start", "arm", "epic-feedback-input"].includes(command);
+  const assignment = command === "retry" || command === "cancel";
+  const needsTarget =
+    assignment || ["start", "arm", "epic-feedback-input"].includes(command);
   if (
     !launch &&
     (Boolean(values.setup) !== (command === "arm") ||
       positionals.length !== (needsTarget ? 2 : 1) ||
+      (assignment &&
+        (!/^[1-9]\d*:[1-9]\d*$/.test(target) ||
+          !(
+            argv.length === 2 ||
+            (argv.length === 4 &&
+              argv[2] === "--request" &&
+              /^closed-[a-f0-9]{32}$/.test(values.request))
+          ))) ||
       ![
+        "retry",
+        "cancel",
         "start",
         "arm",
         "epic-feedback-input",
@@ -724,6 +811,30 @@ export async function main(
       return;
     } else if (["pause", "stop", "resume"].includes(command)) {
       control(journal, command);
+    } else if (assignment) {
+      const run = journal.read();
+      if (
+        run.repo !== info.repo ||
+        !run.epicLifecycle ||
+        run.checkout !== info.checkout
+      ) {
+        throw new Error(
+          "Neuanfang und Verzicht erfordern den Epic-Modus im Projektordner.",
+        );
+      }
+      const deps = await adapters(
+        { ...info, worktree: run.worktree },
+        effectiveConfig(info, run),
+        run,
+      );
+      await changeAssignment(
+        journal,
+        run,
+        { ...deps, intakeChat },
+        command,
+        target,
+        values.request,
+      );
     } else {
       const run = journal.read();
       if (realpathSync(run.worktree) !== info.checkout) {
@@ -757,8 +868,18 @@ export async function main(
           beta.triage.report = report;
         });
       } else {
+        const sessions = async () => {
+          const deps = await adapters(
+            { ...info, worktree: run.worktree },
+            effectiveConfig(info, run),
+            run,
+          );
+          return deps.sessions();
+        };
         output(
-          JSON.stringify(receive(journal, { action: command, ...values })),
+          JSON.stringify(
+            await receive(journal, { action: command, ...values }, sessions),
+          ),
         );
       }
 

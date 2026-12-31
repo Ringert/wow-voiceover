@@ -10,20 +10,25 @@ import { ralphSessionId } from "../runtime/contracts.mjs";
 export const messageKey = (key) =>
   "ralph-" + createHash("sha256").update(key).digest("hex").slice(0, 40);
 
-// A reopened PR can have the same head, but needs its own review and alert.
+// Each attempt has a new operation, even if a commit ID is seen again.
 export function currentMerge(run, record) {
   const active = run.active;
   return Boolean(
     record?.head &&
     active?.phase === "owner-merge" &&
     record.head === active.mergeHead &&
-    (!record.operation || record.operation === active.operation) &&
-    (record.reopened ?? null) === (active.reopened ?? null),
+    (record.operation === active.operation ||
+      (!record.operation && !active.item?.retryOf)),
   );
 }
 
 export function currentNotice(run, notice) {
   if (notice.sessionID !== run.sessionID) return false;
+  if (
+    run.active?.phase === "closed-pr" &&
+    (notice.event === "work" || notice.phase === "closed-pr")
+  )
+    return false;
   if (notice.operation && run.active?.operation !== notice.operation)
     return false;
   if (notice.phase && run.active?.phase !== notice.phase) return false;
@@ -122,6 +127,27 @@ function allows(directory, run, request) {
   }
 }
 
+// Bind corrections even before a card is needed, and keep that binding
+// through a pending retry. The input route never opens a form.
+export function inputQuestion(run) {
+  const a = run.active;
+  if (a?.question || (!a?.freshStart && a?.phase !== "closed-pr"))
+    return a?.question;
+  if (a.freshStart?.question) return a.freshStart.question;
+  // The pending operation can be withdrawn before the plugin's message is
+  // read. The decision always belongs to the operation of the closed PR.
+  const attempt = a.freshStart ? run.epicLifecycle.closedPulls?.at(-1) : a;
+  if (!attempt?.operation || !attempt.pr) return;
+  return {
+    kind: "closed-pr",
+    reference: attempt.operation,
+    since: a.freshStart
+      ? attempt.at
+      : (run.chatSince ?? run.epicLifecycle.armedAt ?? 0),
+    message: `Soll #${a.item.number} nach PR #${attempt.pr.number} neu umgesetzt werden oder das ganze Ticket entfallen?`,
+  };
+}
+
 export function routeFor(run) {
   const active = run.active;
   const flow = run.epicLifecycle;
@@ -134,7 +160,7 @@ export function routeFor(run) {
         build: beta.build,
         operation: beta.operation,
       }
-    : active && (active.completion || active.pr)
+    : active && active.phase !== "closed-pr" && (active.completion || active.pr)
       ? {
           kind: "delivery",
           issue: active.item.number,
@@ -147,7 +173,7 @@ export function routeFor(run) {
     sessionID: run.sessionID,
     repo: run.repo,
     target,
-    question: active?.question?.reference,
+    question: inputQuestion(run)?.reference,
     mode: run.mode,
     epoch: run.epoch,
     notifyDecision: (
@@ -249,6 +275,12 @@ export function storeAnswer(
       id: formID,
       text,
       time: now,
+      // OpenCode's form detail has no selection time. A missed event can
+      // surface after a newer correction was already read from the chat.
+      ...(record.kind === "closed-pr" &&
+        fresh.active.recheck !== fresh.chatForm.pendingRevision && {
+          orderUnknown: true,
+        }),
       target: routeFor(fresh).target,
       epoch: fresh.epoch,
       mode: fresh.mode,

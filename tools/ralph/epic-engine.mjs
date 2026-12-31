@@ -3,9 +3,11 @@ import { fileURLToPath } from "node:url";
 import { isOid } from "../story-link/contracts.mjs";
 import {
   feedbackIntent,
+  intakeChat,
   mergeReminder,
   queueNotice,
 } from "../communication/chat.mjs";
+import { reconsiderRetry, resolveClosedPull } from "./closed-pr.mjs";
 import {
   continuationDelay,
   newBeta,
@@ -13,6 +15,7 @@ import {
 } from "./epic-state.mjs";
 import { epicBranch } from "./epic-github.mjs";
 import { checkPolicy, policyId } from "./epic-policy.mjs";
+import { checkReceipts, saveRetry } from "./remote-recovery.mjs";
 import { diagnosisPrompt, holdDelivery } from "./epic-diagnosis.mjs";
 import {
   inspectWorkflows,
@@ -126,6 +129,8 @@ function same(fresh, run) {
     fresh.active?.operation === run.active?.operation &&
     fresh.active?.phase === run.active?.phase &&
     fresh.active?.dispatch?.key === run.active?.dispatch?.key &&
+    fresh.active?.freshStart?.chatChanged ===
+      run.active?.freshStart?.chatChanged &&
     fresh.active?.question?.reference === run.active?.question?.reference &&
     fresh.active?.question?.followup === run.active?.question?.followup &&
     fresh.epicLifecycle?.beta?.feedbackRevision ===
@@ -181,7 +186,12 @@ function instructions(run, reason = "") {
       !run.epicLifecycle.holds?.merge
         ? "Nach dem unabhängigen Review mergt Ralph den geprüften Head über GitHub nach dev, sobald die Branchregeln es erlauben. "
         : "Der Inhaber mergt in GitHub. ") +
-      "OpenCode fordert keine Ausnahmen an. Erstelle selbst keinen PR, führe keinen Merge oder Direktpush nach dev/main aus und schließe keine Tickets vor der Abnahme.",
+      "OpenCode fordert keine Ausnahmen an. Erstelle selbst keinen PR, führe keinen Merge oder Direktpush nach dev/main aus und schließe keine Tickets vor der Abnahme. Prüfe vor dem Fortsetzen und vor jedem Push den zugeordneten PR. Wurde er ohne Merge geschlossen, beende die Arbeit auf diesem Branch und gib den Turn frei.",
+    a.item.retryOf &&
+      `Der neue Versuch auf ${branch} geht vom aktuellen dev aus. PR #${a.item.retryOf} ist verworfen. Lies den Schließgrund, spätere Hinweise des Inhabers und das aktuelle Ticket. Erhalte die fachlichen Entscheidungen und prüfe die vereinbarten Standards. Übernimm keinen Code, keine Commits und keine Freigaben aus verworfenen Versuchen. Kein Rebase, Merge oder Cherry-Pick der alten Branches.`,
+    a.freshStart &&
+      a.priorQuestion &&
+      `Prüfe, ob die bisherige Rückfrage für den neuen Versuch noch gilt. Berücksichtige vorliegende Antworten. Daten: ${JSON.stringify(a.priorQuestion)}`,
     "Nutze den eingerichteten Stack, die Projektbefehle und bei Oberflächen die geprüften Entwürfe unter mockups/ für den fachlichen Nutzerweg. Pflege die projektspezifische ralph.acceptance.json bei neuen Anforderungen. Erzeuge keine Vorbereitungs-Epics.",
     a.item.kind === "epic" &&
       "Prüfe die Akzeptanzkriterien aller offenen nativen Storys im integrierten Test. Führe genau die abgedeckten Story-Nummern in ralph.acceptance.json unter stories als Zahlenliste auf. Das unabhängige Review prüft diese Zuordnung und den Test. Ralph schließt die Storys und das Epic erst nach der Abnahme.",
@@ -286,14 +296,11 @@ function scheduleReview(journal, run, record, gate) {
   });
 }
 
-async function reviewStillOpen(gh, active) {
+async function reviewStillOpen(gh, active, pr) {
   const task = active.reviewTask;
-  const pr = await gh.snapshot(active.item, {
-    create: false,
-    prNumber: task.number,
-  });
   if (
     !pr ||
+    pr.number !== task.number ||
     pr.merged ||
     pr.state !== "open" ||
     pr.draft ||
@@ -518,6 +525,7 @@ async function submitFirstEpic(journal, run, deps, api, session) {
     }
     const item = await deps.github.select({
       completed: journal.completed(),
+      closedPulls: run.epicLifecycle.closedPulls,
       epicOnly: false,
       setup: true,
     });
@@ -569,6 +577,8 @@ export async function stepEpic(journal, run, deps) {
   const flow = run.epicLifecycle;
   if (!flow.started || run.mode !== "running" || run.control) return false;
   checkPolicy(flow, deps.epic.config?.policy);
+  if (run.active?.item.retryOf && !run.active.freshStart)
+    checkReceipts(journal.directory, run.active.item, flow.policy);
   if (flow.observations?.length) await pollOptional(journal, run, deps);
   const connected = run.chatReady;
   if (
@@ -607,6 +617,7 @@ export async function stepEpic(journal, run, deps) {
     }
     const item = await deps.github.select({
       completed: journal.completed(),
+      closedPulls: flow.closedPulls,
       only: followup ?? null,
       epicOnly: Boolean(followup),
       setup: Boolean(ready),
@@ -814,8 +825,14 @@ async function diagnose(journal, run, deps, session, current) {
       fresh.active.phase = "deploy";
     });
   }
-  const { number, kind, cycle } = active.item;
-  const correction = { number, kind, cycle, sha: active.completion.sha };
+  const { number, kind, cycle, retryOf } = active.item;
+  const correction = {
+    number,
+    kind,
+    cycle,
+    retryOf,
+    sha: active.completion.sha,
+  };
   const fix = await deps.epic.github
     .findFix(correction.number, correction.sha)
     .catch((error) => {
@@ -832,6 +849,7 @@ async function diagnose(journal, run, deps, session, current) {
       only: fix,
       epicOnly: true,
       completed: journal.completed(),
+      closedPulls: run.epicLifecycle.closedPulls,
     }));
 
   if (
@@ -1053,6 +1071,112 @@ async function deliverEpic(journal, run, deps, session, current, automatic) {
   });
 }
 
+// A retry is still the same ticket. Bypass backlog selection and reserve a
+// fresh branch only at prompt admission, once the previous turn has ended.
+async function submitRetry(journal, run, deps, api, session) {
+  const a = run.active;
+  if (!a.dispatch) {
+    return change(journal, run, (fresh) => {
+      fresh.active.dispatch = { key: randomUUID(), text: instructions(fresh) };
+    });
+  }
+  const stillCurrent = async () => {
+    // Even a still-blocked checkout must allow a later change of intent.
+    if (await reconsiderRetry(journal, run, deps)) return false;
+    if (
+      !(await deps.github.verifyEpic(a.item)) ||
+      (await deps.epic.github.snapshot(a.item, {
+        create: false,
+        closedPulls: run.epicLifecycle.closedPulls,
+      })) ||
+      (await api.inspect(session)).state !== "idle"
+    )
+      throw new Error(
+        "Ticket, Vorgänger und neuen Branch vor dem Neuanfang prüfen.",
+      );
+    const fresh = journal.read();
+    if (!same(fresh, run) || fresh.control || !fresh.chatReady) return false;
+    const base = await deps.epic.prepareCheckout(fresh, {
+      reserve: async (revision, switchBranch) => {
+        // Fetch and ref discovery can take time. Revalidate before taking
+        // the SQLite lock, including for an already reserved local branch.
+        if (await reconsiderRetry(journal, run, deps)) return false;
+        // The worker has held its lock throughout the fetch. Read late
+        // replies and controls before committing the local switch.
+        await intakeChat(
+          journal,
+          run,
+          api,
+          { ...deps, bindResponse },
+          deps.now,
+        );
+        if ((await api.inspect(session)).state !== "idle") return false;
+        return journal.edit((latest) => {
+          if (!same(latest, run) || latest.control || !latest.chatReady)
+            return false;
+          checkReceipts(journal.directory, a.item, latest.epicLifecycle.policy);
+          switchBranch();
+          saveRetry(journal.directory, latest, revision);
+          latest.active.checkoutPrepared = true;
+          latest.active.freshStart.base = revision;
+          return revision;
+        });
+      },
+    });
+    if (base === false) return false;
+    if (!isOid(base))
+      throw new Error("Ausgangsrevision für den Neuanfang fehlt.");
+    const latest = journal.read();
+    return (
+      same(latest, run) &&
+      !latest.control &&
+      latest.chatReady &&
+      latest.active.checkoutPrepared &&
+      latest.active.freshStart?.base === base
+    );
+  };
+  await api.prompt({ ...session, ...a.dispatch, stillCurrent });
+  return change(journal, run, (fresh) => recordEpicDispatch(fresh, deps.now()));
+}
+
+function markClosed(journal, run, pr) {
+  return change(journal, run, (fresh) => {
+    const a = fresh.active;
+    if (a.question) {
+      a.priorQuestion = {
+        message: a.question.message,
+        answer: a.question.answer?.text,
+      };
+      delete a.question;
+    }
+    a.pr = { number: pr.number, url: pr.html_url, head: pr.head.sha };
+    a.phase = "closed-pr";
+    delete a.dispatch;
+    delete a.mergeHead;
+    delete a.reviewTask;
+    delete a.reviews;
+    delete a.observedReview;
+    delete a.reviewRequestedHead;
+    delete a.reviewRequestedMerged;
+    delete a.recoveryWaiting;
+  });
+}
+
+// A reply to a work question normally resumes that work before the next
+// GitHub poll. Reconcile closure first, including PRs discovered during wait.
+export async function closedBeforeWork(journal, run, deps) {
+  const a = run.active;
+  if (a.item.retryOf)
+    checkReceipts(journal.directory, a.item, run.epicLifecycle.policy);
+  const pull = await deps.epic.github.snapshot(a.item, {
+    create: false,
+    prNumber: a.pr?.number,
+  });
+  if (pull?.state !== "closed" || pull.merged !== false) return false;
+  markClosed(journal, run, pull);
+  return true;
+}
+
 async function workOnEpic(journal, run, deps, connected) {
   const a = run.active;
   const ready = run.epicLifecycle.setupReady;
@@ -1078,6 +1202,7 @@ async function workOnEpic(journal, run, deps, connected) {
   const waiting = a.phase === "waiting";
   if (waiting && !a.pr) return false;
   if (a.phase === "dispatch") {
+    if (a.freshStart) return submitRetry(journal, run, deps, api, session);
     // A merged ticket may already be closed and its feature branch deleted.
     // Revalidate the integration itself. Never select or switch a branch here.
     if (a.integratedReview) {
@@ -1110,6 +1235,27 @@ async function workOnEpic(journal, run, deps, connected) {
         recordEpicDispatch(fresh, deps.now()),
       );
     }
+    // A closure between scheduling and dispatch must stop CI repairs,
+    // continuations and recovery prompts before any work on the old branch.
+    let pull;
+    if (!ready) {
+      pull = await gh.snapshot(a.item, {
+        create: false,
+        prNumber: a.pr?.number,
+      });
+      if (pull?.state === "closed" && pull.merged === false)
+        return markClosed(journal, run, pull);
+      if (pull?.merged) {
+        return change(journal, run, (fresh) => {
+          fresh.active.phase = "working";
+          fresh.active.pr = {
+            number: pull.number,
+            url: pull.html_url,
+            head: pull.head.sha,
+          };
+        });
+      }
+    }
     if (a.recoveryReason) {
       return change(journal, run, (fresh) => {
         fresh.active.sessionID = fresh.sessionID;
@@ -1130,7 +1276,7 @@ async function workOnEpic(journal, run, deps, connected) {
         delete fresh.active.recoveryReason;
       });
     }
-    if (a.reviewTask && !(await reviewStillOpen(gh, a))) {
+    if (a.reviewTask && !(await reviewStillOpen(gh, a, pull))) {
       return change(journal, run, (fresh) => {
         fresh.active.phase = "working";
         if (!a.reviewTask.dispatched) {
@@ -1150,7 +1296,7 @@ async function workOnEpic(journal, run, deps, connected) {
         return reselect(journal, run);
       }
     } else {
-      if (!(await deps.github.verifyEpic(a.item))) {
+      if (!(await deps.github.verifyEpic(a.item, !!pull))) {
         throw new Error(
           "Das gewählte Epic ist in GitHub nicht mehr frei oder ausführbar.",
         );
@@ -1171,7 +1317,12 @@ async function workOnEpic(journal, run, deps, connected) {
       if (!stillCurrent()) {
         return false;
       }
-      await api.prompt({ ...session, ...a.dispatch, stillCurrent });
+      await api.prompt({
+        ...session,
+        ...a.dispatch,
+        stillCurrent: async () =>
+          !(await closedBeforeWork(journal, run, deps)) && stillCurrent(),
+      });
     }
     return change(journal, run, (fresh) =>
       recordEpicDispatch(fresh, deps.now()),
@@ -1245,36 +1396,23 @@ async function pollEpicPull(
     );
   }
   const record = { number: pr.number, url: pr.html_url, head: pr.head.sha };
-  if (pr.state === "closed" && pr.merged === false) {
-    if (!idle || waiting || a.phase === "closed-pr") return false;
-    return change(journal, run, (fresh) => {
-      fresh.active.pr = record;
-      fresh.active.phase = "closed-pr";
-      delete fresh.active.mergeHead;
-      queue(
-        journal,
-        fresh,
-        `closed:${a.operation}:${pr.number}:${record.head}`,
-        `PR #${pr.number} wurde ohne Merge geschlossen. Der Auftrag #${a.item.number} bleibt zugeordnet. Ich warte, bis der PR wieder offen oder integriert ist.`,
-        deps.now,
-      );
-    });
-  }
   if (a.phase === "closed-pr" && !pr.merged) {
-    if (
-      !idle ||
-      pr.state !== "open" ||
-      pr.draft ||
-      !(await deps.github.verifyEpic(a.item))
-    )
-      return false;
-    return change(journal, run, (fresh) => {
-      // Re-read reviews and checks before acting on an explicitly reopened PR.
-      fresh.active.phase = "working";
-      fresh.active.pr = record;
-      delete fresh.active.mergeNoticeHead;
-      fresh.active.reopened = randomUUID();
-    });
+    if (pr.state !== "closed" || pr.head.sha !== a.pr.head)
+      throw new Error(
+        "Beendeter PR geändert oder wieder offen. Schließung und Zuordnung im Hauptchat klären.",
+      );
+    if (!idle && !a.question) return false;
+    return resolveClosedPull(
+      journal,
+      run,
+      { ...deps, intakeChat },
+      api,
+      session,
+      idle,
+    );
+  }
+  if (pr.state === "closed" && pr.merged === false) {
+    return markClosed(journal, run, pr);
   }
   if (
     !pr.merged &&
@@ -1309,7 +1447,8 @@ async function pollEpicPull(
     run.epicLifecycle.policy.merge === "ralph" &&
     !run.epicLifecycle.holds?.merge &&
     run.epicLifecycle.pendingSettings?.policy.merge !== "owner";
-  const wasReviewed = a.reviews?.[pr.number]?.head === pr.head.sha;
+  const wasReviewed =
+    a.phase !== "closed-pr" && a.reviews?.[pr.number]?.head === pr.head.sha;
   if (idle && !waiting && (pr.merged || (pr.state === "open" && !pr.draft))) {
     const checks = await inspectWorkflows(
       run,
@@ -1444,7 +1583,7 @@ async function pollEpicPull(
     const current = async () => {
       deps.epic.verifyMergeRules?.();
       if (
-        !(await deps.github.verifyEpic(a.item)) ||
+        !(await deps.github.verifyEpic(a.item, true)) ||
         requiredOpen(
           await inspectWorkflows(run, deps, record.head, record.number),
         ) ||
@@ -1526,11 +1665,7 @@ async function pollEpicPull(
     queue(
       journal,
       fresh,
-      "owner-merge:" +
-        pr.number +
-        ":" +
-        pr.head.sha +
-        (a.reopened ? ":" + a.reopened : ""),
+      `owner-merge:${pr.number}:${pr.head.sha}`,
       "Ticket #" +
         a.item.number +
         " ist geprüft. Bitte merge den PR in GitHub: " +

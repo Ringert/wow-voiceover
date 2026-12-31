@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { closedPullStatus } from "./closed-pr.mjs";
 import { lock } from "./state.mjs";
 
 const defaultEntry = fileURLToPath(new URL("./cli.mjs", import.meta.url));
@@ -39,7 +40,6 @@ const phases = new Map([
   ["dispatch", "übergibt einen Arbeitsschritt an OpenCode"],
   ["working", "arbeitet mit OpenCode"],
   ["owner-merge", "wartet auf deinen Merge in GitHub"],
-  ["closed-pr", "wartet auf den ohne Merge geschlossenen PR"],
   ["merge", "wartet auf den Merge nach dev durch GitHub"],
   ["accept", "prüft den integrierten Stand"],
   ["deploy", "wartet auf den Testbuild oder die Testumgebung"],
@@ -82,6 +82,7 @@ function status(run, sessionState) {
     const pr = active.pr?.number;
     const prefix =
       Number.isSafeInteger(number) && number > 0 ? "#" + number + " " : "";
+    if (active.phase === "closed-pr") return closedPullStatus(run);
     const suffix = Number.isSafeInteger(pr) && pr > 0 ? " · PR #" + pr : "";
     let action = phases.get(active.phase) ?? "bearbeitet den laufenden Auftrag";
     if (active.phase === "waiting") {
@@ -103,10 +104,18 @@ function status(run, sessionState) {
 
 function checkoutHint(value) {
   const reason = value.slice("Ralph-Arbeitsordner: ".length);
-  const branch = /feature\/(?:epic|bug)-[1-9]\d*(?:-r[1-9]\d*)?/u.exec(
-    reason,
-  )?.[0];
-  if (reason === "kein gültiger Epic-Branch.") return value;
+  const branch =
+    /feature\/(?:epic|bug)-[1-9]\d*(?:-r[1-9]\d*)?(?:-retry-[1-9]\d*)?/u.exec(
+      reason,
+    )?.[0];
+  if (
+    [
+      "kein gültiger Epic-Branch.",
+      "neuer Branch bereits belegt oder geändert.",
+      "dev hat sich vor dem Neuanfang geändert.",
+    ].includes(reason)
+  )
+    return value;
   if (reason.startsWith("lokale Änderungen zuerst sichern"))
     return "Bitte lokale Änderungen sichern. Ralph hat den Branch nicht gewechselt.";
   if (
@@ -115,7 +124,7 @@ function checkoutHint(value) {
       "wechsle zurück auf " + branch + ".",
       "zuerst dev oder " + branch + " auschecken.",
       branch +
-        " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Aktualisiere den Epic-Branch zuerst.",
+        " und der aktuelle Branch verwenden unterschiedliche Ralph-Dateien. Prüfe den Werkzeugstand auf dev.",
     ].includes(reason)
   )
     return value;
