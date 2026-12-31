@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { lock } from "./state.mjs";
 import { checkPolicy } from "./epic-policy.mjs";
-import { bindResponse, stepEpic } from "./epic-engine.mjs";
+import { bindResponse, closedBeforeWork, stepEpic } from "./epic-engine.mjs";
 import { stepClassic } from "./classic-engine.mjs";
 import {
   intakeChat,
@@ -35,7 +35,8 @@ function advance(journal, previous, change) {
   });
 }
 
-async function reconcileControl(journal, run, api) {
+async function reconcileControl(journal, run, deps) {
+  const api = await deps.sessions();
   const op = run.control;
   const session = { directory: run.worktree, sessionID: op.sessionID };
   if (
@@ -63,6 +64,7 @@ async function reconcileControl(journal, run, api) {
       key: run.active?.dispatch?.key,
       startIfMissing: run.mode === "resuming",
       keys: [
+        run.active?.queuedDecision,
         run.active?.question?.pending?.key,
         run.active?.diagnosis?.key,
         run.epicLifecycle?.beta?.triage?.key,
@@ -80,14 +82,37 @@ async function reconcileControl(journal, run, api) {
       return true;
     });
   }
+  const flow = run.epicLifecycle;
+  const monitor = run.active?.phase === "closed-pr" || flow?.retiredBranch;
+  const checkPull =
+    flow &&
+    !monitor &&
+    run.active &&
+    !run.active.completion &&
+    !flow.setupReady;
+  // The PR may have been closed during the stop. Preserve the interrupt
+  // receipt until a monitoring-only resume has reached the original session.
+  const mayResume = async () => {
+    if (checkPull) {
+      checkPolicy(flow, deps.epic?.config?.policy);
+      if (await closedBeforeWork(journal, run, deps)) return false;
+    }
+    const fresh = journal.read();
+    return current(fresh, run) && fresh.control?.id === op.id;
+  };
+  if (!(await mayResume())) return true;
   try {
     await api.resume({
       ...session,
-      key: op.id,
+      key: monitor ? `monitor-${op.id}` : op.id,
       proof: run.stopProof,
-      text: "Der Nutzer hat den von Ralph unterbrochenen Auftrag ausdrücklich fortgesetzt. Prüfe den gespeicherten Ralph-Status im selben Chat. Bei offener Entscheidung bleibe am ursprünglichen Vorgang. Führe nur den aktiven, beauftragten Arbeitsschritt fort.",
+      stillCurrent: mayResume,
+      text: monitor
+        ? "Die Überwachung geht weiter. Der alte PR und sein Branch sind beendet. Prüfe nur den Ralph-Status. Kein Branchwechsel und keine Produktarbeit. Warte auf Ralphs nächsten Auftrag."
+        : "Der Nutzer hat den von Ralph unterbrochenen Auftrag ausdrücklich fortgesetzt. Prüfe den gespeicherten Ralph-Status im selben Chat. Bei offener Entscheidung bleibe am ursprünglichen Vorgang. Führe nur den aktiven, beauftragten Arbeitsschritt fort.",
     });
   } catch (error) {
+    if (!current(journal.read(), run)) return true;
     if (
       ![error.code, error.message].includes("queue_suspended") ||
       (await api.inspect(session)).state === "paused"
@@ -209,7 +234,7 @@ async function connectChat(journal, run, api, deps) {
 async function step(journal, run, deps) {
   const { now } = deps;
   const flow = run.epicLifecycle;
-  if (run.control) return reconcileControl(journal, run, await deps.sessions());
+  if (run.control) return reconcileControl(journal, run, deps);
   if (flow && (flow.setupPending || !flow.started)) return false;
   if (!run.workspaceReady) {
     if (deps.chatOnly || run.mode !== "running") return false;
@@ -229,7 +254,20 @@ async function step(journal, run, deps) {
   if (run.mode !== "running")
     return run.chatForm ? reconcileQuestions(journal, run, api, now) : false;
   if (run.mergeReminder) await mergeReminder(journal, run, api, now);
-  if (await reconcileQuestions(journal, run, api, now)) return true;
+  let closedBeforeContinue;
+  if (
+    flow &&
+    run.active?.phase === "waiting" &&
+    run.active.question?.answer &&
+    !run.chatForm
+  ) {
+    if (deps.chatOnly || now() < run.retryAt) return false;
+    checkPolicy(flow, deps.epic?.config?.policy);
+    closedBeforeContinue = () => closedBeforeWork(journal, run, deps);
+    if (await closedBeforeContinue()) return true;
+  }
+  if (await reconcileQuestions(journal, run, api, now, closedBeforeContinue))
+    return true;
   if (await publishNotice(journal, run, api, now)) return true;
   if (deps.chatOnly || now() < run.retryAt) return false;
   if (flow) checkPolicy(flow, deps.epic?.config?.policy);
@@ -282,6 +320,19 @@ export async function tick(journal, deps) {
         ...(run.retryAt > now() && !changed ? { retryAt: run.retryAt } : {}),
       };
     } catch (error) {
+      // The final admission check can record a PR closure and veto the
+      // prompt in the same step. That is a transition, not a queue outage.
+      if (
+        error.code === "queue_suspended" &&
+        run.active?.phase !== "closed-pr"
+      ) {
+        const fresh = journal.read();
+        if (
+          fresh.active?.phase === "closed-pr" &&
+          fresh.active.operation === run.active?.operation
+        )
+          return { changed: true };
+      }
       const message = String(error.message).slice(0, 1500);
       journal.edit((fresh) => {
         if (!current(fresh, run)) return;

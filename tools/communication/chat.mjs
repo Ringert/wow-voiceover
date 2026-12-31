@@ -51,7 +51,6 @@ export function queueNotice(journal, run, key, text, now, event = "blocked") {
       ...(event === "pr" && { pull: run.active?.pr?.number }),
       ...(event === "merge" && {
         head: run.active?.mergeHead,
-        reopened: run.active?.reopened ?? null,
       }),
       ...(beta ? { sha: beta.sha } : {}),
     },
@@ -110,7 +109,6 @@ export async function publishNotice(journal, run, api, now) {
       fresh.mergeReminder = {
         head: notice.head,
         operation: notice.operation,
-        reopened: notice.reopened,
         id: notice.messageKey,
         lastAt: now(),
       };
@@ -369,7 +367,7 @@ export async function intakeChat(journal, run, api, deps, now) {
       !command &&
       canDecide &&
       question &&
-      !question.answer &&
+      (!question.answer || question.kind === "closed-pr") &&
       !statusRequest(message.text) &&
       message.question === question.reference &&
       message.timestamp >= question.since
@@ -378,7 +376,10 @@ export async function intakeChat(journal, run, api, deps, now) {
         session,
         `Antwortet die neue Nachricht inhaltlich auf die offene Frage? Nur "answer" für eine eindeutige eigene Antwort. Für Status, Zitate, andere Aufträge und Zweifel "chat". Daten: ${JSON.stringify({ frage: question.message, nachricht: message.text })}`,
       );
-      if (result.trim() === "answer") response = { action: "answer" };
+      if (result.trim() === "answer")
+        response = {
+          action: question.kind === "closed-pr" ? "recheck" : "answer",
+        };
     } else if (
       !command &&
       (canDecide || canWithdraw) &&
@@ -409,7 +410,18 @@ export async function intakeChat(journal, run, api, deps, now) {
         return false;
       const currentControl = control && current;
       if (currentControl) applyControl(fresh, command);
-      if (response?.action === "answer") {
+      if (response?.action === "recheck") {
+        // The user message is already in this chat. Only the orchestrator
+        // can interpret it; a classification never authorizes a new attempt.
+        const reply = fresh.active.question.answer;
+        if (
+          reply?.id === question.answer?.id &&
+          (!reply || message.timestamp >= reply.time)
+        ) {
+          if (reply) reply.superseded = true;
+          fresh.active.recheck = (fresh.active.recheck ?? 0) + 1;
+        }
+      } else if (response?.action === "answer") {
         fresh.active.question.answer ??= {
           id: message.id,
           time: message.timestamp,
@@ -455,7 +467,13 @@ export async function intakeChat(journal, run, api, deps, now) {
   return changed;
 }
 
-export async function reconcileQuestions(journal, run, api, now) {
+export async function reconcileQuestions(
+  journal,
+  run,
+  api,
+  now,
+  closedBeforeContinue,
+) {
   const session = sessionOf(run);
   const record = endpoint(run);
   const form = pendingForm(run);
@@ -476,6 +494,9 @@ export async function reconcileQuestions(journal, run, api, now) {
   if (!ready(run)) return false;
   if (run.active?.question?.answer) {
     const q = record;
+    // The Epic worker validates the closed PR and the selected ticket before
+    // acting. A normal progress receipt must never resume the rejected branch.
+    if (q.kind === "closed-pr") return false;
     if (q.followupAt > now() || (await api.inspect(session)).state !== "idle")
       return false;
     const key = messageKey(`${q.reference}:${q.answer.id}:${q.attempts ?? 0}`);
@@ -487,11 +508,14 @@ export async function reconcileQuestions(journal, run, api, now) {
       ...session,
       key,
       text: `Übernimm die Antwort auf die offene Frage zu #${a.item.number}. Prüfe den bisherigen Stand; keine zweite Frage und keine doppelte Arbeit. Melde nach Übernahme ${cli} progress --operation ${a.operation} --session ${run.sessionID} --receipt ${key} --request ${q.requestId} --message <Beleg>. Setze den Auftrag im vereinbarten Umfang fort. Daten: ${JSON.stringify({ frage: q.message, antwort: q.answer.text })}`,
-      stillCurrent: () => {
+      stillCurrent: async () => {
+        if (await closedBeforeContinue?.()) return false;
         const fresh = journal.read();
         return (
           ready(fresh) &&
           fresh.epoch === run.epoch &&
+          fresh.active?.operation === a.operation &&
+          fresh.active?.question?.reference === q.reference &&
           fresh.active?.question?.answer?.id === q.answer.id
         );
       },

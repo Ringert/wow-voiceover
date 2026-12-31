@@ -13,6 +13,7 @@ import {
   validateReferences,
 } from "../story-link/contracts.mjs";
 import { GitHub, repositoryFromRemote } from "../story-link/github.mjs";
+import { branchItem } from "./epic-branch.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 
 const exec = promisify(execFile);
@@ -534,7 +535,9 @@ export function createGitHub({
           link.ref?.repository?.id === issue.repository.id &&
           (priorBugBranch(link.ref.name, issue.number, item.cycle) ||
             (epicMode &&
-              priorFeatureBranch(link.ref.name, issue.number, item.cycle))),
+              (priorFeatureBranch(link.ref.name, issue.number, item.cycle) ||
+                (item.retryOf &&
+                  item.previousBranches?.includes(link.ref.name))))),
       )
     ) {
       return false;
@@ -554,10 +557,8 @@ export function createGitHub({
   }
 
   function priorFeatureBranch(branch, number, cycle) {
-    const match = /^feature\/bug-([1-9]\d*)(?:-r([1-9]\d*))?$/.exec(branch);
-    return (
-      match && Number(match[1]) === number && Number(match[2] ?? 0) < cycle
-    );
+    const item = branchItem(branch);
+    return item?.kind === "bug" && item.number === number && item.cycle < cycle;
   }
 
   function comments(item) {
@@ -768,6 +769,7 @@ export function createGitHub({
     },
     async select({
       completed = [],
+      closedPulls = [],
       epicOnly = false,
       only = null,
       setup = false,
@@ -813,6 +815,12 @@ export function createGitHub({
           }
           const cycle = bugCycle(issue);
           if (
+            closedPulls.some(
+              ({ action, item }) =>
+                action === "cancel" &&
+                item.id === issue.id &&
+                item.cycle === cycle,
+            ) ||
             excluded.has(issue.number + "/" + cycle) ||
             (cycle > 0 &&
               issue.assignedActors?.totalCount > 0 &&
@@ -863,6 +871,16 @@ export function createGitHub({
       }
 
       return null;
+    },
+    async notPlanned(item) {
+      requireValue(epicMode, "Epic-Modus erwartet.");
+      await checkout();
+      const { issue } = await issueState(item);
+      return (
+        issue.state === "CLOSED" &&
+        issue.stateReason === "NOT_PLANNED" &&
+        bugCycle(issue) === (item.cycle ?? 0)
+      );
     },
     async verifyEpic(item) {
       requireValue(

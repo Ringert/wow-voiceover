@@ -193,7 +193,7 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
     throw new Error("OpenCode: Orchestrator oder Ralph-Plugin nicht geladen.");
   }
 
-  async function inspect({ directory, sessionID }) {
+  async function inspect({ directory, sessionID, decisionFormID }) {
     const { api, client, session } = await bound({ directory, sessionID });
     if (session.time.archived != null)
       return { state: "paused", reason: "archived" };
@@ -211,7 +211,19 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
       return { state: "busy", reason: "jobs" };
     if ((await client.session.inbox.list({ sessionID })).length)
       return { state: "busy", reason: "queued" };
-    if ((await client.session.form.list({ sessionID })).length)
+    const forms = await client.session.form.list({ sessionID });
+    // A recheck of owner feedback may coexist with its own single pending
+    // decision card. All other prompts and all other forms still wait.
+    if (
+      forms.length &&
+      !(
+        decisionFormID &&
+        forms.length === 1 &&
+        forms[0].id === decisionFormID &&
+        forms[0].metadata?.ralph === true &&
+        forms[0].metadata.kind === "question"
+      )
+    )
       return { state: "busy", reason: "form" };
     if (goal?.status === "active")
       return { state: "busy", reason: "goal_active" };
@@ -338,7 +350,14 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
         checkedText(text, 32000),
       );
     },
-    async prompt({ directory, sessionID, key, text, stillCurrent }) {
+    async prompt({
+      directory,
+      sessionID,
+      key,
+      text,
+      stillCurrent,
+      decisionFormID,
+    }) {
       directory = realpathSync(directory);
       const { api } = await bound({ directory, sessionID });
       return api.enqueue(
@@ -348,7 +367,11 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
         undefined,
         directory,
         async () => {
-          const status = await inspect({ directory, sessionID });
+          const status = await inspect({
+            directory,
+            sessionID,
+            decisionFormID,
+          });
           requireValue(status.state !== "paused", "queue_suspended");
           requireValue(status.state === "idle", "ralph_session_busy");
           requireValue((await stillCurrent?.()) !== false, "queue_suspended");
@@ -496,7 +519,7 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
       }
       return { interrupted: receipt.interrupted, proof };
     },
-    async resume({ directory, sessionID, proof, key, text }) {
+    async resume({ directory, sessionID, proof, key, text, stillCurrent }) {
       directory = realpathSync(directory);
       requireValue(proof?.sessionID === sessionID, "queue_suspended");
       const service = await connect(true);
@@ -523,6 +546,7 @@ export function connectSessions({ connect = projectOpenCode, repo } = {}) {
               !(await service.client.session.inbox.list({ sessionID })).length,
             "queue_suspended",
           );
+          requireValue((await stillCurrent?.()) !== false, "queue_suspended");
         },
         matches,
       );

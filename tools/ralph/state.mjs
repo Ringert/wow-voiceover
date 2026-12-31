@@ -4,6 +4,8 @@ import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isOid } from "../story-link/contracts.mjs";
+import { closedCommands } from "./closed-pr.mjs";
+import { epicBranch } from "./epic-branch.mjs";
 import { recordEpicDispatch } from "./epic-state.mjs";
 
 // The parent keeps the same open file description as flock(1). Linux releases
@@ -234,6 +236,19 @@ export function view(run) {
       ? {
           epicLifecycle: {
             started: epicLifecycle.started,
+            ...(epicLifecycle.closedPulls?.length && {
+              closedPulls: epicLifecycle.closedPulls.map(
+                ({ item, pr, branch, at, action }) => ({
+                  number: item.number,
+                  kind: item.kind,
+                  cycle: item.cycle,
+                  pr,
+                  branch,
+                  at,
+                  action,
+                }),
+              ),
+            }),
             ...(epicLifecycle.policy
               ? {
                   merge: epicLifecycle.policy.merge,
@@ -270,6 +285,8 @@ export function view(run) {
       ? {
           item: active.item,
           phase: active.phase,
+          ...(epicLifecycle && { branch: epicBranch(active.item) }),
+          ...(active.phase === "closed-pr" && closedCommands(run)),
           ...(active.pr ? { pr: active.pr } : {}),
           nativePause: active.nativePause,
           repair: active.repair,
@@ -400,7 +417,10 @@ export function receive(journal, input) {
     }
     // A report from this session and operation can precede the queue receipt
     // or outlive a lost one. Record the handoff before applying progress or wait.
-    if (a.phase === "dispatch" && run.epicLifecycle?.setupReady) {
+    if (
+      a.phase === "dispatch" &&
+      (run.epicLifecycle?.setupReady || a.freshStart)
+    ) {
       recordEpicDispatch(run, Date.now());
       run.error = null;
       run.failures = 0;

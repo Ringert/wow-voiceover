@@ -13,8 +13,12 @@ const pullRecord = (pr) => ({
 // A branch can exist before its PR and profile marker are available.
 // Keep a private receipt alongside the journal for that interval.
 export function branchPolicy(directory, item, policy, create = false) {
-  const key = `${item.number}-${item.cycle ?? 0}`;
-  if (!directory || !/^[1-9]\d*-\d+$/.test(key) || !item.id) {
+  const key = `${item.number}-${item.cycle ?? 0}${item.retryOf ? `-retry-${item.retryOf}` : ""}`;
+  if (
+    !directory ||
+    !/^[1-9]\d*-\d+(?:-retry-[1-9]\d*)?$/.test(key) ||
+    !item.id
+  ) {
     throw new Error("Epic-Zuordnung für den Wiederanlauf fehlt.");
   }
   const path = join(directory, `branch-${key}.json`);
@@ -23,6 +27,7 @@ export function branchPolicy(directory, item, policy, create = false) {
     item.id,
     policyId(policy),
     ...(item.kind === "bug" ? ["bug", item.cycle] : []),
+    ...(item.retryOf ? ["retry", item.retryOf] : []),
   ]);
   if (!stat && create) {
     writeFileSync(path, proof, { flag: "wx", mode: 0o600 });

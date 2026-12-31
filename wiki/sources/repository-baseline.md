@@ -9,21 +9,21 @@ sources:
   - id: template
     resource: "https://github.com/Ringert/Codex-Projektvorlage/tree/b001e1b700d75aa0f31f6ced84381ba194b79582"
   - id: template-v4
-    resource: "https://github.com/Ringert/Codex-Projektvorlage/tree/fb0de5a617334a7ac50f9fc0db0780d2c3daa671"
+    resource: "https://github.com/Ringert/Codex-Projektvorlage/tree/15cf760e1a067f1779bb035dff1625015b965dcf"
   - id: project
     resource: "wow-voiceover-codebase.md"
   - id: fork
     resource: "../../tools/ralph/test/fork.test.mjs"
 generated:
   by: openai/gpt-6.3-astra-fast
-  at: "2026-12-30T15:20:55Z"
+  at: "2026-12-31T02:13:44Z"
 ---
 
 # Übernahme der Codex-Projektvorlage
 
 ## Projektvorlage 4.0
 
-Ausgangspunkt für das nächste Update ist [main `fb0de5a61733`](https://github.com/Ringert/Codex-Projektvorlage/tree/fb0de5a617334a7ac50f9fc0db0780d2c3daa671). Die Übernahme umfasst [PR #50](https://github.com/Ringert/Codex-Projektvorlage/pull/50), [PR #51](https://github.com/Ringert/Codex-Projektvorlage/pull/51) zur Journalzuordnung und Push-Auswahl sowie [PR #52](https://github.com/Ringert/Codex-Projektvorlage/pull/52) zum Chat auf älteren Branches und zur Profilübernahme, jeweils abgeglichen mit dem bisherigen Stand [`a0d49aa95c7a`](https://github.com/Ringert/Codex-Projektvorlage/tree/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d). Die folgenden Angaben zur Erstübernahme sind historisch. [PR #54](https://github.com/Ringert/Codex-Projektvorlage/pull/54) ergänzt die optionale [iPhone-Probe](../project/opencode-mobile.md) im Setup. Mit [PR #55](https://github.com/Ringert/Codex-Projektvorlage/pull/55) entfallen die gemeinsamen Vorlagentests.
+Ausgangspunkt für das nächste Update ist [main `15cf760e1a06`](https://github.com/Ringert/Codex-Projektvorlage/tree/15cf760e1a067f1779bb035dff1625015b965dcf). Die Übernahme umfasst [PR #50](https://github.com/Ringert/Codex-Projektvorlage/pull/50), [PR #51](https://github.com/Ringert/Codex-Projektvorlage/pull/51) zur Journalzuordnung und Push-Auswahl sowie [PR #52](https://github.com/Ringert/Codex-Projektvorlage/pull/52) zum Chat auf älteren Branches und zur Profilübernahme, jeweils abgeglichen mit dem bisherigen Stand [`a0d49aa95c7a`](https://github.com/Ringert/Codex-Projektvorlage/tree/a0d49aa95c7ab008c66ea89b034ceeac7c4d000d). Die folgenden Angaben zur Erstübernahme sind historisch. [PR #54](https://github.com/Ringert/Codex-Projektvorlage/pull/54) ergänzt die optionale [iPhone-Probe](../project/opencode-mobile.md) im Setup. Mit [PR #55](https://github.com/Ringert/Codex-Projektvorlage/pull/55) entfallen die gemeinsamen Vorlagentests. [PR #56](https://github.com/Ringert/Codex-Projektvorlage/pull/56) trennt im Epic-Modus den Neuanfang auf einem frischen Branch vom Verzicht auf das ganze Ticket. [PR #57](https://github.com/Ringert/Codex-Projektvorlage/pull/57) präzisiert den Einstieg.
 
 Der Fork behält Python 3.10, Lua, Host-Compose, Home-Volume, die Projekt-App, [Story-Verknüpfung auf `master`](../project/github-workflow.md), Release-Workflows und Codex-Rollen. Das [Setup](../project/project-initialization.md) verwendet OpenCode. [Ralph](ralph.md) bleibt deaktiviert. `automation` enthält keine neuen Ziele. Die [alte Bridge](../standards/signal-integration.md) bleibt isoliert.
 

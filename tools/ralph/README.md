@@ -21,9 +21,22 @@ Für Änderungen an `.github/workflows/` erteilst du der App in GitHub
 
 [project.config.json](../../project.config.json) regelt [Merge und Testfreigabe](../../wiki/project/epic-loop.md#steuerung-und-freigaben) unabhängig. Der Bootstrap erzeugt `app-profile.json`. Private Adapter und GitHub-Project-Felder stehen in `config.json`. Nur aktive erforderliche Lieferziele auf `dev` brauchen den [Adapter](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter). Die lokale Abnahme in `ralph.acceptance.json` ist Pflicht.
 
-Ralph öffnet pro Auftrag einen PR nach `dev`. Ein unbeteiligter Code Reviewer prüft den aktuellen Head. Der Orchestrator meldet die Freigabe mit `progress --review <PR>:<SHA>`. Bei `merge: owner` mergst du. Bei `merge: ralph` meldet Ralph genau diese SHA an GitHub zum Merge. Interne Reviews ersetzen keine von GitHub verlangte persönliche Freigabe.
+Ralph öffnet pro Versuch einen PR nach `dev`. Ein unbeteiligter Code Reviewer prüft den aktuellen Head. Der Orchestrator meldet die Freigabe mit `progress --review <PR>:<SHA>`. Bei `merge: owner` mergst du. Bei `merge: ralph` meldet Ralph genau diese SHA an GitHub zum Merge. Interne Reviews ersetzen keine von GitHub verlangte persönliche Freigabe.
 
 Bei `feedback: required` wartet Ralph zusätzlich auf deine Testfreigabe. Bei `continue` braucht er die lokale Abnahme und alle Pflichtnachweise derselben Merge-Revision. Schreib [Feedback oder Rückfragen](../../wiki/project/ralph.md#rückfragen-und-feedback) in den dauerhaften Ralph-Hauptchat in OpenCode. Ohne andere Angabe gilt der neueste `dev`-Build.
+
+## PR ohne Merge geschlossen
+
+Ein ohne Merge geschlossener PR beendet den Versuch. Der Branch bleibt erhalten. Ralph öffnet den PR nie wieder und setzt die Arbeit auf diesem Branch nicht fort. Willst du am selben PR Änderungen, lass ihn offen und nutze **Request changes**.
+
+Im Epic-Modus zeigt `npm run ralph -- status` bei `active.phase: "closed-pr"` das Ticket, den PR und die verfügbaren Befehle. Der Hauptchat prüft deine Vorgaben, das Ticket, den Schließgrund und spätere Korrekturen. Bleibt die Absicht unklar, fragt Ralph einmal nach. Auch bei offener Frage prüft der Hauptchat neue Hinweise des Inhabers in Ticket, PR und Reviews. Die Karte bleibt bis zur Entscheidung dieselbe. Beispiel für Ticket #17 und PR #42:
+
+- **„Setz #17 neu um.“** `active.retry` lautet `npm run ralph -- retry 17:42`. #17 bleibt reserviert. Wenn der Hauptchat frei ist, beginnt Ralph auf `feature/epic-17-retry-42` vom aktuellen `origin/dev`. Ein neuer PR und ein unabhängiges Review folgen. Auch bei einem weiteren Versuch stammt die Endnummer vom zuletzt geschlossenen PR. Bei Bugs bleibt der GitHub-Zyklus getrennt, etwa `feature/bug-17-r2-retry-42`.
+- **„Verwirf das ganze Epic #17.“** `active.cancel` lautet `npm run ralph -- cancel 17:42`. Ralph nimmt diese Ticketrunde dauerhaft aus der Auswahl im Journal und prüft das nächste freie Ticket. Ein auf GitHub als **Not planned** geschlossenes Ticket erkennt er selbst. Wenn eine ausstehende Lieferung die Korrektur braucht, kläre die Bindung im Hauptchat. Ralph gibt die Lieferung durch einen Verzicht nicht frei.
+
+Bei einer Rückfrage oder erneuten Auswertung enthalten die Befehle im Status zusätzlich `--request <Stand>`. Verwende jeweils den vollständigen Befehl. Eine neue Antwort macht den früheren Befehl ungültig. Bei einer frei formulierten Kartenantwort zeigt der Status die neuen Befehle ab der Vorbereitung der Übergabe. Ralph nimmt die Entscheidung erst an, wenn der zugehörige Auftrag mit dem Wortlaut der Antwort den Hauptchat erreicht hat. Fehlt die Quittung, prüft Ralph den Eingang direkt in OpenCode.
+
+Ralph prüft vor der Entscheidung erneut PR, Branch, Profil und gespeicherten PR-Head. `epicLifecycle.closedPulls` zeigt die bisherigen Entscheidungen. Beide Befehle erhalten die GitHub-Tickets, Abhängigkeiten, letzte Lieferung sowie Pause und Stopp. `resume` allein entscheidet nichts. Bei lokalen Änderungen, einem bereits belegten neuen Branch oder abweichendem Werkzeugstand hält Ralph vor dem Wechsel an. Sichere lokale Arbeit und prüfe das integrierte `dev`. Übernimm keine Commits des verworfenen Branches.
 
 ## Neustart und Wiederanlauf
 
@@ -47,7 +60,7 @@ Prüfe zuerst `npm run setup -- --status`. Beende laufende Ralph-Terminals geord
 Bei der [Übernahme](../setup/recover.mjs) bleibt eine Signal-Antwort mit Status `received` offen, bis die bisherige Bridge `continued` für die zugehörige Anfrage vermerkt hat. Ein eingereihter Versuch (`queued`) und eine versandte Meldung (`sent`) reichen dafür nicht. Prüfe den alten Vorgang vor der Übernahme, ohne die Antwort erneut zu senden.
 
 Bei einem bereits gemergten PR ohne unabhängigen Review-Beleg führt der Wiederanlauf zuerst zurück zur Prüfung des PR-Heads. Das gilt auch für Epics. Der Merge allein gibt keine Lieferung frei.
-Wurde ein zugeordneter PR während der manuellen Merge-Wartezeit ohne Merge geschlossen, übernimmt `adopt` ihn nur bei pausiertem oder gestopptem Lauf und gleichem Head. Der Zustand `closed-pr` hält den Auftrag fest. Ralph öffnet den PR weder selbst wieder noch legt er einen Ersatz an. Nach dem Fortsetzen prüft er, ob derselbe PR wieder offen oder integriert ist. Für einen geänderten Head ist ein neues unabhängiges Review nötig.
+Wurde ein zugeordneter PR während der manuellen Merge-Wartezeit ohne Merge geschlossen, übernimmt `adopt` ihn nur bei pausiertem oder gestopptem Lauf und gleichem Head. Für `closed-pr` gelten danach dieselben [beiden Möglichkeiten](#pr-ohne-merge-geschlossen). Beim Wiederanlauf ohne Journal prüft Ralph die Folge der Versuche. Mehrdeutige Zuordnungen erfordern einen Abgleich im Setup. Einen rein lokalen Verzicht kann GitHub allein nicht belegen.
 Bei manueller Testfreigabe prüft Ralph den GitHub-Beleg für genau diesen Build.
 Er enthält die Zuordnung zu Epic, Commit und Build ohne den Feedbacktext.
 Der Epic-PR enthält die Epic-Nummer und einen Fingerabdruck der vereinbarten
@@ -58,7 +71,8 @@ Bei einem unklaren jüngsten Merge bleibt der Wiederanlauf stehen.
 Für wiederhergestellte externe Testziele führt Ralph
 nur `lookup` aus. Fehlt der Auftrag, zuerst [beim Anbieter abgleichen](../../wiki/project/setup-infrastructure.md#beispiel-für-den-privaten-adapter).
 Für einen Branch vor dem ersten PR liegt der Profilbeleg als
-`branch-<Epic>-<Runde>.json` beim privaten Journal. Bei fehlendem Beleg
+`branch-<Ticket>-<Runde>.json` beim privaten Journal. Bei einem Neuanfang
+erhält er den Zusatz `-retry-<PR>` vor `.json`. Bei fehlendem Beleg
 zuerst die vorhandene Arbeit und das ursprüngliche Profil abgleichen.
 Eine neue Konfiguration ersetzt keine ausstehende Testentscheidung.
 Ohne Beleg für ein laufendes oder integriertes Epic bleibt der Start gesperrt.

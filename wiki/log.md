@@ -1,5 +1,9 @@
 # Wesentliche Wissensänderungen
 
+## 2026-12-31
+
+- [Ralph im Epic-Modus](project/epic-loop.md#gespeicherten-lauf-prüfen): Nach einem ohne Merge geschlossenen PR beginnt eine [Neuimplementierung auf einem frischen Branch](../tools/ralph/README.md#pr-ohne-merge-geschlossen). Soll das ganze Ticket entfallen, nimmt Ralph es aus der Auswahl. Im öffentlichen Fork auf `master` bleibt Ralph deaktiviert.
+
 ## 2026-12-30
 
 - [Vorlage 4.0, PR #55](https://github.com/Ringert/Codex-Projektvorlage/pull/55), [Stand `fb0de5a61733`](https://github.com/Ringert/Codex-Projektvorlage/tree/fb0de5a617334a7ac50f9fc0db0780d2c3daa671): Die gemeinsamen Vorlagentests und ihre Hilfsdateien entfallen ersatzlos. Die [Geräteprüfung für OpenCode Mobile](project/opencode-mobile.md#am-gesperrten-iphone-testen) bleibt verfügbar.

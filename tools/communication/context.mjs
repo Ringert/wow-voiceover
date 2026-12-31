@@ -10,20 +10,25 @@ import { ralphSessionId } from "../runtime/contracts.mjs";
 export const messageKey = (key) =>
   "ralph-" + createHash("sha256").update(key).digest("hex").slice(0, 40);
 
-// A reopened PR can have the same head, but needs its own review and alert.
+// Each attempt has a new operation, even if a commit ID is seen again.
 export function currentMerge(run, record) {
   const active = run.active;
   return Boolean(
     record?.head &&
     active?.phase === "owner-merge" &&
     record.head === active.mergeHead &&
-    (!record.operation || record.operation === active.operation) &&
-    (record.reopened ?? null) === (active.reopened ?? null),
+    (record.operation === active.operation ||
+      (!record.operation && !active.item?.retryOf)),
   );
 }
 
 export function currentNotice(run, notice) {
   if (notice.sessionID !== run.sessionID) return false;
+  if (
+    run.active?.phase === "closed-pr" &&
+    (notice.event === "work" || notice.phase === "closed-pr")
+  )
+    return false;
   if (notice.operation && run.active?.operation !== notice.operation)
     return false;
   if (notice.phase && run.active?.phase !== notice.phase) return false;
@@ -134,7 +139,7 @@ export function routeFor(run) {
         build: beta.build,
         operation: beta.operation,
       }
-    : active && (active.completion || active.pr)
+    : active && active.phase !== "closed-pr" && (active.completion || active.pr)
       ? {
           kind: "delivery",
           issue: active.item.number,

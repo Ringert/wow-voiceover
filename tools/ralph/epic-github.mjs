@@ -1,8 +1,10 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { promisify } from "node:util";
 import { bugCycle, isOid as oid } from "../story-link/contracts.mjs";
 import { bugFields, standaloneBug } from "./github.mjs";
+import { branchItem, epicBranch, sameTicket } from "./epic-branch.mjs";
 import { excludedFromEpicQueue } from "./epic-state.mjs";
 import { policyId } from "./epic-policy.mjs";
 import { checkIntegratedPull, mergeEpic } from "./epic-merge.mjs";
@@ -32,12 +34,7 @@ function appFailure(error, endpoint) {
   );
 }
 
-export const epicBranch = (item) =>
-  "feature/" +
-  item.kind +
-  "-" +
-  item.number +
-  (item.cycle ? "-r" + item.cycle : "");
+export { epicBranch };
 
 function ticketMarker(item) {
   if (
@@ -217,6 +214,7 @@ export function createEpicGitHub({
     }
     if (
       !positive(pr?.number) ||
+      (item.retryOf && pr.number <= item.retryOf) ||
       pr.base?.ref !== config.branch ||
       pr.head?.ref !== epicBranch(item) ||
       pr.base?.repo?.full_name?.toLowerCase() !== repo.toLowerCase() ||
@@ -230,6 +228,35 @@ export function createEpicGitHub({
       );
     }
     return pr;
+  }
+
+  // Follow the immutable branch names back through closed PRs. The ticket,
+  // native bug cycle, project, target and policy must agree at every link.
+  async function predecessors(item) {
+    const history = [];
+    let number = item.retryOf;
+    while (number !== undefined) {
+      const pr = await lookup(number);
+      const previous = branchItem(pr.head?.ref);
+      if (
+        !previous ||
+        !sameTicket(previous, item) ||
+        pr.number !== number ||
+        pr.state !== "closed" ||
+        pr.merged !== false ||
+        pr.merged_at != null ||
+        (number === item.retryOf &&
+          item.retryHead &&
+          item.retryHead !== pr.head.sha)
+      )
+        throw new Error(
+          "Vorgänger des neuen PRs ist nicht mehr eindeutig ohne Merge geschlossen.",
+        );
+      validate(pr, { ...item, retryOf: previous.retryOf });
+      history.push(pr);
+      number = previous.retryOf;
+    }
+    return history;
   }
 
   function marker(receipt) {
@@ -300,17 +327,6 @@ export function createEpicGitHub({
     },
     async recoveryEvidence(localBranch) {
       if (!validateRepo) await this.preflight();
-      const branchItem = (branch) => {
-        const match = /^feature\/(epic|bug)-([1-9]\d*)(?:-r([1-9]\d*))?$/.exec(
-          branch ?? "",
-        );
-        if (!match) return null;
-        const number = Number(match[2]);
-        const cycle = Number(match[3] ?? 0);
-        return positive(number) && Number.isSafeInteger(cycle)
-          ? { kind: match[1], number, cycle }
-          : null;
-      };
       const [refs, pulls] = await Promise.all([
         gh(root + "/git/matching-refs/heads/feature/"),
         gh(
@@ -359,6 +375,29 @@ export function createEpicGitHub({
         // Even a closed PR prevents treating its branch as unpublished.
         candidates.set(branch, { item, branch, pull: summary });
       }
+      // Collapse only a unique chain of replacements. An unrelated branch,
+      // a reopened PR or a second successor remains a recovery conflict.
+      const byNumber = new Map(
+        [...candidates.values()]
+          .filter((row) => row.pull)
+          .map((row) => [row.pull.number, row]),
+      );
+      const replaced = new Set();
+      for (const { item, pull } of candidates.values()) {
+        if (!item.retryOf) continue;
+        const previous = byNumber.get(item.retryOf);
+        if (
+          !previous ||
+          !sameTicket(previous.item, item) ||
+          previous.pull.state !== "closed" ||
+          previous.pull.merged_at != null ||
+          previous.pull.merged === true ||
+          (pull && item.retryOf >= pull.number) ||
+          replaced.has(previous.branch)
+        )
+          throw new Error("Mehrdeutige Folge von Epic-PRs im Wiederanlauf.");
+        replaced.add(previous.branch);
+      }
       const load = async (entry) => {
         const issue = await gh(root + "/issues/" + entry.item.number);
         if (
@@ -388,9 +427,26 @@ export function createEpicGitHub({
           if (cycle === false) return false;
         }
 
+        if (entry.item.retryOf) {
+          const history = await predecessors(entry.item);
+          entry.item.retryHead = history[0].head.sha;
+          entry.item.previousBranches = history
+            .map((pr) => pr.head.ref)
+            .reverse();
+        }
+        const correction = correctionSource(issue);
+        if (correction) {
+          const original = merged.find(
+            (row) =>
+              row.item.number === correction.number &&
+              row.pull.merge_commit_sha === correction.sha,
+          );
+          if (original?.item.retryOf)
+            correction.retryOf = original.item.retryOf;
+        }
         return {
           ...entry,
-          correction: correctionSource(issue),
+          correction,
           item: {
             ...entry.item,
             id: issue.node_id,
@@ -401,6 +457,7 @@ export function createEpicGitHub({
       };
       const active = [];
       for (const entry of candidates.values()) {
+        if (replaced.has(entry.branch)) continue;
         const summary = entry.pull;
         if (summary?.merged_at != null || summary?.merged === true) continue;
         const loaded = await load(entry);
@@ -500,6 +557,7 @@ export function createEpicGitHub({
     async snapshot(item, { create = false, prNumber = null } = {}) {
       if (!validateRepo) await this.preflight();
       const marker = ticketMarker(item);
+      if (item.retryOf) await predecessors(item);
       const flags = [
         "-X",
         "GET",
@@ -525,6 +583,9 @@ export function createEpicGitHub({
         )
           return null;
         if (item.kind === "bug") await currentBug(item);
+        const replaced = item.retryOf
+          ? `\n\nNeuanfang nach PR #${item.retryOf}.`
+          : "";
         pr = await gh(root + "/pulls", [
           "-X",
           "POST",
@@ -535,16 +596,53 @@ export function createEpicGitHub({
           "-f",
           "title=#" + item.number + " " + item.title,
           "-f",
-          "body=Refs #" + item.number + `\n\n${marker}\n${policyMarker}`,
+          "body=Refs #" +
+            item.number +
+            `${replaced}\n\n${marker}\n${policyMarker}`,
         ]);
       }
       if (!pr) return null;
       const fresh = validate(await lookup(pr.number), item);
       if (fresh.number !== pr.number) throw new Error("PR-Zuordnung geändert.");
-      if (item.kind === "bug" && list.length) {
+      if (
+        item.kind === "bug" &&
+        list.length &&
+        (fresh.state !== "closed" || fresh.merged)
+      ) {
         await currentBug(item, { closed: fresh.merged === true });
       }
       return fresh;
+    },
+    async ownerNotesRevision(item, number) {
+      if (
+        !positive(item.number) ||
+        !positive(number) ||
+        !positive(config.ownerId)
+      )
+        throw new Error("Zuordnung der Inhaberhinweise prüfen.");
+      const sources = [
+        `issues/${item.number}/comments`,
+        `issues/${number}/comments`,
+        `pulls/${number}/reviews`,
+        `pulls/${number}/comments`,
+      ];
+      // Remember only whether the owner's text changed. Never turn GitHub
+      // content into a command or copy it to the private journal.
+      const groups = await Promise.all(
+        sources.map(async (path) => {
+          const rows = await gh(`${root}/${path}?per_page=100`, [], {
+            pages: true,
+          });
+          return rows
+            .filter(
+              (row) => row.user?.id === config.ownerId && row.body?.trim(),
+            )
+            .map(({ id, body }) => [id, body]);
+        }),
+      );
+      return groups.some((group) => group.length)
+        ? createHash("sha256").update(JSON.stringify(groups)).digest("hex")
+        : "";
     },
     async review(item, pr, state = {}) {
       validate(pr, item);
@@ -625,7 +723,10 @@ export function createEpicGitHub({
         root,
         pr,
         ...integration,
-        readPull: async () => validate(await lookup(pr.number), item),
+        readPull: async () => {
+          if (item.retryOf) await predecessors(item);
+          return validate(await lookup(pr.number), item);
+        },
         readReview: () => this.review(item, pr, state),
         stillCurrent,
       });
@@ -749,6 +850,7 @@ export function createEpicGitHub({
           : "epic",
         number: link.number,
         id: source.node_id,
+        retryOf: correction.retryOf,
       };
       if (original.kind === "bug") {
         original.cycle = await currentBug(original, { closed: true });
